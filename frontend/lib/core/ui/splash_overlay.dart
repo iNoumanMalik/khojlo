@@ -3,16 +3,34 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// Length of the intro, in ms (pin drop → wordmark → tagline → a short hold).
+/// Length of the intro, in ms (shop → awning unrolls → window lights up → wordmark →
+/// tagline → a short hold).
 const _introMs = 2100.0;
 
+/// Width of the shop tile, in logical pixels, on every screen. The native launch screen
+/// shows the same tile in the same place (android/.../drawable-v23/launch_background.xml,
+/// drawable/splash_icon.xml, ios/.../LaunchImage*.png), so a slow start waits on the
+/// tile instead of a blank screen, and the animation picks up from it without a jump.
+/// Change it here and in those files together.
+const _tileWidth = 132.0;
+
+/// The most a single frame may move the animation clock, in ms. A frame that arrives
+/// later than this (the app building underneath, a slow start) pauses the animation
+/// rather than skipping the part of it that should have been seen.
+const _maxFrameStepMs = 40.0;
+
 const splashTagline = 'FIND WHAT’S NEAR YOU';
+
+// Brand colours that the app palette doesn't carry (see docs/brand/README.md).
+const _goldDeep = Color(0xFFC98A22);
+const _windowLight = Color(0xFFF6D48A);
 
 /// Completes once the app's first frame is actually on screen.
 ///
@@ -33,13 +51,20 @@ Future<void> firstFrameShown() async {
 
 /// The launch animation, played once per cold start above the whole app.
 ///
-/// The gold→emerald pin drops onto the cream page, the gold "places" scattered around
-/// drift into it, and the wordmark rises beside it — ending on the app-icon layout.
-/// Then the app opens through the hole in the pin. Underneath, the router restores the
-/// session and moves to onboarding or home meanwhile; the reveal waits for both
-/// ([ready] and the intro), the pin breathing if the session is slow.
+/// The Khojlo shop is already standing on the cream page (the native launch screen shows
+/// the same tile, dead centre), its striped awning unrolls from the top, and then the
+/// window lights up: the gold "places" scattered around drift into it, the k appears,
+/// and the wordmark rises underneath. Then the app opens through the window. Underneath,
+/// the router restores the session and moves to onboarding or home meanwhile; the reveal
+/// waits for both ([ready] and the intro), the window glow pulsing if the session is slow.
 class SplashOverlay extends StatefulWidget {
-  const SplashOverlay({super.key, required this.ready, this.shown, required this.child});
+  const SplashOverlay({
+    super.key,
+    required this.ready,
+    this.shown,
+    this.appBuilt = true,
+    required this.child,
+  });
 
   /// The session restore has finished, so the router is on the first real screen.
   final bool ready;
@@ -47,6 +72,11 @@ class SplashOverlay extends StatefulWidget {
   /// Completes when the splash is on screen, which starts the intro. Defaults to
   /// [firstFrameShown].
   final Future<void>? shown;
+
+  /// The app under the splash has had its first build. That frame is the heaviest of the
+  /// launch, so the intro waits for it (for a second at most) instead of letting it land
+  /// in the middle of the awning unrolling.
+  final bool appBuilt;
   final Widget child;
 
   @override
@@ -56,26 +86,35 @@ class SplashOverlay extends StatefulWidget {
 class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateMixin {
   // The route change under the overlay animates; let it finish before revealing it.
   static const _routeSettle = Duration(milliseconds: 450);
+  // How long the intro waits for the app's first build before starting anyway.
+  static const _appBuiltWait = Duration(milliseconds: 900);
 
+  // The intro and exit are driven by _play (a clock that can't skip), not by the
+  // controllers' own tickers; the controllers just hold their value.
   late final _intro =
       AnimationController(vsync: this, duration: Duration(milliseconds: _introMs.round()));
   late final _idle =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   late final _exit =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 850));
+  final _tickers = <Ticker>[];
+  final _appBuilt = Completer<void>();
   final _stageKey = GlobalKey();
-  final _pinKey = GlobalKey();
-  _PinGeometry _pin = _PinGeometry(56);
+  final _markKey = GlobalKey();
+  _MarkGeometry _mark = _MarkGeometry(_tileWidth / 2.1);
   Timer? _notShownTimeout;
+  Timer? _appBuiltTimeout;
   Offset? _exitHole;
   bool _started = false;
   bool _reduceMotion = false;
   bool _routeSettled = false;
+  bool _exiting = false;
   bool _gone = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.appBuilt) _appBuilt.complete();
     if (widget.ready) _settleRoute();
   }
 
@@ -92,12 +131,17 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
   @override
   void didUpdateWidget(SplashOverlay old) {
     super.didUpdateWidget(old);
+    if (widget.appBuilt && !_appBuilt.isCompleted) _appBuilt.complete();
     if (widget.ready && !old.ready) _settleRoute();
   }
 
   @override
   void dispose() {
     _notShownTimeout?.cancel();
+    _appBuiltTimeout?.cancel();
+    for (final ticker in _tickers) {
+      ticker.dispose();
+    }
     _intro.dispose();
     _idle.dispose();
     _exit.dispose();
@@ -105,7 +149,7 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
   }
 
   // Fonts were requested in main() (warmUpSplashFonts) and aren't needed until the
-  // letters rise, 820ms in.
+  // letters rise, 900ms in.
   Future<void> _start() async {
     if (_reduceMotion) {
       _intro.value = 1;
@@ -114,7 +158,7 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
       return;
     }
     // Start the clock once the splash is really on screen, not at this first build:
-    // on a slow start the drop would otherwise play behind the native launch screen.
+    // on a slow start the awning would otherwise unroll behind the native launch screen.
     // The timeout only guards against never hearing that it is.
     final shown = Completer<void>();
     void onShown([Object? _]) {
@@ -126,8 +170,43 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
     await shown.future;
     _notShownTimeout?.cancel();
     if (!mounted) return;
-    await _intro.forward();
+    // The app under the splash gets its first build before the animation starts, not
+    // during it; the tile just stands there for that moment.
+    _appBuiltTimeout = Timer(_appBuiltWait, () {
+      if (!_appBuilt.isCompleted) _appBuilt.complete();
+    });
+    await _appBuilt.future;
+    _appBuiltTimeout?.cancel();
+    if (!mounted) return;
+    await _play(_intro);
     _maybeExit();
+  }
+
+  /// Plays [c] from where it is to 1 over its duration, like [AnimationController.forward],
+  /// except that a frame arriving late moves it on by at most [_maxFrameStepMs]. The
+  /// emulator, a cold start or the app's first build can stall the UI thread for seconds;
+  /// with the controller's own wall-clock ticker the first frame after that is already
+  /// past the end of the intro, and the animation is never seen.
+  Future<void> _play(AnimationController c) {
+    final done = Completer<void>();
+    final total = c.duration!.inMicroseconds / 1000;
+    var ms = c.value * total;
+    var last = Duration.zero;
+    late final Ticker ticker;
+    ticker = createTicker((elapsed) {
+      ms += math.min((elapsed - last).inMicroseconds / 1000, _maxFrameStepMs);
+      last = elapsed;
+      if (ms < total) {
+        c.value = ms / total;
+        return;
+      }
+      c.value = 1;
+      ticker.stop();
+      done.complete();
+    });
+    _tickers.add(ticker);
+    ticker.start();
+    return done.future;
   }
 
   Future<void> _settleRoute() async {
@@ -138,24 +217,25 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
   }
 
   void _maybeExit() {
-    if (!mounted || !_intro.isCompleted || _exit.isAnimating || _exit.isCompleted) return;
+    if (!mounted || !_intro.isCompleted || _exiting) return;
     if (!_routeSettled) {
       if (!_reduceMotion && !_idle.isAnimating) _idle.repeat();
       return;
     }
+    _exiting = true;
     _idle.stop();
-    _exitHole = _holeCenter();
-    _exit.forward().whenComplete(() {
+    _exitHole = _markPoint(_mark.hole);
+    _play(_exit).whenComplete(() {
       if (mounted) setState(() => _gone = true);
     });
   }
 
-  /// The centre of the hole in the pin, in the splash's own coordinates.
-  Offset? _holeCenter() {
-    final pin = _pinKey.currentContext?.findRenderObject() as RenderBox?;
+  /// A point of the mark (in the mark's own box), in the splash's own coordinates.
+  Offset? _markPoint(Offset local) {
+    final mark = _markKey.currentContext?.findRenderObject() as RenderBox?;
     final stage = _stageKey.currentContext?.findRenderObject() as RenderBox?;
-    if (pin == null || stage == null || !pin.hasSize) return null;
-    return pin.localToGlobal(_pin.hole, ancestor: stage);
+    if (mark == null || stage == null || !mark.hasSize) return null;
+    return mark.localToGlobal(local, ancestor: stage);
   }
 
   @override
@@ -173,8 +253,8 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
 
   Widget _splash(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    _pin = _PinGeometry((size.shortestSide * 0.17).clamp(48.0, 80.0));
-    final word = _wordStyle(_pin.fontSize);
+    _mark = _MarkGeometry(math.min(_tileWidth, size.shortestSide * 0.4) / 2.1);
+    final word = _wordStyle(_mark.fontSize);
 
     final stage = ColoredBox(
       key: _stageKey,
@@ -182,9 +262,20 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
       child: Stack(
         fit: StackFit.expand,
         children: [
-          CustomPaint(painter: _PlacesPainter(_intro, _holeCenter)),
-          Align(
-            alignment: const Alignment(0, -0.06),
+          CustomPaint(painter: _PlacesPainter(_intro, () => _markPoint(_mark.glow))),
+          // The tile sits dead centre, where the native launch screen has it; the wordmark
+          // and tagline hang below.
+          Center(
+            child: CustomPaint(
+              key: _markKey,
+              size: Size(_mark.w, _mark.h),
+              painter: _MarkPainter(_mark, _intro, _idle),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: (size.height + _mark.h) / 2 + _mark.fontSize * 0.5,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -193,23 +284,11 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    for (var i = 0; i < 5; i++)
-                      _RisingLetter('khojl'[i], word, _intro, startMs: 820.0 + 70 * i),
-                    SizedBox(width: _pin.gap),
-                    // The pin box sits on the baseline; the painter lets its tip
-                    // hang below, as in the logo.
-                    Baseline(
-                      baseline: _pin.h,
-                      baselineType: TextBaseline.alphabetic,
-                      child: CustomPaint(
-                        key: _pinKey,
-                        size: Size(_pin.w, _pin.h),
-                        painter: _PinPainter(_pin, _intro, _idle, _exit),
-                      ),
-                    ),
+                    for (var i = 0; i < 6; i++)
+                      _RisingLetter('khojlo'[i], word, _intro, startMs: 900.0 + 70 * i),
                   ],
                 ),
-                SizedBox(height: _pin.fontSize * 0.62),
+                SizedBox(height: _mark.fontSize * 0.62),
                 _Tagline(_intro),
               ],
             ),
@@ -234,20 +313,22 @@ class _SplashOverlayState extends State<SplashOverlay> with TickerProviderStateM
               if (_reduceMotion || hole == null) {
                 return IgnorePointer(child: Opacity(opacity: 1 - t, child: stage));
               }
-              // Fly through the pin: zoom into its hole, which looks onto the app,
-              // until the hole covers the screen. Exponential, so the flight feels
-              // steady; the pin's rim frames the opening all the way.
+              // Fly through the window: zoom into the glow, where a hole opens onto the
+              // app and widens until it covers the screen. Exponential, so the flight
+              // feels steady; the k's arms sweep past on the way.
               final far = [
                 Offset.zero,
                 Offset(size.width, 0),
                 Offset(0, size.height),
                 Offset(size.width, size.height),
               ].map((c) => (c - hole).distance).reduce(math.max);
-              final zoom = math.pow(far / _pin.holeR, Curves.easeInOutCubic.transform(t)).toDouble();
+              final zoom = math.pow(far / _mark.holeR, Curves.easeInOutCubic.transform(t)).toDouble();
+              // The hole starts as a pinhole, so nothing pops when the exit begins.
+              final open = Curves.easeOut.transform((t / 0.08).clamp(0.0, 1.0));
               return IgnorePointer(
                 child: ClipPath(
-                  // a touch wider than the painted hole, which may be mid-breath
-                  clipper: _HoleClipper(hole, _pin.holeR * zoom * 1.04),
+                  // a touch wider than the painted hole
+                  clipper: _HoleClipper(hole, _mark.holeR * zoom * 1.04 * open),
                   child: Transform(
                     transform: Matrix4.diagonal3Values(zoom, zoom, 1)
                       ..setTranslationRaw(hole.dx * (1 - zoom), hole.dy * (1 - zoom), 0),
@@ -279,134 +360,156 @@ final _taglineStyle =
 /// Progress of `t` through the window [from, to] (all in ms), clamped to 0–1.
 double _span(double t, double from, double to) => ((t - from) / (to - from)).clamp(0.0, 1.0);
 
-/// The logo's pin, sized against the wordmark (proportions measured from the app icon).
-class _PinGeometry {
-  _PinGeometry(this.fontSize)
-      : w = fontSize * 0.59,
-        h = fontSize * 0.86,
-        tipBelow = fontSize * 0.17,
-        gap = fontSize * 0.08;
+/// The Khojlo mark (docs/brand/mark/khojlo-mark.svg), sized against the wordmark.
+///
+/// The drawing code below uses the SVG's own units — a 130 × 140 tile whose top-left
+/// corner is at (35, 25) — and [at] and [rect] turn them into pixels.
+class _MarkGeometry {
+  _MarkGeometry(this.fontSize) : w = fontSize * 2.1;
 
   final double fontSize;
-  final double w, h;
 
-  /// How far the tip hangs below the baseline.
-  final double tipBelow;
+  /// The tile's width and height in pixels.
+  final double w;
+  double get h => 140 * s;
 
-  /// Space between the "l" and the pin.
-  final double gap;
+  /// Pixels per SVG unit.
+  double get s => w / 130;
 
-  double get r => w / 2;
-  double get holeR => r * 0.38;
+  Offset at(double x, double y) => Offset((x - 35) * s, (y - 25) * s);
 
-  /// The hole's centre in the pin box, at rest.
-  Offset get hole => Offset(w / 2, r + tipBelow);
+  Rect rect(double x, double y, double width, double height) =>
+      Rect.fromLTWH((x - 35) * s, (y - 25) * s, width * s, height * s);
 
-  /// Where the tip touches down, in the pin box.
-  Offset get ground => Offset(w / 2, h + tipBelow);
+  /// The glow at the middle of the window, where the "places" gather.
+  Offset get glow => at(100, 110);
 
-  /// The teardrop with its hole cut out, drawn with its top at y = 0.
-  Path path() {
-    final c = Offset(w / 2, r);
-    final tip = Offset(w / 2, h);
-    // The sides run from the tip to where they touch the circle.
-    final phi = math.acos(r / (h - r));
-    final right = c + Offset.fromDirection(math.pi / 2 - phi, r);
-    return Path()
-      ..fillType = PathFillType.evenOdd
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(right.dx, right.dy)
-      ..arcTo(Rect.fromCircle(center: c, radius: r), math.pi / 2 - phi,
-          -(2 * math.pi - 2 * phi), false)
-      ..close()
-      ..addOval(Rect.fromCircle(center: c, radius: holeR));
-  }
+  /// Where the app opens: in the open space between the k's arms. A disc this size
+  /// there touches neither arm, the stem nor the window's edge.
+  Offset get hole => at(112, 111);
+  double get holeR => 9 * s;
 }
 
-class _PinPainter extends CustomPainter {
-  _PinPainter(this.g, this.intro, this.idle, this.exit)
-      : super(repaint: Listenable.merge([intro, idle, exit]));
+class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.g, this.intro, this.idle) : super(repaint: Listenable.merge([intro, idle]));
 
-  final _PinGeometry g;
-  final Animation<double> intro, idle, exit;
+  final _MarkGeometry g;
+  final Animation<double> intro, idle;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = intro.value * _introMs;
-    final ground = g.ground;
+    // -1..1 once per breath while the session is still loading, else 0.
+    final pulse = math.sin(2 * math.pi * idle.value);
+    final tile = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(30 * g.s));
 
-    // Falls in from above, accelerating, and lands at 520ms.
-    final fall = _span(t, 100, 520);
-    if (fall == 0) return;
-    final dy = (1 - Curves.easeInCubic.transform(fall)) * -g.h * 2.6;
-
-    // Its shadow firms up as it nears the ground.
-    final s = Curves.easeOut.transform(fall);
-    canvas.drawOval(
-      Rect.fromCenter(center: ground, width: g.w * (0.25 + 0.4 * s), height: g.w * (0.06 + 0.09 * s)),
+    // The bare ink tile is there from the first frame, as on the native launch screen;
+    // only its soft shadow fades in.
+    canvas.drawRRect(
+      tile.shift(Offset(0, 5 * g.s)),
       Paint()
-        ..color = AppColors.inkA(0.16 * s)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        ..color = AppColors.inkA(0.16 * Curves.easeOut.transform(_span(t, 100, 450)))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * g.s),
     );
-
-    // Two rings ripple out across the ground on impact…
-    for (var i = 0; i < 2; i++) {
-      final p = _span(t, 520 + i * 170.0, 1270 + i * 170.0);
-      if (p > 0 && p < 1) _ring(canvas, ground, p, 1);
-    }
-    // …and one per breath while the session is still loading.
-    final breath = idle.value;
-    if (breath > 0) _ring(canvas, ground, breath, 0.7 * (1 - exit.value));
-
-    // Landing: a damped squash-and-stretch about the tip.
-    final land = _span(t, 520, 900);
-    final wobble = math.sin(2 * math.pi * land) * (1 - land);
-    final scaleY = 1 - 0.14 * wobble;
-    final scaleX = 1 + 0.08 * wobble;
-    final breathe = 1 + 0.035 * math.sin(2 * math.pi * breath);
 
     canvas.save();
-    canvas.translate(0, g.tipBelow + dy);
-    canvas
-      ..translate(g.w / 2, g.h)
-      ..scale(scaleX, scaleY)
-      ..translate(-g.w / 2, -g.h);
-    // Breathe about the hole, so the hole stays put for the exit.
-    final c = Offset(g.w / 2, g.r);
-    canvas
-      ..translate(c.dx, c.dy)
-      ..scale(breathe)
-      ..translate(-c.dx, -c.dy);
-
-    final opacity = _span(t, 100, 260);
-    canvas.drawPath(
-      g.path(),
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(g.w * 0.2, 0),
-          Offset(g.w * 0.65, g.h),
-          [
-            AppColors.gold.withValues(alpha: opacity),
-            AppColors.emerald.withValues(alpha: opacity),
-          ],
-        ),
-    );
+    canvas.clipRRect(tile);
+    canvas.drawRect(tile.outerRect, Paint()..color = AppColors.ink);
+    _awning(canvas, t);
+    _window(canvas, t, pulse);
+    _k(canvas, t);
     canvas.restore();
   }
 
-  void _ring(Canvas canvas, Offset at, double p, double strength) {
-    final rx = g.w * (0.35 + 1.4 * p);
-    canvas.drawOval(
-      Rect.fromCenter(center: at, width: rx * 2, height: rx * 0.6),
+  /// Eight 16.25-unit strips, gold and cream, that unroll one after another from left
+  /// to right; each overshoots a little before settling, scalloped edge and all.
+  void _awning(Canvas canvas, double t) {
+    final gold = Paint()..color = AppColors.gold;
+    final cream = Paint()..color = AppColors.cream;
+    final unroll = [
+      for (var i = 0; i < 8; i++)
+        Curves.easeOutBack.transform(_span(t, 300 + 45.0 * i, 720 + 45.0 * i)),
+    ];
+    // Gold first, a hair wider than its strip so no seam shows between neighbours.
+    for (var i = 0; i < 8; i++) {
+      final p = unroll[i];
+      if (p <= 0) continue;
+      final x = 35 + 16.25 * i;
+      final bottom = 25 + 26 * p;
+      final left = g.at(x, bottom);
+      final dip = g.at(x + 8.125, bottom + 12 * p);
+      final right = g.at(x + 16.25, bottom);
+      canvas.drawPath(
+        Path()
+          ..moveTo(left.dx, left.dy)
+          ..quadraticBezierTo(dip.dx, dip.dy, right.dx, right.dy)
+          ..close(),
+        gold,
+      );
+      if (i.isEven) canvas.drawRect(g.rect(x - 0.25, 24, 16.75, bottom - 24), gold);
+    }
+    for (var i = 1; i < 8; i += 2) {
+      final p = unroll[i];
+      if (p <= 0) continue;
+      canvas.drawRect(g.rect(35 + 16.25 * i, 24, 16.25, 25 + 26 * p - 24), cream);
+    }
+  }
+
+  /// The window switches on: a glow blooms out from its middle, with a soft halo on the
+  /// wall around it.
+  void _window(Canvas canvas, double t, double pulse) {
+    final on = Curves.easeOut.transform(_span(t, 800, 1150));
+    if (on == 0) return;
+    final lit = Curves.easeOutCubic.transform(_span(t, 800, 1400));
+    final window = RRect.fromRectAndRadius(g.rect(66, 72, 68, 76), Radius.circular(8 * g.s));
+
+    canvas.drawRRect(
+      window.inflate(3 * g.s),
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = AppColors.emerald.withValues(alpha: 0.5 * strength * math.pow(1 - p, 1.4)),
+        ..color = AppColors.gold.withValues(alpha: (lit * (0.32 + 0.1 * pulse)).clamp(0.0, 1.0))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * g.s),
+    );
+
+    // The same radial gradient as the logo: it fills the window's box, so it is a touch
+    // taller than wide.
+    final centre = window.center;
+    final stretch = 76 / 68;
+    canvas.drawRRect(
+      window,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          centre,
+          34 * g.s * (0.35 + 0.65 * lit) * (1 + 0.04 * pulse),
+          [
+            for (final c in [_windowLight, AppColors.gold, _goldDeep]) c.withValues(alpha: on),
+          ],
+          const [0, 0.7, 1],
+          TileMode.clamp,
+          (Matrix4.diagonal3Values(1, stretch, 1)
+                ..setTranslationRaw(0, centre.dy * (1 - stretch), 0))
+              .storage,
+        ),
     );
   }
 
+  /// The k's stem draws downwards, then its two arms reach out from the stem.
+  void _k(Canvas canvas, double t) {
+    final stem = Curves.easeInOut.transform(_span(t, 1000, 1230));
+    final arms = Curves.easeOut.transform(_span(t, 1180, 1480));
+    final paint = Paint()
+      ..color = AppColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7 * g.s;
+    if (stem > 0) canvas.drawLine(g.at(88, 72), g.at(88, 72 + 76 * stem), paint);
+    if (arms > 0) {
+      final joint = g.at(88, 112);
+      canvas.drawLine(joint, Offset.lerp(joint, g.at(134, 72), arms)!, paint);
+      canvas.drawLine(joint, Offset.lerp(joint, g.at(134, 148), arms)!, paint);
+    }
+  }
+
   @override
-  bool shouldRepaint(_PinPainter old) => old.g.fontSize != g.fontSize;
+  bool shouldRepaint(_MarkPainter old) => old.g.fontSize != g.fontSize;
 }
 
 class _Place {
@@ -421,8 +524,8 @@ class _Place {
   final double delay;
 }
 
-/// Gold (and a few emerald) points of light: the places around you. They twinkle in
-/// while the pin falls, then drift into it once it has landed.
+/// Gold (and a few deeper gold) points of light: the places around you. They twinkle in
+/// while the awning unrolls, then drift into the window as it lights up.
 class _PlacesPainter extends CustomPainter {
   _PlacesPainter(this.intro, this.target) : super(repaint: intro);
 
@@ -434,11 +537,11 @@ class _PlacesPainter extends CustomPainter {
     final out = <_Place>[];
     while (out.length < 18) {
       final at = Offset(0.06 + rnd.nextDouble() * 0.88, 0.14 + rnd.nextDouble() * 0.72);
-      if ((at.dy - 0.47).abs() < 0.11) continue; // keep the wordmark's band clear
+      if ((at.dy - 0.575).abs() < 0.19) continue; // keep the shop and wordmark's band clear
       out.add(_Place(
         at,
         1.6 + rnd.nextDouble() * 2,
-        rnd.nextDouble() < 0.75 ? AppColors.gold : AppColors.emerald,
+        rnd.nextDouble() < 0.75 ? AppColors.gold : _goldDeep,
         rnd.nextDouble(),
       ));
     }

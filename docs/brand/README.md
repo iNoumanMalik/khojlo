@@ -49,6 +49,7 @@ Use the SVG files whenever you can: they stay sharp at any size. The PNGs are ex
 | Android launcher icons | `frontend/android/app/src/main/res/` | Generated, see below |
 | iOS app icons | `frontend/ios/Runner/Assets.xcassets/AppIcon.appiconset/` | Generated, see below |
 | Launch animation | `frontend/lib/core/ui/splash_overlay.dart` | Drawn in code from the mark's geometry (`mark/khojlo-mark.svg`), so it stays sharp when the animation zooms into the window |
+| Launch screen (before the app has started) | Android: `res/drawable/splash_icon.xml` (Android 12+) and `res/drawable-v23/launch_background.xml`; iOS: `LaunchImage.imageset/` and `Base.lproj/LaunchScreen.storyboard` | Just the ink tile (132 × 142 points), dead centre on cream. It is the first frame of the launch animation, so a slow start waits on the tile instead of a blank screen. Its size is `_tileWidth` in `splash_overlay.dart` |
 
 **Android and iOS icons are generated** by [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons). Its settings are at the bottom of `frontend/pubspec.yaml` and point straight at this folder:
 
@@ -69,4 +70,4 @@ Not used by the app yet, but kept for you: `logo/` (for the website, slides and 
 1. Replace the master files here (start with the SVGs), keeping the file names.
 2. Copy the web files again as listed in the table above.
 3. Run `dart run flutter_launcher_icons` in `frontend/`.
-4. Update the splash drawing in `frontend/lib/core/ui/splash_overlay.dart` if the mark itself changed.
+4. Update the splash drawing in `frontend/lib/core/ui/splash_overlay.dart` if the mark itself changed. If the tile's shape or size changed, also redraw the launch screen files from the table above and keep `_tileWidth` in step with them.

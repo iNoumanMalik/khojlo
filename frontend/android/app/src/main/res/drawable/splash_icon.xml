@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon of the Android 12+ launch screen: the ink shop tile, centred on the 288dp icon
+     canvas (a 132 x 142dp rounded square). It is the first frame of the launch animation
+     (SplashOverlay) and must match its size: _tileWidth in lib/core/ui/splash_overlay.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="@color/launch_tile"
+        android:pathData="M108.46,72.925 H179.54 A30.46,30.46 0 0 1 210,103.385 V184.615 A30.46,30.46 0 0 1 179.54,215.075 H108.46 A30.46,30.46 0 0 1 78,184.615 V103.385 A30.46,30.46 0 0 1 108.46,72.925 Z" />
+</vector>

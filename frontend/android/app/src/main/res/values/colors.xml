@@ -4,4 +4,6 @@
     <color name="notification_accent">#1D6D5A</color>
     <!-- Launch window: Khojlo cream, the first frame of the splash animation. -->
     <color name="launch_background">#FBF6EE</color>
+    <!-- The ink shop tile on the launch window: the first frame of the launch animation. -->
+    <color name="launch_tile">#2B2620</color>
 </resources>
