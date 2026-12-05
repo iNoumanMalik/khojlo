@@ -19,6 +19,7 @@ class BusinessTabScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mine = ref.watch(myBusinessesProvider);
+    final selectedId = ref.watch(selectedBusinessIdProvider);
     return mine.when(
       loading: () => const Scaffold(
         backgroundColor: AppColors.cream,
@@ -26,8 +27,13 @@ class BusinessTabScreen extends ConsumerWidget {
       ),
       // A customer account gets a 403 → still show the CTA to upsell.
       error: (_, __) => const _GrowCta(),
-      data: (businesses) =>
-          businesses.isEmpty ? const _GrowCta() : DashboardScreen(business: businesses.first),
+      data: (businesses) {
+        if (businesses.isEmpty) return const _GrowCta();
+        // The owner's pick, or the first business (also when the pick was deleted).
+        final shown = businesses.firstWhere((b) => b.id == selectedId,
+            orElse: () => businesses.first);
+        return DashboardScreen(business: shown);
+      },
     );
   }
 }

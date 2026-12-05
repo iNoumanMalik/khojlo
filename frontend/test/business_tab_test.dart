@@ -9,6 +9,7 @@ import 'package:khojlo/core/theme/app_theme.dart';
 import 'package:khojlo/features/auth/auth_controller.dart';
 import 'package:khojlo/features/auth/data/auth_repository.dart';
 import 'package:khojlo/features/business/business_providers.dart';
+import 'package:khojlo/features/business/presentation/business_switcher_sheet.dart';
 import 'package:khojlo/features/business/presentation/business_tab_screen.dart';
 
 class _UnusedRepo implements AuthRepository {
@@ -53,6 +54,19 @@ class _Auth extends AuthController {
     state = state.copyWith(user: _user(UserRole.businessOwner));
   }
 }
+
+BusinessCard _business(int id, String name) => BusinessCard(
+      id: id,
+      name: name,
+      tagline: '',
+      tone: 'emerald',
+      address: 'F-7 Markaz',
+      priceLevel: r'$$',
+      rating: 4.5,
+      reviewCount: 3,
+      saveCount: 1,
+      isVerified: id == 1,
+    );
 
 Future<void> _pump(WidgetTester tester, Widget screen,
     {required _Auth auth, List<Override> overrides = const []}) async {
@@ -114,6 +128,59 @@ void main() {
 
       expect(find.text('REGISTRATION STEPPER'), findsNothing);
       expect(find.text('Register your business'), findsOneWidget);
+    });
+  });
+
+  group('business switcher', () {
+    final businesses = [_business(1, 'Brew & Bloom'), _business(2, 'Zilli Tailors')];
+
+    Future<ProviderContainer> openSheet(WidgetTester tester, {int current = 1}) async {
+      late WidgetRef widgetRef;
+      await _pump(
+        tester,
+        Consumer(builder: (context, ref, _) {
+          widgetRef = ref;
+          return Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showBusinessSwitcher(context, ref, businesses, current),
+                child: const Text('OPEN'),
+              ),
+            ),
+          );
+        }),
+        auth: _Auth(_user(UserRole.businessOwner)),
+      );
+      await tester.tap(find.text('OPEN'));
+      await tester.pumpAndSettle();
+      return ProviderScope.containerOf(widgetRef.context);
+    }
+
+    testWidgets('lists every business and marks the one shown', (tester) async {
+      await openSheet(tester);
+      expect(find.text('Your businesses'), findsOneWidget);
+      expect(find.text('Brew & Bloom'), findsOneWidget);
+      expect(find.text('Zilli Tailors'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(find.text('Add another business'), findsOneWidget);
+    });
+
+    testWidgets('choosing a business selects it and closes the sheet', (tester) async {
+      final container = await openSheet(tester);
+      expect(container.read(selectedBusinessIdProvider), isNull);
+
+      await tester.tap(find.text('Zilli Tailors'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedBusinessIdProvider), 2);
+      expect(find.text('Your businesses'), findsNothing);
+    });
+
+    testWidgets('"Add another business" opens the registration stepper', (tester) async {
+      await openSheet(tester);
+      await tester.tap(find.text('Add another business'));
+      await tester.pumpAndSettle();
+      expect(find.text('REGISTRATION STEPPER'), findsOneWidget);
     });
   });
 }
