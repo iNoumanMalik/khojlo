@@ -74,11 +74,16 @@ flutter:
     # MapLibre map style (built by tool/build_map_style.py)
     - assets/maps/
 
+# Android and iOS app icons, from the K-window brand kit in docs/brand (see docs/brand/README.md).
 # Regenerate with: dart run flutter_launcher_icons
 flutter_launcher_icons:
-  image_path: "../docs/brand/khojlo-logo-package/png/khojlo-app-icon-wordmark-1024.png"
+  # square, full-bleed: used for iOS and for Android versions before 8
+  image_path: "../docs/brand/app-icon/png/khojlo-app-icon-square-1024.png"
   android: "ic_launcher"
-  adaptive_icon_background: "#FBF6EE"
-  adaptive_icon_foreground: "../docs/brand/khojlo-logo-package/png/khojlo-app-icon-wordmark-1024.png"
+  # Android 8+ adaptive icon: the awning on a dark wall, with the k window on top.
+  # The layers are drawn for the full 108dp canvas, so no extra inset.
+  adaptive_icon_background: "../docs/brand/android/khojlo-adaptive-icon-background-1024.png"
+  adaptive_icon_foreground: "../docs/brand/android/khojlo-adaptive-icon-foreground-1024.png"
+  adaptive_icon_foreground_inset: 0
   ios: true
   remove_alpha_ios: true
