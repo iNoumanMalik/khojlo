@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Khojlo palette — extracted verbatim from the design bundle (`Khojlo App.dc.html`).
 class AppColors {

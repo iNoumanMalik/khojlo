@@ -47,13 +47,11 @@ final realtimeProvider = Provider<Realtime>((ref) {
 
 class RealtimeService implements Realtime {
   RealtimeService({
-    required Future<String?> Function() accessToken,
-    required Future<bool> Function() refreshSession,
+    required this._accessToken,
+    required this._refreshSession,
     WebSocketChannel Function(Uri uri)? connect,
     Uri? uri,
-  })  : _accessToken = accessToken,
-        _refreshSession = refreshSession,
-        _connect = connect ?? WebSocketChannel.connect,
+  })  : _connect = connect ?? WebSocketChannel.connect,
         _uri = uri ?? ApiConfig.realtimeUri;
 
   /// The server closes with this code when the access token is missing or invalid.

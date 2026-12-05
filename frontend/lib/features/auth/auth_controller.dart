@@ -56,9 +56,7 @@ final authControllerProvider =
 });
 
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._repo, {Future<void> Function()? beforeLogout})
-      : _beforeLogout = beforeLogout,
-        super(const AuthState());
+  AuthController(this._repo, {this._beforeLogout}) : super(const AuthState());
 
   final AuthRepository _repo;
   final Future<void> Function()? _beforeLogout;

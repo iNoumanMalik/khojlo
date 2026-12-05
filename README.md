@@ -121,7 +121,7 @@ cd backend && source .venv/bin/activate && pytest
 
 ## Running the frontend
 
-Requires Flutter 3.41+.
+Requires Flutter 3.47+ (Dart 3.13+): the app uses the `material_ui` and `cupertino_ui` packages that replace `package:flutter/material.dart`. Run `flutter upgrade` if `flutter pub get` complains about the SDK version.
 
 ```bash
 cd frontend
