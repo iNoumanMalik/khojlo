@@ -36,5 +36,6 @@ When two sources disagree:
 | 9. Chat and Messaging, with push notifications (Module 3) | [module9_chat_and_push_plan.md](development_roadmap/module9_chat_and_push_plan.md) (includes the Firebase setup steps) · how it works: [module9_how_it_works.md](development_roadmap/module9_how_it_works.md) |
 | Photos, categories, contact and profile (between Modules 4 and 5) | [polish_photos_categories_profile.md](development_roadmap/polish_photos_categories_profile.md) |
 | Privacy consent and account deletion (Module 1) | [privacy_consent_and_account_deletion.md](development_roadmap/privacy_consent_and_account_deletion.md) |
+| Quick fixes before the 100% evaluation (sign-in throttling, `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher) | [quick_fixes_plan.md](development_roadmap/quick_fixes_plan.md) |
 
 Modules 1–3 were built for the 30% evaluation before module records were kept; the [implementation plan](development_roadmap/implementation_plan.md) lists what they contain.
