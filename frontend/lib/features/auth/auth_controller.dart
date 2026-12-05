@@ -159,6 +159,14 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(user: user);
   }
 
+  /// A customer taps "Register your business": they become a business owner first
+  /// (UC-10). Throws so the caller can show what went wrong; on success
+  /// [state.user] has the new role.
+  Future<void> becomeOwner() async {
+    final user = await _repo.becomeOwner();
+    state = state.copyWith(user: user);
+  }
+
   /// Records agreement to the current privacy policy; throws so the consent
   /// screen can show what went wrong.
   Future<void> acceptPrivacyPolicy() async {

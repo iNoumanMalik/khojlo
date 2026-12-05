@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/ui/messenger.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/auth_controller.dart';
 import '../business_providers.dart';
 import 'dashboard_screen.dart';
 
@@ -29,8 +32,11 @@ class BusinessTabScreen extends ConsumerWidget {
   }
 }
 
-class _GrowCta extends StatelessWidget {
+class _GrowCta extends ConsumerStatefulWidget {
   const _GrowCta();
+
+  @override
+  ConsumerState<_GrowCta> createState() => _GrowCtaState();
 
   static const _benefits = [
     ('Get listed in minutes', 'Add your details, photos and hours — no approval wait.'),
@@ -39,9 +45,34 @@ class _GrowCta extends StatelessWidget {
     ('Manage everything from your phone',
         'Offers, messages and insights, all in one dashboard.'),
   ];
+}
+
+class _GrowCtaState extends ConsumerState<_GrowCta> {
+  bool _busy = false;
+
+  /// A customer becomes a business owner first (the API refuses listings from
+  /// customers), then the registration stepper opens.
+  Future<void> _register() async {
+    final user = ref.read(authControllerProvider).user;
+    if (user != null && !user.isOwner) {
+      setState(() => _busy = true);
+      try {
+        await ref.read(authControllerProvider.notifier).becomeOwner();
+        // The list was loaded as a customer (a 403); load it again as an owner.
+        ref.invalidate(myBusinessesProvider);
+      } catch (e) {
+        if (mounted) setState(() => _busy = false);
+        showToast(describeApiError(e));
+        return;
+      }
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) context.push('/register-business');
+  }
 
   @override
   Widget build(BuildContext context) {
+    const benefits = _GrowCta._benefits;
     return Scaffold(
       backgroundColor: AppColors.cream,
       body: ListView(
@@ -81,7 +112,8 @@ class _GrowCta extends StatelessWidget {
                   label: 'Register your business',
                   tone: ButtonTone.gold,
                   expand: false,
-                  onTap: () => context.push('/register-business'),
+                  loading: _busy,
+                  onTap: _busy ? null : _register,
                 ),
               ],
             ),
@@ -90,7 +122,7 @@ class _GrowCta extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 26, 24, 140),
             child: Column(
               children: [
-                for (var i = 0; i < _benefits.length; i++)
+                for (var i = 0; i < benefits.length; i++)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
@@ -115,11 +147,11 @@ class _GrowCta extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_benefits[i].$1,
+                              Text(benefits[i].$1,
                                   style: AppType.sans(
                                       size: 14, weight: FontWeight.w700)),
                               const SizedBox(height: 3),
-                              Text(_benefits[i].$2,
+                              Text(benefits[i].$2,
                                   style: AppType.sans(
                                       size: 12.5,
                                       height: 1.5,
