@@ -1,6 +1,13 @@
+import logging
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The placeholder in `.env.example`: anyone can read it, so it can sign anyone's token.
+DEFAULT_SECRET_KEY = "change-me-to-a-long-random-string"
+MIN_SECRET_KEY_LENGTH = 32
+
+log = logging.getLogger("uvicorn.error")
 
 
 class Settings(BaseSettings):
@@ -10,15 +17,24 @@ class Settings(BaseSettings):
 
     PROJECT_NAME: str = "Khojlo API"
     API_V1_PREFIX: str = "/api/v1"
+    # "production" refuses to start with an insecure SECRET_KEY and hides /docs.
+    ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = "postgresql+psycopg2://khojlo:khojlo@localhost:5432/khojlo"
     # Log a warning at startup when the database is missing migrations (`alembic upgrade head`).
     SCHEMA_CHECK_ON_STARTUP: bool = True
 
-    SECRET_KEY: str = "change-me-to-a-long-random-string"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
+
+    # ── Login throttling (failed attempts only; a success clears the counter) ──
+    # Per (client IP, email): this many wrong passwords lock that pair for the window.
+    LOGIN_MAX_FAILURES: int = 5
+    # Per client IP across all emails (stops one machine from trying many accounts).
+    LOGIN_MAX_FAILURES_PER_IP: int = 30
+    LOGIN_FAILURE_WINDOW_SECONDS: int = 900
 
     BACKEND_CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8080,http://localhost:5000"
 
@@ -77,6 +93,14 @@ class Settings(BaseSettings):
     FIREBASE_PRIVATE_KEY: str | None = None
 
     @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
+
+    @property
+    def insecure_secret_key(self) -> bool:
+        return self.SECRET_KEY == DEFAULT_SECRET_KEY or len(self.SECRET_KEY) < MIN_SECRET_KEY_LENGTH
+
+    @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.BACKEND_CORS_ORIGINS.split(",") if o.strip()]
 
@@ -94,6 +118,23 @@ class Settings(BaseSettings):
             self.GOOGLE_APPLICATION_CREDENTIALS
             or (self.FIREBASE_PROJECT_ID and self.FIREBASE_CLIENT_EMAIL and self.FIREBASE_PRIVATE_KEY)
         )
+
+
+def check_secret_key(cfg: Settings) -> None:
+    """Refuse to run in production with a guessable signing key; warn loudly elsewhere
+    (teammates copy `.env.example`, so development keeps working)."""
+    if not cfg.insecure_secret_key:
+        return
+    if cfg.is_production:
+        raise RuntimeError(
+            "SECRET_KEY is the placeholder or shorter than "
+            f"{MIN_SECRET_KEY_LENGTH} characters. Generate one with: "
+            'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+        )
+    log.warning(
+        "SECRET_KEY is the placeholder or too short: anyone can forge login tokens. "
+        "Fine for local development; the server refuses to start with ENVIRONMENT=production."
+    )
 
 
 @lru_cache

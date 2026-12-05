@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +12,7 @@ import '../../notifications/notifications_providers.dart';
 import '../../reviews/presentation/business_reviews_section.dart';
 import '../../reviews/reviews_providers.dart';
 import '../business_providers.dart';
+import 'business_switcher_sheet.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key, required this.business});
@@ -20,6 +21,9 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final analytics = ref.watch(analyticsProvider(business.id));
+    // An owner with several businesses can switch between them from the header.
+    final all = ref.watch(myBusinessesProvider).valueOrNull ?? const <BusinessCard>[];
+    final canSwitch = all.length > 1;
     return Scaffold(
       backgroundColor: AppColors.cream,
       body: ListView(
@@ -36,27 +40,38 @@ class DashboardScreen extends ConsumerWidget {
                     photo: business.cover),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(business.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.serif(size: 19)),
-                          ),
-                          if (business.isVerified) ...[
-                            const SizedBox(width: 8),
-                            KhojloBadge(label: 'Verified'),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: canSwitch
+                        ? () => showBusinessSwitcher(context, ref, all, business.id)
+                        : null,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(business.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppType.serif(size: 19)),
+                            ),
+                            if (canSwitch) ...[
+                              const SizedBox(width: 4),
+                              Icon(Icons.unfold_more_rounded,
+                                  size: 20, color: AppColors.inkA(0.5)),
+                            ],
+                            if (business.isVerified) ...[
+                              const SizedBox(width: 8),
+                              KhojloBadge(label: 'Verified'),
+                            ],
                           ],
-                        ],
-                      ),
-                      Text("Here's how you're doing",
-                          style: AppType.sans(
-                              size: 12, color: AppColors.inkA(0.53))),
-                    ],
+                        ),
+                        Text("Here's how you're doing",
+                            style: AppType.sans(
+                                size: 12, color: AppColors.inkA(0.53))),
+                      ],
+                    ),
                   ),
                 ),
                 GlassIconButton(

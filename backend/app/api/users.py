@@ -7,7 +7,7 @@ from app.api.deps import get_current_user, require_current_privacy_policy
 from app.core.database import get_db
 from app.core.security import verify_password
 from app.models.engagement import SavedBusiness, SavedList
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.saved import SavedListCreate, SavedListOut
 from app.schemas.user import (
     DeleteAccountRequest,
@@ -59,6 +59,22 @@ def update_me(
         delete_if_unused(db, {previous_avatar})
     db.commit()
     db.refresh(user)
+    return user
+
+
+@router.post("/me/become-owner", response_model=UserOut)
+def become_owner(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> User:
+    """A customer who wants to list a business becomes a business owner (UC-10).
+
+    Safe to repeat: owners stay owners, and an admin is never changed. Only customers move,
+    and only to business_owner, so this can't be used to reach the admin role (SEC-3).
+    """
+    if user.role == UserRole.customer:
+        user.role = UserRole.business_owner
+        db.commit()
+        db.refresh(user)
     return user
 
 

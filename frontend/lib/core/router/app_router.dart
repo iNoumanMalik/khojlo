@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,6 +13,7 @@ import '../../features/account/presentation/profile_screen.dart';
 import '../../features/account/presentation/saved_screen.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/connection_lost_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/interests_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
@@ -84,11 +85,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         pendingLocation = null;
         return onboarding && loc != '/splash' ? null : '/onboarding';
       }
+      // A saved session the server couldn't confirm (no network): wait on a retry
+      // screen instead of signing the user out. A deep link is kept for afterwards.
+      if (status == AuthStatus.offline) {
+        if (loc != '/offline' && !onboarding) pendingLocation = state.uri.toString();
+        return loc == '/offline' ? null : '/offline';
+      }
       // authenticated: agree to the privacy policy before anything else (SRS FR-31)
       if (auth.user?.needsPrivacyConsent ?? false) {
         return loc == '/privacy-consent' ? null : '/privacy-consent';
       }
-      if (onboarding || loc == '/privacy-consent') {
+      if (onboarding || loc == '/privacy-consent' || loc == '/offline') {
         final next = pendingLocation;
         pendingLocation = null;
         return next ?? '/home';
@@ -101,6 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _Splash()),
+      GoRoute(path: '/offline', builder: (_, __) => const ConnectionLostScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: '/auth', builder: (_, __) => const AuthScreen()),
       GoRoute(

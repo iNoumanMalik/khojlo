@@ -12,7 +12,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 
 **Supervisor:** Muhammad Tariq Baloch
 
-> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, and in version 1.2 **(v1.2)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
+> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, and in version 1.3 **(v1.3)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
 
 ## Revision History
 
@@ -22,6 +22,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Nouman Khan | 28 Sep 2026 | Product name corrected to "Khojlo". Scope, operating environment and constraints aligned with the implementation. Added the missing requirements for profile management, account recovery, comparison, reporting, analytics, push notifications, personalization and chat (FR-16 to FR-25) and their use cases (UC-13 to UC-15). Resolved the UC-3 / BR-6 conflict. Added non-functional requirements for messaging. Added a module traceability table (Appendix A). | 1.1 |
 | Sayyam Tahir | 30 Sep 2026 | Module 8 decisions: business verification is automatic, with admins reviewing the businesses the checks refer to them (FR-14, BR-3, BR-9, UC-12, SEC-2); admins can read a conversation once a participant reports it (BR-15, SEC-5); reporting covers conversations and businesses (FR-19). Added account moderation, automatic flagging, blocking, the Community Guidelines and the audit log (FR-26 to FR-30, BR-17 to BR-20, SEC-6), and use case tables for Manage Content, Manage Users and Monitor System (UC-16 to UC-18). | 1.2 |
 | Nouman Khan | 30 Sep 2026 | Added privacy consent and account deletion (FR-31, FR-32, BR-21, BR-22) and the matching security requirements (SEC-7, SEC-8). | 1.2 |
+| Project team | 5 Dec 2026 | Quick fixes: a customer can become a business owner from the Business tab (UC-10 precondition); failed sign-ins are throttled (SEC-9). See [quick_fixes_plan.md](../development_roadmap/quick_fixes_plan.md). | 1.3 |
 
 ## Application Evaluation History
 
@@ -255,7 +256,7 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 | Actors | Business Owner |
 | Description | Register new business. |
 | Trigger | Register selected. |
-| Preconditions | Logged in. |
+| Preconditions | Logged in. **(v1.3:** a customer who selects Register becomes a Business Owner first, so anyone can list a business without a second account.**)** |
 | Postconditions | Registration submitted. |
 | Normal Flow | 1. Enter details<br>2. Upload docs<br>3. Validate<br>4. Submit |
 | Alternative Flows | Save draft |
@@ -857,6 +858,7 @@ The system shall protect user data and prevent unauthorized access.
 - **SEC-6 (v1.2):** Suspended and banned accounts shall be refused at sign-in and on every request.
 - **SEC-7 (v1.2):** The system shall collect only the personal data a feature needs. The user's device location shall be used only for the request it was sent with and not stored against the user.
 - **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working.
+- **SEC-9 (v1.3):** The system shall limit failed sign-in attempts: after five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, and an address with many failures across emails shall be refused as well. Counting failed attempts shall not reveal whether an email has an account.
 
 ### 5.5 Scalability
 

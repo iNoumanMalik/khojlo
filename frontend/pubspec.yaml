@@ -4,12 +4,18 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.11.1
+  # material_ui and cupertino_ui need Flutter 3.47+ (Dart 3.13+).
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
 
+  # Material and Cupertino widgets: Flutter 3.50 deprecated package:flutter/material.dart
+  # and cupertino.dart in favour of these two packages.
+  material_ui: ^1.12.0
+  cupertino_ui: ^1.1.7
   cupertino_icons: ^1.0.8
 
   # state management
@@ -23,7 +29,7 @@ dependencies:
   flutter_secure_storage: ^9.2.4
 
   # design system
-  google_fonts: ^6.2.1
+  google_fonts: ^9.0.0
   cached_network_image: ^3.4.1
   shimmer: ^3.0.0
   flutter_animate: ^4.5.2

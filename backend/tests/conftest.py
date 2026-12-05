@@ -122,6 +122,18 @@ def auth(token):
 
 
 @pytest.fixture(autouse=True)
+def _reset_login_limits():
+    """Failed sign-ins are counted in memory: keep one test's failures from locking out the next."""
+    from app.api import auth as auth_api
+
+    auth_api.login_limiter.clear()
+    auth_api.login_ip_limiter.clear()
+    yield
+    auth_api.login_limiter.clear()
+    auth_api.login_ip_limiter.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_demo_photos(monkeypatch):
     """The seed's demo photos take a while to process; only the photo test turns them on."""
     monkeypatch.setattr("app.db.seed.INCLUDE_PHOTOS", False)

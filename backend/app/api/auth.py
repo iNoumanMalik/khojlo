@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import ensure_active, get_current_user, require_current_privacy_policy
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import FailureLimiter
 from app.core.security import (
     PASSWORD_RESET_TOKEN,
     REFRESH_TOKEN,
@@ -72,27 +73,57 @@ def register(
     return user
 
 
-@router.post("/login", response_model=TokenPair)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenPair:
-    user = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
-    if user is None or not verify_password(payload.password, user.hashed_password):
+# Failed sign-ins are counted per (client IP, email) and per IP; see Settings.LOGIN_*. A
+# lockout is per pair, so someone typing a victim's email from another address can't lock
+# the victim out. Behind a reverse proxy, run uvicorn with --proxy-headers so the IP is real.
+login_limiter = FailureLimiter(settings.LOGIN_MAX_FAILURES, settings.LOGIN_FAILURE_WINDOW_SECONDS)
+login_ip_limiter = FailureLimiter(
+    settings.LOGIN_MAX_FAILURES_PER_IP, settings.LOGIN_FAILURE_WINDOW_SECONDS
+)
+
+
+def _authenticate(request: Request, db: Session, email: str, password: str) -> User:
+    """Checks an email and password; shared by the JSON and Swagger form endpoints.
+
+    While a lockout lasts, even the right password is refused: otherwise the lock would
+    only slow guessing down for attackers who have to be right once.
+    """
+    ip = request.client.host if request.client else "unknown"
+    pair = (ip, email.strip().lower())
+    wait = max(login_limiter.retry_after(pair), login_ip_limiter.retry_after(ip))
+    if wait:
+        minutes = max(1, -(-wait // 60))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed sign-in attempts. Try again in {minutes} "
+            f"minute{'s' if minutes != 1 else ''}.",
+            headers={"Retry-After": str(wait)},
+        )
+    user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if user is None or not verify_password(password, user.hashed_password):
+        # An unknown email counts too, so the lockout doesn't reveal which emails exist.
+        login_limiter.record(pair)
+        login_ip_limiter.record(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password"
         )
-    return _tokens_for(user)
+    login_limiter.reset(pair)
+    return user
+
+
+@router.post("/login", response_model=TokenPair)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenPair:
+    return _tokens_for(_authenticate(request, db, payload.email, payload.password))
 
 
 @router.post("/login/form", response_model=TokenPair, include_in_schema=False)
 def login_form(
-    form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
 ) -> TokenPair:
     """OAuth2 password-flow endpoint so Swagger's Authorize button works."""
-    user = db.execute(select(User).where(User.email == form.username)).scalar_one_or_none()
-    if user is None or not verify_password(form.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password"
-        )
-    return _tokens_for(user)
+    return _tokens_for(_authenticate(request, db, form.username, form.password))
 
 
 @router.post("/google", response_model=TokenPair)

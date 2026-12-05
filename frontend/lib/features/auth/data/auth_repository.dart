@@ -126,6 +126,13 @@ class AuthRepository {
     return AppUser.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// A customer who wants to list a business becomes a business owner (UC-10).
+  /// Safe to repeat; owners and admins come back unchanged.
+  Future<AppUser> becomeOwner() async {
+    final res = await _dio.post('/users/me/become-owner');
+    return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
   Future<AppUser> acceptPrivacyPolicy() async {
     final res = await _dio.post('/users/me/privacy-consent',
         data: {'policy_version': kPrivacyPolicyVersion});

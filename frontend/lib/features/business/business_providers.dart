@@ -11,6 +11,9 @@ final myBusinessesProvider =
   return ref.watch(businessRepositoryProvider).mine();
 });
 
+/// Which of the owner's businesses the Business tab shows. Null means the first one.
+final selectedBusinessIdProvider = StateProvider<int?>((ref) => null);
+
 /// Category list (shared by registration + search).
 final categoriesProvider =
     FutureProvider<List<Category>>((ref) async {
