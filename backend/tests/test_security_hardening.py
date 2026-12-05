@@ -1,13 +1,125 @@
-"""Quick-fix hardening: the SECRET_KEY guard and production docs."""
+"""Quick-fix hardening: sign-in throttling, the SECRET_KEY guard and production docs."""
 import logging
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api import auth as auth_api
 from app.core.config import DEFAULT_SECRET_KEY, Settings, check_secret_key
+from app.core.rate_limit import FailureLimiter
 from app.main import create_app
+from tests.conftest import register
 
+PREFIX = "/api/v1"
 STRONG_KEY = "k" * 48
+
+
+def bad_login(client, email="owner@khojlo.app"):
+    return client.post(f"{PREFIX}/auth/login", json={"email": email, "password": "wrong-password"})
+
+
+def good_login(client, email="owner@khojlo.app"):
+    return client.post(f"{PREFIX}/auth/login", json={"email": email, "password": "password123"})
+
+
+# ───────────────────────────── sign-in throttling ─────────────────────────────
+
+
+def test_repeated_failures_lock_the_sign_in(client):
+    register(client, "owner@khojlo.app")
+    assert [bad_login(client).status_code for _ in range(5)] == [401] * 5
+
+    locked = bad_login(client)
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 0
+    assert "Too many failed sign-in attempts" in locked.json()["detail"]
+
+
+def test_correct_password_is_refused_during_a_lockout(client):
+    register(client, "owner@khojlo.app")
+    for _ in range(5):
+        bad_login(client)
+    assert good_login(client).status_code == 429
+
+
+def test_a_successful_sign_in_clears_the_count(client):
+    register(client, "owner@khojlo.app")
+    for _ in range(4):
+        bad_login(client)
+    assert good_login(client).status_code == 200
+    # Four more wrong tries are fine again: the earlier four no longer count.
+    assert [bad_login(client).status_code for _ in range(4)] == [401] * 4
+
+
+def test_the_lockout_is_per_email(client):
+    register(client, "owner@khojlo.app")
+    register(client, "other@khojlo.app")
+    for _ in range(6):
+        bad_login(client)
+    assert good_login(client, "other@khojlo.app").status_code == 200
+
+
+def test_unknown_emails_are_counted_like_real_ones(client):
+    # The lockout must not reveal which emails have accounts.
+    codes = [bad_login(client, "nobody@khojlo.app").status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]
+
+
+def test_the_email_is_matched_ignoring_case(client):
+    register(client, "owner@khojlo.app")
+    for _ in range(5):
+        bad_login(client, "Owner@Khojlo.app")
+    assert bad_login(client, "owner@khojlo.app").status_code == 429
+
+
+def test_one_address_trying_many_emails_is_locked(client, monkeypatch):
+    monkeypatch.setattr(auth_api, "login_ip_limiter", FailureLimiter(3, 900))
+    assert [bad_login(client, f"user{i}@khojlo.app").status_code for i in range(3)] == [401] * 3
+    assert bad_login(client, "user99@khojlo.app").status_code == 429
+
+
+def test_the_swagger_form_endpoint_shares_the_limit(client):
+    register(client, "owner@khojlo.app")
+    for _ in range(5):
+        bad_login(client)
+    r = client.post(
+        f"{PREFIX}/auth/login/form", data={"username": "owner@khojlo.app", "password": "password123"}
+    )
+    assert r.status_code == 429
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_failure_limiter_window_and_retry_after():
+    clock = FakeClock()
+    limiter = FailureLimiter(2, 60, clock=clock)
+    assert limiter.retry_after("k") == 0
+    limiter.record("k")
+    assert limiter.retry_after("k") == 0
+    clock.now += 10
+    limiter.record("k")
+    assert limiter.retry_after("k") == 50  # the first failure leaves the window in 50 s
+    clock.now += 51
+    assert limiter.retry_after("k") == 0  # one failure left: under the limit again
+    limiter.reset("k")
+    limiter.record("k")
+    assert limiter.retry_after("k") == 0
+
+
+def test_failure_limiter_stays_bounded_under_a_flood_of_keys():
+    clock = FakeClock()
+    limiter = FailureLimiter(5, 60, clock=clock, max_keys=10)
+    for i in range(10):
+        limiter.record(i)
+    clock.now += 61  # all ten expire
+    limiter.record("fresh")
+    assert len(limiter._hits) == 1
 
 
 # ───────────────────────────── SECRET_KEY guard ─────────────────────────────

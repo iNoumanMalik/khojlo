@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
 
+    # ── Login throttling (failed attempts only; a success clears the counter) ──
+    # Per (client IP, email): this many wrong passwords lock that pair for the window.
+    LOGIN_MAX_FAILURES: int = 5
+    # Per client IP across all emails (stops one machine from trying many accounts).
+    LOGIN_MAX_FAILURES_PER_IP: int = 30
+    LOGIN_FAILURE_WINDOW_SECONDS: int = 900
+
     BACKEND_CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8080,http://localhost:5000"
 
     # ── Google Sign-In ──
