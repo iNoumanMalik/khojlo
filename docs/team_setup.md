@@ -26,7 +26,8 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | Setting | Share? | Notes |
 |---|---|---|
 | `DATABASE_URL` | **Yes**, if they use the shared Supabase database | The Supabase connection URL. Any `%` in the password must be written as `%25`. Leave the default to use a local database instead. |
-| `SECRET_KEY` | Optional | Signs login tokens. Each person's backend can have its own; generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
+| `SECRET_KEY` | Optional | Signs login tokens. Each person's backend can have its own; generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The template's placeholder only logs a warning in development, but the server refuses to start with it (or a key under 32 characters) when `ENVIRONMENT=production`. |
+| `ENVIRONMENT` | No | Leave as `development` locally. `production` is for a deployment: it enforces the `SECRET_KEY` rule and hides `/docs`. |
 | `GOOGLE_WEB_CLIENT_ID` | Yes | Needed for "Continue with Google". Not secret, but it has to be the right one. |
 | `SMTP_*` | Yes, if they need real emails | The Gmail app password for verification and reset codes. Without it, no emails are sent. |
 | `OPENROUTESERVICE_API_KEY` | Yes, if they work on Directions | The in-app route preview. Free key from account.heigit.org (see the Module 6 plan). Without it, Directions shows the straight-line distance and opens Google Maps. |
