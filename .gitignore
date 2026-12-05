@@ -33,6 +33,8 @@ frontend/.pub/
 frontend/ios/Pods/
 frontend/ios/.symlinks/
 frontend/android/.gradle/
+# Gradle writes its problems report here on every build
+frontend/android/build/
 frontend/android/local.properties
 frontend/android/key.properties
 frontend/**/GeneratedPluginRegistrant.*
