@@ -60,6 +60,11 @@ String describeKaiError(Object error) {
       default:
         break;
     }
+    // A server crash has no friendly "detail": never show Dio's technical text to people.
+    final code = error.response?.statusCode ?? 0;
+    final data = error.response?.data;
+    final hasDetail = data is Map && data['detail'] is String;
+    if (code >= 500 && !hasDetail) return 'Kai ran into a problem. Please try again in a moment.';
   }
   return describeApiError(error);
 }

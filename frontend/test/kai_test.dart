@@ -204,6 +204,20 @@ void main() {
       expect(field.controller!.text, 'coffee');
     });
 
+    testWidgets('a server crash (500) shows a friendly line, not Dio\'s technical text',
+        (tester) async {
+      final repo = FakeKaiRepo(
+          fail: DioException(
+              requestOptions: RequestOptions(path: '/kai/messages'),
+              response: Response(
+                  requestOptions: RequestOptions(path: '/kai/messages'), statusCode: 500),
+              type: DioExceptionType.badResponse));
+      await pumpKai(tester, repo);
+      await ask(tester, 'coffee');
+      expect(find.text('Kai ran into a problem. Please try again in a moment.'), findsOneWidget);
+      expect(find.textContaining('RequestOptions'), findsNothing);
+    });
+
     testWidgets('"not set up" (503) is shown as the server wrote it', (tester) async {
       final repo = FakeKaiRepo(fail: httpError(503, 'Kai isn\'t set up yet.'));
       await pumpKai(tester, repo);
