@@ -4,7 +4,7 @@
     python -m evals.kai.run --providers groq      # one provider only
     python -m evals.kai.run --group injection     # one group
 
-Runs the 42 cases on a throwaway SQLite file (never the shared database), with the seed
+Runs the 43 cases on a throwaway SQLite file (never the shared database), with the seed
 catalogue and a frozen clock. Prints a table and writes `evals/kai/last_run.json`.
 A provider outage (429, 5xx) is reported separately and not counted against the model.
 """

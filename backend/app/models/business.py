@@ -75,6 +75,9 @@ class BusinessProfile(Base):
     tagline: Mapped[str] = mapped_column(String(200), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     tone: Mapped[str] = mapped_column(String(16), default="gold")
+    # Module 7: the owner's short "Kai notes" (delivery areas, payment methods, packages).
+    # Public text: shown on the listing and read by Kai as the owner's own words.
+    kai_notes: Mapped[str] = mapped_column(String(500), default="", server_default=text("''"))
 
     address: Mapped[str] = mapped_column(String(255), default="")
     phone: Mapped[str | None] = mapped_column(String(24), nullable=True)

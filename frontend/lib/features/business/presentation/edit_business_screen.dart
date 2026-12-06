@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,6 +50,7 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
   late final _name = TextEditingController(text: widget.business.name);
   late final _tagline = TextEditingController(text: widget.business.tagline);
   late final _description = TextEditingController(text: widget.business.description);
+  late final _kaiNotes = TextEditingController(text: widget.business.kaiNotes);
   late final _address = TextEditingController(text: widget.business.address);
   late final _priceMin =
       TextEditingController(text: widget.business.priceMin?.toString() ?? '');
@@ -71,7 +73,7 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
   @override
   void dispose() {
     for (final c in [
-      _name, _tagline, _description, _address, _priceMin, _priceMax, _phone, _custom,
+      _name, _tagline, _description, _kaiNotes, _address, _priceMin, _priceMax, _phone, _custom,
     ]) {
       c.dispose();
     }
@@ -109,6 +111,7 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
         'name': _name.text.trim(),
         'tagline': _tagline.text.trim(),
         'description': _description.text.trim(),
+        'kai_notes': _kaiNotes.text.trim(),
         'address': _address.text.trim(),
         'phone': PhoneField.value(_phone),
         'category_id': _categoryId,
@@ -161,6 +164,24 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
               AppField(label: 'Tagline', controller: _tagline),
               const SizedBox(height: 16),
               AppField(label: 'Description', controller: _description, maxLines: 4),
+              const SizedBox(height: 16),
+              AppField(
+                key: const Key('kai-notes-field'),
+                label: 'Notes for Kai · optional',
+                controller: _kaiNotes,
+                maxLines: 3,
+                hint: 'Delivery areas, payment methods, packages',
+                inputFormatters: [LengthLimitingTextInputFormatter(kaiNotesMax)],
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Public: shown on your page, and Kai may repeat it when customers ask. '
+                'Short facts only, no phone numbers or links. '
+                '${_kaiNotes.text.length}/$kaiNotesMax',
+                key: const Key('kai-notes-help'),
+                style: AppType.sans(size: 12, color: AppColors.inkA(0.5)),
+              ),
               const SizedBox(height: 16),
               AppField(label: 'Address', controller: _address, hint: 'Street, area, city'),
               const SizedBox(height: 16),

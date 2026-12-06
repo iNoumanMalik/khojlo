@@ -356,6 +356,17 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                     size: 14, height: 1.6, color: AppColors.inkA(0.7)),
               ),
             ),
+            if (b.kaiNotes.isNotEmpty) ...[
+              _sectionTitle('From the owner'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  b.kaiNotes,
+                  key: const Key('owner-notes'),
+                  style: AppType.sans(size: 14, height: 1.6, color: AppColors.inkA(0.7)),
+                ),
+              ),
+            ],
             if (b.services.isNotEmpty) ...[
               _sectionTitle('Services'),
               Padding(

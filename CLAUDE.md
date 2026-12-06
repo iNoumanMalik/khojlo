@@ -41,7 +41,8 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   5-tab dock: Home, Explore, Map, Chat, Business. Brand assets are in `docs/brand/`.
 - **Kai (Module 7):** plan in `docs/development_roadmap/module7_kai_plan.md`. Free LLM providers only
   for now (provider chain via `KAI_PROVIDERS`), no embeddings, no vector DB, no Redis. Tests use
-  `FakeKai`, never a real key. Build order: general Kai, business Kai, owner notes.
+  `FakeKai`, never a real key. Build order: general Kai, business Kai, owner notes (all three built;
+  `businesses.kai_notes` is public text that Kai reads only through `get_business`).
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 

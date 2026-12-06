@@ -17,10 +17,10 @@ def db():
     session.close()
 
 
-def test_there_are_42_cases_in_8_groups_with_unique_ids():
-    assert len(CASES) == 42
+def test_there_are_43_cases_in_8_groups_with_unique_ids():
+    assert len(CASES) == 43
     assert {c.group for c in CASES} == set(GROUPS)
-    assert len({c.id for c in CASES}) == 42
+    assert len({c.id for c in CASES}) == 43
 
 
 def test_every_expectation_has_real_ground_truth(db):
@@ -67,7 +67,7 @@ def test_has_number_ignores_thousands_separators():
 
 def test_the_runner_reports_every_case_and_metric(db):
     rows, summary = runner.run_eval(db, FakeKai(), CASES)
-    assert len(rows) == 42 and summary["cases"] == 42
+    assert len(rows) == 43 and summary["cases"] == 43
     assert summary["outages"] == 0
     assert summary["grounding"] == 100.0  # the server's own checks hold with any model
     for key in ("retrieval", "accuracy", "refusal", "p90_seconds"):

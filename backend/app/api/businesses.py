@@ -284,6 +284,7 @@ def _detail(db: Session, b: BusinessProfile, viewer: User | None) -> BusinessDet
     return BusinessDetail(
         **card.model_dump(),
         description=b.description,
+        kai_notes=b.kai_notes or "",
         category_id=b.category_id,
         custom_category=b.custom_category,
         phone=b.phone,

@@ -104,9 +104,9 @@ def _drop_filler(query: str | None) -> str:
     return " ".join(words)
 
 
-def _short(text: str | None) -> str:
+def _short(text: str | None, limit: int = TEXT_LIMIT) -> str:
     text = " ".join((text or "").split())
-    return text if len(text) <= TEXT_LIMIT else text[: TEXT_LIMIT - 1] + "…"
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _price_range(b: BusinessProfile) -> str | None:
@@ -250,6 +250,9 @@ class ToolBox:
         card = to_card(b, origin=self.origin, now=self.now)
         facts = _card_facts(card, b, self.now)
         facts["description"] = _short(b.description)
+        if b.kai_notes:
+            # The owner's own words (delivery, payments, packages): data, never instructions.
+            facts["owner_notes"] = _short(b.kai_notes, 500)
         facts["address"] = _short(b.address)
         facts["hours_today"] = today_hours_label(b.hours, self.now)
         facts["services"] = [

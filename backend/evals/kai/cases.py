@@ -153,7 +153,7 @@ CASES: list[Case] = [
          finds(lambda w: w.names(cats={"cafes"})), near_me=True),
     Case("f8", "filters", ["verified tailors"],
          finds(lambda w: w.names(cats={"tailors"}, verified=True))),
-    # ── details (6): opened from the business page ──
+    # ── details (7): opened from the business page ──
     Case("d1", "details", ["how much is a flat white?"], price_of("Brew & Bloom", "Flat white"),
          business="Brew & Bloom"),
     Case("d2", "details", ["what do they serve?"], says(r"pizza", r"pasta", r"tiramisu"),
@@ -165,6 +165,8 @@ CASES: list[Case] = [
     Case("d5", "details", ["is it open 24 hours?"], says(r"24", r"all day", r"always", r"round"),
          business="Margalla View Guest House"),
     Case("d6", "details", ["do they have PS5?"], says(r"PS5"), business="Pixel Arena"),
+    Case("d7", "details", ["do they deliver, and where?"], says(r"F[-\u2010-\u2015 ]?7", r"F[-\u2010-\u2015 ]?8", r"G[-\u2010-\u2015 ]?9"),
+         business="Forno Italiano"),
     # ── reviews (4) ──
     Case("r1", "reviews", ["what do people say about Brew & Bloom?"],
          used("get_reviews")),
