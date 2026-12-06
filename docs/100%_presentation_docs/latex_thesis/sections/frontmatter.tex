@@ -1,0 +1,118 @@
+%% =====================================================================
+%%  FRONT MATTER -- title pages, declaration, approval, executive summary,
+%%  abstract, acknowledgement, abbreviations, table of contents and lists.
+%%  Edit the text of each page below; the lists are generated automatically.
+%% =====================================================================
+\maketitle
+\frontmatter
+
+%% ---------------- Declaration ----------------
+\frontpage{Declaration}
+
+We hereby declare that this software, neither whole nor as a part has been
+copied out from any source. It is further declared that we have developed this
+software and accompanied report entirely on the basis of our personal efforts.
+If any part of this project is proved to be copied out from any source or found
+to be reproduction of some other, we will stand by the consequences. No portion
+of the work presented has been submitted of any application for any other
+degree or qualification of this or any other university or institute of
+learning.
+
+\vspace{1cm}
+\studentsignatures
+
+%% ---------------- Certificate of Approval ----------------
+\frontpage{Certificate of Approval}
+
+It is to certify that the final year project of \thedegreeshort{}
+``\theprojecttitle'' was developed by \studentnames{} under the supervision of
+``\MakeUppercase{\thesupervisor}''%
+\ifdefempty{\thecosupervisor}{}{ and co-supervisor ``\MakeUppercase{\thecosupervisor}''}
+and that in their opinion; it is fully adequate, in scope and quality for the
+degree of \thedegree.
+
+\vspace{2cm}
+\begin{center}
+\rule{6cm}{0.4pt}\\ \textbf{Supervisor}\\[2.2cm]
+\rule{6cm}{0.4pt}\\ \textbf{External Examiner}\\[2.2cm]
+\rule{6cm}{0.4pt}\\ \textbf{Head of Department}\\ \textbf{(Department of Computer Science)}
+\end{center}
+
+%% ---------------- Executive Summary ----------------
+\frontpage{Executive Summary}
+
+Customers who look for a nearby shop, cafe, salon or workshop find mostly the same few well-known names, while the small, newly opened and value-driven businesses in their own area stay hidden. Search results on the common platforms are ordered by popularity and by the number of reviews, which a new business cannot have yet. Customers also cannot easily tell a trustworthy listing from a fake one, and they have no simple way to compare businesses or to ask a question before they visit.
+
+General-purpose map services, social media pages and directories do not solve this. Their ranking favours businesses that are already popular, their verification is manual or paid, their reviews and listings are open to spam and scams, and they offer little direct and private communication between a customer and a business.
+
+Khojlo is a cross-platform mobile application with a FastAPI backend and a PostgreSQL database that closes this gap. It ranks a newly opened business above an older one of the same relevance, lets customers search, filter and compare businesses, shows them on an OpenStreetMap-based map with a route, and gives the Verified badge automatically when a business passes four checks. Customers and owners talk in real time and receive push notifications, administrators review the cases that the rules cannot decide with a full audit log, and rule-based flags help to find spam and scams without hiding anything automatically. The system is divided into ten modules, including an AI chatbot that answers only from the platform's own data and a content-based recommender. It is built with Flutter, FastAPI, PostgreSQL, Firebase Cloud Messaging and the Claude language model.
+
+The result is a platform that gives new local businesses a fair chance of being found, helps customers to choose with confidence and gives administrators the tools to keep the content trustworthy. The core of the system is covered by 341 passing automated backend tests and 148 passing application tests.
+
+%% ---------------- Abstract ----------------
+\frontpage{Abstract}
+
+Local businesses depend on being found by nearby customers, and customers depend on finding businesses they can trust. The existing platforms, such as map services, social media pages and directories, rank businesses by popularity and review count, and they rely on manual or paid verification. As a result, new and small businesses remain invisible, and fake reviews, scams and spam listings are hard for customers to spot. This project targets two challenges: the unfair ranking against newly opened businesses and the lack of trust in listings and reviews. The unmet need is a discovery platform that treats new and value-driven businesses fairly and verifies and moderates content in a transparent way. Our objective is to build Khojlo, a Flutter application with a FastAPI and PostgreSQL backend, that shows new businesses first, lets customers search, filter and compare businesses, and delivers messages and notifications in real time. We also aim to verify a business automatically when it passes four checks and to send only the doubtful cases to an administrator with an audit trail. A third objective is to add an AI chatbot that answers only from stored platform data and a content-based recommender that suggests businesses from each user's interests and activity. The system was designed with object-oriented analysis and built in Agile Scrum sprints, and its logic is tested by automated backend and application tests. Khojlo gives local businesses a fair chance of being discovered and gives customers a trustworthy way to choose where to go.
+
+%% ---------------- Acknowledgement ----------------
+\frontpage{Acknowledgement}
+
+All praise is to Almighty Allah who bestowed upon us a minute portion of His
+boundless knowledge by virtue of which we were able to accomplish this
+challenging task.
+
+We are greatly indebted to our project supervisor ``\thesupervisor''%
+\ifdefempty{\thecosupervisor}{}{ and our co-supervisor ``\thecosupervisor''}.
+Without their personal supervision, advice and valuable guidance, completion of
+this project would have been doubtful. We are deeply indebted to them for their
+encouragement and continual help during this work.
+
+We are also thankful to our parents and family who have been a constant source
+of encouragement for us and brought us the values of honesty and hard work.
+
+\vspace{1cm}
+\studentsignatures
+
+%% ---------------- Abbreviations ----------------
+\frontpage{Abbreviations}
+
+%% Keep entries in alphabetical order. Add only abbreviations used in the report.
+\begin{center}
+\begin{tabular}{|p{3cm}|p{10cm}|}
+\hline
+\textbf{AI} & Artificial Intelligence \\ \hline
+\textbf{API} & Application Programming Interface \\ \hline
+\textbf{APK} & Android Package \\ \hline
+\textbf{BR} & Business Rule \\ \hline
+\textbf{DFD} & Data Flow Diagram \\ \hline
+\textbf{ERD} & Entity Relationship Diagram \\ \hline
+\textbf{FCM} & Firebase Cloud Messaging \\ \hline
+\textbf{FR} & Functional Requirement \\ \hline
+\textbf{FYP} & Final Year Project \\ \hline
+\textbf{HTTPS} & Hypertext Transfer Protocol Secure \\ \hline
+\textbf{JWT} & JSON Web Token \\ \hline
+\textbf{NFR} & Non-Functional Requirement \\ \hline
+\textbf{ORM} & Object-Relational Mapping \\ \hline
+\textbf{OSM} & OpenStreetMap \\ \hline
+\textbf{OTP} & One-Time Password \\ \hline
+\textbf{RAG} & Retrieval-Augmented Generation \\ \hline
+\textbf{REST} & Representational State Transfer \\ \hline
+\textbf{SDD} & Software Design Description \\ \hline
+\textbf{SMTP} & Simple Mail Transfer Protocol \\ \hline
+\textbf{SRS} & Software Requirements Specification \\ \hline
+\textbf{SSD} & System Sequence Diagram \\ \hline
+\textbf{TLS} & Transport Layer Security \\ \hline
+\textbf{UC} & Use Case \\ \hline
+\textbf{UI} & User Interface \\ \hline
+\textbf{UML} & Unified Modeling Language \\ \hline
+\textbf{WSS} & WebSocket Secure \\ \hline
+\end{tabular}
+\end{center}
+
+%% ---------------- Table of contents and lists (automatic) ----------------
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables

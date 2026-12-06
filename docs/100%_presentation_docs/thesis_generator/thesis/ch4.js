@@ -128,35 +128,44 @@ module.exports = (b) => {
   b.section("User Interface");
   b.p("This section presents the user interface of each part of the application and describes the screens. The application has five tabs on a floating bottom bar: Home, Explore, Map, Chat and Business.");
   b.sub3("Customer screens");
-  b.p("The sign-in and registration screens ask for email and password or offer Google Sign-In, and registration shows the privacy policy with a consent box that is never pre-ticked. The home screen greets the user, shows the current location, a search bar and category chips, and the rows New This Week, Trending, Nearby and Curated for You. The Explore tab holds the search field with suggestions, the filter and sort controls, the result cards and the Compare button that opens the side-by-side view. The business page shows the photos, the Verified badge, the opening state, buttons to call, get directions or send a message, the offers and the reviews. The Map tab shows the businesses on the map with a nearby carousel and the route preview.");
+  b.p("The sign-in and registration screens ask for email and password or offer Google Sign-In, and registration shows the privacy policy with a consent box that is never pre-ticked. The home screen greets the user, shows the current location, a search bar and category chips, and the rows New This Week, Trending, Nearby and Curated for You. The Explore tab holds the search field with suggestions, the filter and sort controls, the result cards and the Compare button that opens the side-by-side view. The business page shows the photos, the Verified badge, the opening state, buttons to call, get directions or send a message, the offers and the reviews. The Map tab shows the businesses on the map with a nearby carousel and the route preview. [[f:uiRegister]] and [[f:uiSignin]] show registration and sign-in, [[f:uiHome]] the home screen, [[f:uiExplore]] and [[f:uiCompare]] the search and the comparison, [[f:uiBiz]] and [[f:uiReviews]] the business page, and [[f:uiMap]] and [[f:uiRoute]] the map and the route.");
   b.shots([
-    { key: "uiLogin", caption: "Sign-in and registration" },
-    { key: "uiHome", caption: "Home and discovery feed" },
-    { key: "uiExplore", caption: "Search, filters and results" },
-    { key: "uiCompare", caption: "Comparison of businesses" },
-    { key: "uiBiz", caption: "Business details" },
-    { key: "uiMap", caption: "Map and route preview" },
-  ]);
+    { key: "uiRegister", caption: "Registration", file: "ui_register.jpg" },
+    { key: "uiSignin", caption: "Sign-in", file: "ui_signin.jpg" },
+    { key: "uiHome", caption: "Home and discovery feed", file: "ui_home.jpg" },
+    { key: "uiExplore", caption: "Search, filters and results", file: "ui_explore.jpg" },
+    { key: "uiCompare", caption: "Comparison of businesses", file: "ui_compare.jpg" },
+    { key: "uiBiz", caption: "Business details", file: "ui_business.jpg" },
+    { key: "uiReviews", caption: "Services and reviews", file: "ui_reviews.jpg" },
+    { key: "uiMap", caption: "Map tab", file: "ui_map.jpg" },
+    { key: "uiRoute", caption: "Route preview", file: "ui_route.jpg" },
+  ], 3);
   b.sub3("Chat and chatbot screens");
-  b.p("The Chat tab lists the conversations with the latest message and the unread count. A conversation shows the messages with seen receipts and typing signals, lets the user attach a photo, and offers Block and Report. The chatbot screen presents the conversation with suggested questions, a text field and a send button, and every answer links to the businesses it used.");
+  b.p("The Chat tab lists the conversations with the latest message and the unread count. A conversation shows the messages with seen receipts and typing signals, lets the user attach a photo, and offers Block and Report. The chatbot screen presents the conversation with suggested questions, a text field and a send button, and every answer links to the businesses it used. [[f:uiChatList]] and [[f:uiChat]] show the chat screens, and [[f:uiBot]] and [[f:uiBotPlace]] show the chatbot.");
   b.shots([
-    { key: "uiChatList", caption: "Conversation list" },
-    { key: "uiChat", caption: "Conversation" },
-    { key: "uiBot", caption: "AI chatbot" },
-  ]);
+    { key: "uiChatList", caption: "Conversation list", file: "ui_chatlist.jpg" },
+    { key: "uiChat", caption: "Conversation", file: "ui_chat.jpg" },
+    { key: "uiBot", caption: "AI chatbot", file: "ui_kai.jpg" },
+    { key: "uiBotPlace", caption: "Chatbot on a business", file: "ui_kaiplace.jpg" },
+  ], 4);
   b.sub3("Business owner and administrator screens");
-  b.p("In the Business tab an owner registers a business step by step, edits it, manages photos, services, hours, offers and campaigns, and sees analytics. A verification checklist lists the four checks and says what is still missing, and offers the storefront camera. The admin panel opens with an overview of the queues and the activity of the last 14 days, and has pages for referred businesses, reports, flags, users and the audit log.");
+  b.p("In the Business tab an owner registers a business step by step, edits it, manages photos, services, hours, offers and campaigns, and sees analytics. A verification checklist lists the four checks and says what is still missing, and offers the storefront camera. The admin panel opens with an overview of the queues and the activity of the last 14 days, and has pages for referred businesses, reports, flags, users and the audit log. [[f:uiOwner]] shows the owner dashboard, [[f:uiVerify]] the verification checklist, and [[f:uiAdmin]], [[f:uiAdminReports]], [[f:uiAdminFlags]], [[f:uiAdminUsers]], [[f:uiAdminBiz]] and [[f:uiAdminLog]] the admin pages.");
   b.shots([
-    { key: "uiOwner", caption: "Owner dashboard and analytics" },
-    { key: "uiVerify", caption: "Verification checklist" },
-    { key: "uiAdmin", caption: "Admin overview and queues" },
-  ]);
+    { key: "uiOwner", caption: "Owner dashboard and analytics", file: "ui_owner.jpg" },
+    { key: "uiVerify", caption: "Verification and storefront photo", file: "ui_verify.jpg" },
+    { key: "uiAdmin", caption: "Admin overview", file: "ui_admin_overview.jpg" },
+    { key: "uiAdminReports", caption: "Reports queue", file: "ui_admin_reports.jpg" },
+    { key: "uiAdminFlags", caption: "Spam and flags", file: "ui_admin_flags.jpg" },
+    { key: "uiAdminUsers", caption: "Users", file: "ui_admin_users.jpg" },
+    { key: "uiAdminBiz", caption: "Businesses", file: "ui_admin_businesses.jpg" },
+    { key: "uiAdminLog", caption: "Activity log", file: "ui_admin_activity.jpg" },
+  ], 4);
 
   // ------------------------------------------------------------------ 4.7
   b.section("Deployment");
   b.p("This section specifies the environment in which Khojlo runs and shows the physical deployment with the UML deployment diagram in [[f:deploy]].");
   b.ps(
-    "The application server is a Linux host that runs Python 3 with Uvicorn (ASGI), the FastAPI application, the Alembic migrations and the background jobs. The team uses one of two popular hosting platforms for it, Render (as a web service) or AWS EC2 (as a Linux instance); the choice is made at release and the deployment steps are the same on both. The database is a managed PostgreSQL database on Supabase, reached through its session pooler over TLS. The Android application is built as an APK with Flutter, and the web build is served as static files.",
+    "The application server is a Linux host that runs Python 3 with Uvicorn (ASGI), the FastAPI application, the Alembic migrations and the background jobs. The team uses one of two popular hosting platforms for it, Render (as a web service) or AWS EC2 (as a Linux instance); the choice is made at release and the deployment steps are the same on both ([[t:stack]] lists the software stack). The database is a managed PostgreSQL database on Supabase, reached through its session pooler over TLS. The Android application is built as an APK with Flutter, and the web build is served as static files.",
     "A release has four steps. The environment variables (database URL, signing key, SMTP, Firebase and routing keys, and the language-model key) are set on the host and never committed to the repository. The command alembic upgrade head brings the database schema up to date. Uvicorn starts the application behind HTTPS. The Flutter clients are built with the address of the server."
   );
   b.fig("deploy", "deployment_diagram.png", "Deployment diagram of Khojlo");

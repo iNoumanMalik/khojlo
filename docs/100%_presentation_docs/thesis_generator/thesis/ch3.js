@@ -65,7 +65,7 @@ module.exports = (b) => {
   ], { size: 19 });
 
   b.sub3("Data Dictionary");
-  b.p("The main attributes of the entities are listed in [[t:dUser]] to [[t:dMsg]], following the entity relationship diagram. Most tables have a created_at timestamp. Soft deletion (deleted_at) is used only for reviews, offers and campaigns; an administrator hides a review by setting is_approved to false, and deleting an account removes the user's data permanently.");
+  b.p("The main attributes of the entities are listed in [[t:dUser]] to [[t:dMsg]] (including [[t:dBiz]], [[t:dRev]], [[t:dSaved]] and [[t:dOffer]]), following the entity relationship diagram. Most tables have a created_at timestamp. Soft deletion (deleted_at) is used only for reviews, offers and campaigns; an administrator hides a review by setting is_approved to false, and deleting an account removes the user's data permanently.");
   const W3 = [2300, 1300, 5426];
   b.table("dUser", "Attributes of the USER entity", W3, ["Attribute", "Type", "Description"], [
     ["id", "integer", "Primary key."], ["full_name", "string", "Full name of the user."], ["email", "string", "Unique email address used for login."],

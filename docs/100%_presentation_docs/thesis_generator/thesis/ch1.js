@@ -120,8 +120,8 @@ module.exports = (b) => {
   ]);
 
   b.section("Tools and Technologies");
-  b.p("[[t:tools]] lists the tools, frameworks and technologies used in the project and explains why each one was selected.");
-  b.table("tools", "Tools and technologies for the proposed project", [2200, 1500, 2300, 3026], ["Tool or technology", "Version", "Purpose", "Rationale"], [
+  b.p("[[t:techtools]] lists the tools, frameworks and technologies used in the project and explains why each one was selected.");
+  b.table("techtools", "Tools and technologies for the proposed project", [2200, 1500, 2300, 3026], ["Tool or technology", "Version", "Purpose", "Rationale"], [
     ["Flutter and Dart", "Flutter 3.41+, Dart 3.11+", "Mobile and web user interface", "One code base for Android and the web."],
     ["Riverpod, go_router, dio", "2.6, 14, 5", "State management, navigation, HTTP client", "Testable state and typed routing."],
     ["Python and FastAPI", "Python 3.10+, FastAPI 0.115+", "Backend REST API and WebSocket", "Fast development, automatic validation and API documentation."],

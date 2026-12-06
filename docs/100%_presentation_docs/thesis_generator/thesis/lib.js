@@ -183,10 +183,11 @@ class Builder {
 
   // ---------- figures
   fig(key, file, caption, o = {}) {
-    const fp = file.includes(":") ? file : path.join(DIAGRAMS, file);
+    const cropped = path.join(__dirname, "assets", "diagrams", file);
+    const fp = file.includes(":") ? file : (fs.existsSync(cropped) ? cropped : path.join(DIAGRAMS, file));
     const { w, h } = pngSize(fp);
     const landscape = o.landscape !== false && (w / h > 1.12 || o.landscape === true);
-    const maxW = landscape ? 905 : 590, maxH = landscape ? 545 : (o.maxH || 840);
+    const maxW = landscape ? 925 : 590, maxH = landscape ? 555 : (o.maxH || 850);
     const s = Math.min(maxW / w, maxH / h);
     const num = `${this.chap}.${++this.n.fig}`;
     this.newReg.fig[key] = num;
@@ -209,8 +210,17 @@ class Builder {
         this.newReg.fig[it.key] = num;
         this.figs.push({ label: `Figure ${num}`, caption: it.caption });
         const b = { style: BorderStyle.DASHED, size: 6, color: "7F7F7F" };
+        const none0 = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+        if (it.file) {
+          const fp = path.join(__dirname, "assets", "shots", it.file);
+          const dim = (() => { const d = fs.readFileSync(fp); let i = 2; while (i < d.length) { if (d[i] !== 0xFF) { i++; continue; } const m = d[i + 1]; if (m >= 0xC0 && m <= 0xC3) return { h: d.readUInt16BE(i + 5), w: d.readUInt16BE(i + 7) }; i += 2 + d.readUInt16BE(i + 2); } return { w: 540, h: 1200 }; })();
+          const pw = Math.floor((colW / 15) * 0.9), ph = Math.round(pw * dim.h / dim.w);   // dxa -> px (96 dpi)
+          frames.push(new TableCell({ width: { size: colW, type: WidthType.DXA }, borders: { top: none0, bottom: none0, left: none0, right: none0 }, verticalAlign: VerticalAlign.TOP, margins: { top: 40, bottom: 20, left: 40, right: 40 },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new ImageRun({ type: "jpg", data: fs.readFileSync(fp), transformation: { width: pw, height: ph }, altText: { title: it.caption, description: it.caption, name: it.key } })] })] }));
+        } else {
         frames.push(new TableCell({ width: { size: colW, type: WidthType.DXA }, borders: { top: b, bottom: b, left: b, right: b }, verticalAlign: VerticalAlign.CENTER, margins: { top: 1100, bottom: 1100, left: 120, right: 120 },
           children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "[Insert screenshot]", font: FONT, size: 22, color: "595959" })] }), new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: it.caption, font: FONT, size: 20, color: "595959" })] })] }));
+        }
         caps.push(new TableCell({ width: { size: colW, type: WidthType.DXA }, borders: { top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" } },
           children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 160 }, children: this.runs(`Figure ${num}: ${it.caption}`, { italics: true, size: 22 }) })] }));
       });

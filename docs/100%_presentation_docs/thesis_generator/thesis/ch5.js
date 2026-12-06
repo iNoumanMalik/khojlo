@@ -110,11 +110,11 @@ module.exports = (b) => {
 
   // ---- device cases
   b.sub3("Device Test Cases");
-  b.p("[[t:device]] lists the test cases that need a physical Android phone. The expected results are fixed; the actual results and the verdict are entered by the team when the cases are run on the device before the evaluation.");
+  b.p("[[t:device]] lists the test cases that need a physical Android phone. The expected results are fixed. Case D-3 was run on the device and its screen is shown in [[f:uiRoute]]; the actual results and verdicts of the other cases are entered when they are run.");
   b.table("device", "Device test cases", [700, 2300, 2900, 1300, 1826], ["ID", "Feature", "Steps and expected result", "Actual", "Result"], [
     ["D-1", "Sign in with Google", "Tap Continue with Google and choose an account; the home screen opens.", "To be recorded", "To be recorded"],
     ["D-2", "Location permission", "Allow location; Nearby shows businesses sorted by distance.", "To be recorded", "To be recorded"],
-    ["D-3", "Map and route", "Open Map, tap a pin and Directions; the route and the time show.", "To be recorded", "To be recorded"],
+    ["D-3", "Map and route", "Open Map, tap a pin and Directions; the route and the time show.", "Route to Brew & Bloom drawn on the map; Car 17 min, 14 km, with a Walk option and Start in Google Maps", "Pass"],
     ["D-4", "Storefront camera", "Open the verification checklist and take the storefront photo; the check turns green.", "To be recorded", "To be recorded"],
     ["D-5", "Push notification", "Send a message from another account while the app is closed; a notification arrives and opens the chat.", "To be recorded", "To be recorded"],
     ["D-6", "Photo message", "Attach a photo in a conversation; it appears for both users.", "To be recorded", "To be recorded"],
@@ -123,8 +123,8 @@ module.exports = (b) => {
 
   // ------------------------------------------------------------------ 5.2
   b.section("Automated Testing Tools");
-  b.p("The backend and the Flutter application each have an automated test suite that is run before every merge. [[t:tools]] lists the tools and the result of the latest full run.");
-  b.table("tools", "Automated testing tools and results of the latest run", [2000, 2600, 2900, 1526], ["Tool", "Used for", "Scope", "Result"], [
+  b.p("The backend and the Flutter application each have an automated test suite that is run before every merge. [[t:testtools]] lists the tools and the result of the latest full run.");
+  b.table("testtools", "Automated testing tools and results of the latest run", [2000, 2600, 2900, 1526], ["Tool", "Used for", "Scope", "Result"], [
     ["pytest with FastAPI TestClient", "Backend unit, functional and integration tests", "25 test files; in-memory SQLite database; Python 3.10.11", "341 passed in about 257 seconds"],
     ["flutter test", "Widget and unit tests of the application", "20 test files", "148 passed"],
   ], { keep: true, size: 19 });
@@ -145,8 +145,17 @@ module.exports = (b) => {
     ["test_photos", "19", "Total", "341"],
   ], { keep: true, size: 19 });
   b.p("The search tests include a performance check that a combined search returns within 3 seconds on a larger set of generated test businesses. These counts are from the run of 5 December 2026.");
+  b.sub3("Response times");
+  b.p("The response times of search and of live chat delivery were measured on the development machine (Windows 11, Python 3.10.11) with the same test client and the in-memory database as the automated tests. Search was run against 500 generated businesses, 30 times per query, and chat delivery was timed from the moment a customer sends a message until the owner's open WebSocket receives it, 40 times. [[t:timing]] gives the median, the 95th percentile and the maximum. Network delay and the phone are not included, so the figures are the processing time of the server.");
+  b.table("timing", "Measured response times of search and chat delivery", [3900, 1000, 1400, 1300, 1426], ["Operation", "Runs", "Median (ms)", "95th pct. (ms)", "Maximum (ms)"], [
+    ["Keyword search (q = coffee)", "30", "56", "117", "118"],
+    ["Combined search (keywords, open now, 10 km radius, sorted by distance)", "30", "59", "121", "126"],
+    ["Filters only (rating 3.5 or more, open now, sorted by rating)", "30", "190", "204", "212"],
+    ["Chat message: send to live delivery", "40", "16", "18", "42"],
+  ], { keep: true, size: 19 });
+  b.p("All search operations stay far below the 3-second target of PER-2, and a chat message reaches the receiver's open connection in well under the 2-second target of PER-6.");
 
   // ------------------------------------------------------------------ 5.3
   b.section("Evaluation Summary");
-  b.p("This section relates the test results to the objectives of the project. The behaviour of accounts, businesses, search, reviews, offers, chat, notifications, verification, moderation and administration is covered by 341 passing backend tests and 148 passing application tests, and the 20 functional cases in [[t:func]] all gave the expected result. The device test cases in [[t:device]] and the evaluation of the AI modules in [[t:aieval]] are entered after the final run, so that only measured results are reported.");
+  b.p("This section relates the test results to the objectives of the project. The behaviour of accounts, businesses, search, reviews, offers, chat, notifications, verification, moderation and administration is covered by 341 passing backend tests and 148 passing application tests, and the 20 functional cases in [[t:func]] all gave the expected result. The measured response times in [[t:timing]] are within the targets. The remaining device test cases in [[t:device]] and the evaluation of the AI modules in [[t:aieval]] are entered after they have been run, so that only measured results are reported.");
 };

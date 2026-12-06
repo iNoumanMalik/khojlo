@@ -98,7 +98,7 @@ module.exports = (b) => {
   ], { size: 19 });
 
   b.section("Detailed Use Case");
-  b.p("A fully dressed description is given for each main use case. Trivial use cases such as Login and Edit Profile are covered by the summary in [[t:uclist]].");
+  b.p("A fully dressed description is given for each main use case. Trivial use cases such as Login and Edit Profile are covered by the summary in [[t:uclist]]. The descriptions are given in [[t:uc3]] (Register Business), [[t:uc4]] (Verify Business), [[t:uc5]] (Manage Offers and Campaigns), [[t:uc7]] (Filter and Compare Businesses), [[t:uc9]] (Submit Review and Rating), [[t:uc11]] (Use AI Chatbot), [[t:uc12]] (Message a Business), [[t:uc13]] (Manage Content) and [[t:uc26]] (Report Content).");
 
   b.kv("uc3", "Detailed use case: Register Business (UC-3)", [
     ["Use case ID", "UC-3"], ["Use case name", "Register Business"], ["Actors", "Primary: Business Owner. Secondary: map provider (UC-25)."],
