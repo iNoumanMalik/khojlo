@@ -158,3 +158,12 @@ def test_router_is_off_without_a_key(monkeypatch):
     monkeypatch.setattr(routing, "_router", None)
     assert configured_router(Settings(OPENROUTESERVICE_API_KEY=None)) is None
     assert isinstance(configured_router(Settings(OPENROUTESERVICE_API_KEY="k")), OrsRouter)
+
+
+def test_a_stale_env_url_is_moved_to_the_new_host():
+    from app.core.config import Settings
+    from app.services.routing import ORS_URL, current_ors_url
+    assert current_ors_url("https://api.openrouteservice.org") == ORS_URL
+    assert current_ors_url("https://api.openrouteservice.org/") == ORS_URL
+    assert current_ors_url("http://localhost:8082/ors") == "http://localhost:8082/ors"
+    assert Settings(_env_file=None).OPENROUTESERVICE_URL == ORS_URL

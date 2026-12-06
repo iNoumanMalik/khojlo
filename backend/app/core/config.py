@@ -84,7 +84,7 @@ class Settings(BaseSettings):
     # openrouteservice key for the in-app route preview (free plan: account.heigit.org).
     # Without it, the route screen shows the straight-line distance only.
     OPENROUTESERVICE_API_KEY: str | None = None
-    OPENROUTESERVICE_URL: str = "https://api.openrouteservice.org"
+    OPENROUTESERVICE_URL: str = "https://api.heigit.org/openrouteservice"
 
     # ── Push notifications: Firebase Cloud Messaging (optional; off when unset) ──
     GOOGLE_APPLICATION_CREDENTIALS: str | None = None
