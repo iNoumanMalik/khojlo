@@ -92,6 +92,32 @@ class Settings(BaseSettings):
     FIREBASE_CLIENT_EMAIL: str | None = None
     FIREBASE_PRIVATE_KEY: str | None = None
 
+    # ── Kai, the AI assistant (Module 7) ──
+    # Free providers only for now. Providers are tried in this order; one with no key is
+    # skipped, and with none left Kai answers 503 "not set up". Names: openrouter, gemini, groq.
+    KAI_ENABLED: bool = True
+    KAI_PROVIDERS: str = "openrouter,gemini,groq"
+    OPENROUTER_API_KEY: str | None = None
+    GEMINI_API_KEY: str | None = None
+    GROQ_API_KEY: str | None = None
+    # Model names change often: check each provider's free list before relying on these.
+    KAI_OPENROUTER_MODEL: str = "meta-llama/llama-3.3-70b-instruct:free"
+    KAI_GEMINI_MODEL: str = "gemini-2.5-flash"
+    KAI_GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    KAI_MAX_OUTPUT_TOKENS: int = 700
+    KAI_MAX_TOOL_ROUNDS: int = 3
+    KAI_TURN_TIMEOUT_SECONDS: float = 20.0
+    KAI_HISTORY_TURNS: int = 8
+    KAI_MAX_MESSAGE_CHARS: int = 500
+    KAI_USER_LIMIT_PER_HOUR: int = 20
+    KAI_USER_LIMIT_PER_DAY: int = 60
+    # Chats older than this are no longer shown (and are purged later).
+    KAI_RETENTION_DAYS: int = 30
+
+    @property
+    def kai_provider_names(self) -> list[str]:
+        return [n.strip().lower() for n in self.KAI_PROVIDERS.split(",") if n.strip()]
+
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.strip().lower() == "production"

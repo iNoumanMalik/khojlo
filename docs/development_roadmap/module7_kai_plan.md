@@ -65,42 +65,6 @@ The model turns a vague question into filters; the database supplies the facts. 
 - `FakeKai` plus a `get_kai_model` dependency, so all tests run without any API key.
 - Flutter: move Kai from `features/prototype/` to `features/kai/`; real states (loading, error, limit reached, offline); real business cards; Chat tab stays the entry; the business page gets "Ask Kai". Use `material_ui`/`cupertino_ui`.
 
-## Tests and eval
-
-- pytest and Flutter tests use the fake model (no network, free). Keep `flutter analyze` at zero.
-- A live eval, `python -m evals.kai.run` (needs a key, never run by CI): about 40 fixed questions on the seed data, in groups (search, detail, reviews, refusals, injection, no-match, follow-ups, business scope). Targets: grounding 100%, retrieval 90%, accuracy 85%, refusal 90%, injection 0 failures, p90 latency under 5 s. Run it per provider. Write the cases when M1 lands; the numbers go in "Built".
-
-## New settings (when built)
-
-Update `backend/.env.example` and `docs/team_setup.md` in the same change. Secrets: `ANTHROPIC_API_KEY`, plus one key per fallback provider (e.g. `OPENROUTER_API_KEY`). Empty key means that provider is skipped; no keys means Kai is off (503 "Kai isn't set up"). Plain settings: `KAI_ENABLED`, `KAI_PROVIDERS`, `KAI_MODEL`, `KAI_DAILY_BUDGET_USD`, `KAI_USER_LIMIT_PER_HOUR`, `KAI_USER_LIMIT_PER_DAY`, `KAI_RETENTION_DAYS` (30), and the small timeout and round limits. Exact names are settled in code.
-
-## Milestones (one builder, about 14 to 16 days of work, feature freeze Fri 8 Jan, evaluation Fri 15 Jan 2027)
-
-| | When | Done when |
-|---|---|---|
-| M0 Setup | 6 to 8 Dec | Free-provider accounts and keys, two providers picked, a one-line tool-calling test works on each |
-| M1 Backend with fake model | 9 to 14 Dec | `POST /kai/messages` works end to end, tools, limits, tests pass |
-| M2 Real models and grounding | 15 to 20 Dec | Claude plus one fallback answer correctly, grounding checks and cost logging in |
-| M3 Flutter | 21 to 27 Dec | Chat screen with all states and cards, "Ask Kai" on the business page |
-| M4 Eval | 28 Dec to 2 Jan | Cases written, numbers recorded, model chain decided |
-| M5 Hardening | 3 to 6 Jan | Privacy wording and version bump (with Module 10), 30-day purge, USE-5 test; Roman Urdu and owner notes if time allows |
-| M6 Defense prep | 7 to 12 Jan | Final eval numbers here, SRS and SDD wording, demo script, backup recording |
-
-**Cut first if short:** owner notes, Roman Urdu, thumbs up/down, 30-day purge job (keep Clear and delete-with-account), extra providers beyond one fallback. **Never cut:** sign-in, limits and the daily cap, the id check, the privacy line, fake-model tests, a measured eval.
-
-## SRS and SDD changes (do as small updates when each feature lands)
-
-Mark with a version tag (v1.4), keep FR numbers stable. Say plainly how CO-6 is read: the model's own knowledge is never used for facts about businesses, only database rows returned by tools. Note the provider chain and the 30-day retention. New rule ids (e.g. BR-23, SEC-10) are provisional: check teammates' branches before taking them.
-
-## Open points
-
-- **Privacy policy bump:** the policy has a version number. When it changes, every user must accept again on next launch. Module 10 also edits the policy wording, and Kai adds a line that typed messages go to AI providers. Doing both in one bump means users re-accept once, not twice, and avoids both of us editing `PRIVACY_POLICY_VERSION` and `privacy_policy.dart` at the same time. So "agree" means: tell the Module 10 owner and bump once, late.
-- Free providers only is decided (D1, D2). Revisit if the eval shows free models fail the thresholds.
-
-## Built
-
-_(Fill in as milestones land.)_
-
 ## Tests
 
-_(Fill in as milestones land.)_
+- `backend/tests/test_kai.py` (28 tests, FakeKai, no network): sign-in, grounded replies and cards, no personal data or coordinates sent to the model, invented ids and links refused, unpublished places, tools and filters, business scope, limits, one-in-flight, feedback, Clear, retention, account deletion cascade, provider order and fallback.

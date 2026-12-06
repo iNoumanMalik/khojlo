@@ -4,7 +4,7 @@ Cloning the repository gives a teammate all the code, but not the private settin
 
 **Keep this page up to date.** Whenever a module adds a new key or config file, add a row here in the same change.
 
-*Last updated: 28 Sep 2026 (Module 9: chat and push notifications).*
+*Last updated: 6 Dec 2026 (Module 7: Kai provider keys).*
 
 ## At a glance
 
@@ -31,6 +31,7 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `GOOGLE_WEB_CLIENT_ID` | Yes | Needed for "Continue with Google". Not secret, but it has to be the right one. |
 | `SMTP_*` | Yes, if they need real emails | The Gmail app password for verification and reset codes. Without it, no emails are sent. |
 | `OPENROUTESERVICE_API_KEY` | Yes, if they work on Directions | The in-app route preview. Free key from account.heigit.org (see the Module 6 plan). Without it, Directions shows the straight-line distance and opens Google Maps. |
+| `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY` | Yes, if they run Kai | Free keys for the AI assistant (Module 7), one per provider: openrouter.ai/keys, aistudio.google.com/apikey, console.groq.com/keys. One is enough; `KAI_PROVIDERS` sets the order they are tried in. With none, Kai says it isn't set up. Never share them in chat or commit them. |
 | `GOOGLE_MAPS_SERVER_KEY` | Only with `GEOCODING_PROVIDER=google` | Address lookup uses free OpenStreetMap services by default and needs no key. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | No: the default path is already right | Points to the Firebase key file below. |
 | Everything else | No | Safe defaults are already in the template. |
@@ -75,3 +76,4 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `SECRET_KEY` | Generate a new one. Everyone gets signed out once. |
 | Gmail app password | Google Account → Security → App passwords → revoke it, then create a new one. |
 | Google Maps server key | Google Cloud Console → Credentials → regenerate or delete the key. |
+| An AI provider key (OpenRouter, Gemini, Groq) | Open that provider's keys page, delete the key, create a new one, update `.env`. |

@@ -12,6 +12,7 @@ from app.api import (
     compare,
     feed,
     geo,
+    kai,
     media,
     notifications,
     promotions,
@@ -57,7 +58,7 @@ def create_app(cfg: Settings = settings) -> FastAPI:
     )
 
     for module in (auth, users, businesses, categories, feed, search, compare, media, geo,
-                   reviews, chat, notifications, promotions, admin):
+                   reviews, chat, notifications, promotions, admin, kai):
         application.include_router(module.router, prefix=cfg.API_V1_PREFIX)
 
     @application.get("/health", tags=["meta"])
