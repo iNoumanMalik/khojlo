@@ -313,3 +313,106 @@ def test_a_name_typed_next_to_its_tag_appears_only_once(client, world, fake, ali
     msg = ask(client, ali, "coffee").json()["message"]
     assert msg["text"].count("Brew & Bloom") == 2  # one per tag, never doubled
     assert "Brew & Bloom Brew & Bloom" not in msg["text"]
+
+
+# ─────────────── what the live eval found ───────────────
+def test_an_invented_category_does_not_filter_everything_away(client, world, fake, ali):
+    fake.script = [tool("search_businesses", category="salons", query="coffee"), ModelReply(text="ok")]
+    ask(client, ali, "coffee")
+    data = json.loads(fake.calls[1]["messages"][-1]["content"])
+    assert data["results"]  # "salons" isn't a category: it became a keyword, not a filter
+
+
+def test_an_empty_category_is_retried_on_keywords_and_says_so(client, world, fake, ali):
+    fake.script = [tool("search_businesses", category="shopping", query="coffee"),
+                   ModelReply(text="ok")]
+    ask(client, ali, "coffee")
+    data = json.loads(fake.calls[1]["messages"][-1]["content"])
+    assert data["results"] and "category filter was dropped" in data["note"]
+
+
+def test_the_tool_lists_the_real_category_slugs(client, world, fake, ali):
+    ask(client, ali, "coffee")
+    description = fake.calls[0]["tools"][0]["description"]
+    assert "cafes" in description and "restaurants" in description
+
+
+def test_history_gives_the_model_names_next_to_the_tags(client, world, fake, ali):
+    bb = world["Brew & Bloom"]
+    fake.script = [ModelReply(text="Try [[%d]]." % bb)]
+    ask(client, ali, "tell me", business_id=bb)
+    fake.script = [ModelReply(text="It opens early.")]
+    ask(client, ali, "and the second one?", business_id=bb)
+    earlier = [m["content"] for m in fake.calls[-1]["messages"] if m["role"] == "assistant"]
+    assert earlier == ["Try Brew & Bloom [[%d]]." % bb]
+
+
+def test_descriptive_words_are_not_searched_and_several_categories_are_allowed(
+        client, world, fake, ali):
+    fake.script = [
+        tool("search_businesses", query="cheap eats", category="cafes,restaurants", max_price=1000),
+        ModelReply(text="ok"),
+    ]
+    ask(client, ali, "cheap eats under Rs 1000")
+    data = json.loads(fake.calls[1]["messages"][-1]["content"])
+    assert data["results"], "'cheap eats' must not turn a search with a budget into no results"
+    assert all(r["category"] in ("Cafés", "Restaurants") for r in data["results"])
+
+
+def test_a_name_typed_without_its_tag_still_gets_its_card(client, world, fake, ali):
+    fake.script = [
+        tool("search_businesses", query="coffee"),
+        ModelReply(text="Brew & Bloom has a great flat white for Rs 550."),
+    ]
+    msg = ask(client, ali, "coffee").json()["message"]
+    assert [c["name"] for c in msg["cards"]] == ["Brew & Bloom"]
+    assert msg["text"].count("Brew & Bloom") == 1 and "[[" not in msg["text"]
+
+
+def test_a_name_that_was_never_retrieved_is_left_alone(client, world, fake, ali):
+    fake.script = [tool("search_businesses", query="coffee"),
+                   ModelReply(text="Nothing like Forno Italiano here.")]
+    msg = ask(client, ali, "coffee").json()["message"]
+    # Forno wasn't in this search's results, so no tag and no card are invented for it.
+    assert all(c["name"] != "Forno Italiano" for c in msg["cards"])
+
+
+def test_new_only_and_verified_only_filters(client, world, fake, ali):
+    fake.script = [tool("search_businesses", new_only=True), tool("search_businesses",
+                   category="cafes", verified_only=True), ModelReply(text="ok")]
+    ask(client, ali, "new places")
+    new = json.loads(fake.calls[1]["messages"][-1]["content"])
+    assert new["results"] and all(r.get("is_new") for r in new["results"])
+    verified = json.loads(fake.calls[2]["messages"][-1]["content"])
+    assert "Brew & Bloom" in [r["name"] for r in verified["results"]]
+
+
+def test_a_name_typed_after_reading_reviews_still_gets_its_card(client, world, fake, ali):
+    fake.script = [tool("get_reviews", business_id=world["Brew & Bloom"]),
+                   ModelReply(text="People like Brew & Bloom.")]
+    msg = ask(client, ali, "reviews?").json()["message"]
+    assert [c["name"] for c in msg["cards"]] == ["Brew & Bloom"]
+
+
+def test_look_alike_dashes_and_apostrophes_do_not_hide_a_name(client, world, fake, ali):
+    fake.script = [
+        tool("search_businesses", query="tailors"),
+        ModelReply(text="Try The Gentleman’s Chair or Zilli‑Tailors."),
+    ]
+    assert ask(client, ali, "haircut").status_code == 200
+    from app.services.kai.tools import name_pattern
+    import re
+    assert re.search(name_pattern("Al-Rehman Cloth House"), "Al‑Rehman  Cloth House")
+    assert re.search(name_pattern("The Gentleman's Chair"), "The Gentleman’s Chair")
+
+
+def test_an_answer_about_one_looked_up_place_shows_its_card_even_without_a_name(
+        client, world, fake, ali):
+    fake.script = [tool("get_reviews", business_id=world["Brew & Bloom"]),
+                   ModelReply(text="Customers rate it highly.")]
+    msg = ask(client, ali, "what do people say?").json()["message"]
+    assert [c["name"] for c in msg["cards"]] == ["Brew & Bloom"]
+    # A search that returned several places does not guess which one the answer meant.
+    fake.script = [tool("search_businesses", query="coffee"), ModelReply(text="Lots of choice.")]
+    msg = ask(client, ali, "coffee").json()["message"]
+    assert msg["cards"] == []

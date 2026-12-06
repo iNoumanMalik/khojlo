@@ -94,9 +94,9 @@ class Settings(BaseSettings):
 
     # ── Kai, the AI assistant (Module 7) ──
     # Free providers only for now. Providers are tried in this order; one with no key is
-    # skipped, and with none left Kai answers 503 "not set up". Names: groq, openrouter, gemini (Gemini's free tier isn't offered in every region).
+    # skipped, and with none left Kai answers 503 "not set up". Names: groq, groq-fast, openrouter, gemini (Gemini's free tier isn't offered in every region).
     KAI_ENABLED: bool = True
-    KAI_PROVIDERS: str = "groq,openrouter"
+    KAI_PROVIDERS: str = "groq,groq-fast,openrouter"
     OPENROUTER_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
     GROQ_API_KEY: str | None = None
@@ -104,6 +104,7 @@ class Settings(BaseSettings):
     KAI_OPENROUTER_MODEL: str = "nvidia/nemotron-3.5-super-vl:free"
     KAI_GEMINI_MODEL: str = "gemini-2.5-flash"
     KAI_GROQ_MODEL: str = "openai/gpt-oss-120b"
+    KAI_GROQ_FAST_MODEL: str = "openai/gpt-oss-20b"
     KAI_MAX_OUTPUT_TOKENS: int = 700
     KAI_MAX_TOOL_ROUNDS: int = 3
     KAI_TURN_TIMEOUT_SECONDS: float = 20.0

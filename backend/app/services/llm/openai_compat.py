@@ -9,11 +9,13 @@ from app.services.llm.base import ModelReply, ProviderError, ToolCall
 
 
 class OpenAICompatProvider:
-    def __init__(self, *, name: str, base_url: str, api_key: str, model: str):
+    def __init__(self, *, name: str, base_url: str, api_key: str, model: str,
+                 extra: dict | None = None):
         self.name = name
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
+        self.extra = extra or {}  # provider-specific request fields, e.g. reasoning_effort
 
     @staticmethod
     def _wire_messages(system: str, messages: list[dict]) -> list[dict]:
@@ -43,6 +45,7 @@ class OpenAICompatProvider:
             "messages": self._wire_messages(system, messages),
             "max_tokens": max_tokens,
             "tools": [{"type": "function", "function": t} for t in tools],
+            **self.extra,
         }
         try:
             r = httpx.post(
@@ -54,7 +57,7 @@ class OpenAICompatProvider:
         except httpx.HTTPError as exc:
             raise ProviderError(f"{type(exc).__name__}") from exc
         if r.status_code != 200:
-            raise ProviderError(f"HTTP {r.status_code}")
+            raise ProviderError(f"HTTP {r.status_code}: {r.text[:200]}")
         try:
             data = r.json()
             msg = data["choices"][0]["message"]

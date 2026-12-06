@@ -93,42 +93,14 @@ def ask(
         raise _fail(exc)
     try:
         service.check_limits(db, user.id, now)
-        conv = service.find_or_create_conversation(
-            db, user, conversation_id=body.conversation_id, business_id=body.business_id,
-            now=now)
-        history_conv = conv
-        # The question counts toward the limits even if the model then fails.
-        db.add(KaiMessage(conversation_id=conv.id, user_id=user.id, role="user",
-                          content=text, created_at=now))
-        db.commit()
-        db.refresh(history_conv)
-        turn, ms = service.timed(lambda: service.run_turn(
-            db, model, _without_last(history_conv), text, now=now, origin=origin))
+        conv, reply = service.ask(
+            db, model, user, text, conversation_id=body.conversation_id,
+            business_id=body.business_id, origin=origin, now=now)
     except service.KaiError as exc:
         raise _fail(exc)
     finally:
         service.release(user.id)
-
-    reply = KaiMessage(
-        conversation_id=conv.id, user_id=user.id, role="assistant", content=turn.text,
-        cited_ids=turn.cited_ids, provider=turn.provider, input_tokens=turn.input_tokens,
-        output_tokens=turn.output_tokens, latency_ms=ms, is_fallback=turn.is_fallback,
-        created_at=now)
-    db.add(reply)
-    conv.updated_at = now
-    db.commit()
-    db.refresh(reply)
     return KaiReply(conversation_id=conv.id, message=_out(db, reply, origin=origin, now=now))
-
-
-class _without_last:
-    """The conversation as the model should see its history: the question just stored is
-    passed separately, so it isn't repeated."""
-
-    def __init__(self, conv: KaiConversation):
-        self.id = conv.id
-        self.business_id = conv.business_id
-        self.messages = conv.messages[:-1]
 
 
 @router.put("/messages/{message_id}/feedback", status_code=status.HTTP_204_NO_CONTENT)
