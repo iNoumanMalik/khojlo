@@ -83,6 +83,7 @@ Customer taps "Message" on a business page
 | `GET /conversations/{id}` | The conversation header: the business (for the customer) or the customer (for the owner). |
 | `GET /conversations/{id}/messages` | Message history, paged. |
 | `POST /conversations/{id}/messages` | Send a message, optionally with a photo (FR-23, FR-24). |
+| `DELETE /conversations/{id}/messages/{message_id}` | Delete my own message for everyone (v1.3 fix, below). |
 | `POST /conversations/{id}/read` | Mark as read ("Seen", FR-25). |
 | `POST /conversations/{id}/report` | Report a conversation for the admin (Module 8). |
 | `WS /ws` | Live events: new messages, "Seen", typing. |
@@ -96,7 +97,7 @@ Customer taps "Message" on a business page
 | Table | Holds |
 |---|---|
 | `conversations` | One per customer and business, the time of the last message, and how far each side has read. |
-| `messages` | The sender, which side sent it, the text, an optional photo, and the time. |
+| `messages` | The sender, which side sent it, the text, an optional photo, the time, and `deleted_at` when the sender deleted it. |
 | `conversation_reports` | Reports for the Module 8 moderation queue. |
 | `device_tokens` | The devices each user gets push notifications on. |
 | `notifications` | The Notifications list (reviews, replies, offers, new places, trending). |
@@ -383,6 +384,15 @@ After step 26 "Message Stored", split step 27: **27a** the Messaging Service sen
   - the app's own `RealtimeService` received a live message in 27 ms, and with an invalid token it stopped after one refresh attempt;
   - no access token appeared in the server log.
 - **Not tested here:** delivery through Firebase itself, which needs your keys and a device. Follow the [demo script](#c-database-and-demo) once steps 1–5 are done.
+
+### Fixes after manual testing (6 Dec 2026, branch `fix/chat-bugs`)
+
+| Bug | Cause | Fix |
+|---|---|---|
+| Long business names overflowed the **Message** button | `PrimaryButton`'s label was a plain `Text` in a `Row`. | The label now truncates with an ellipsis (`core/widgets/buttons.dart`). |
+| No way to remove a sent message | Never built. | **Delete for everyone**, by the sender only (decided with the user; no editing, no "delete for me"). `DELETE /conversations/{id}/messages/{message_id}` sets `messages.deleted_at` (migration `a7d2c4e9f1b6`, after `e3b7c9a1f2d4`). Both sides then see "This message was deleted", with no text or photo in any API answer. The row is kept, so moderators reviewing a report can still read it. A deleted message doesn't count as unread. A `message.deleted` live event updates both people's open chat, list preview and badge. In the app: long-press your own message, then **Delete for everyone**. The other person's app only learns of a delete live (or on reload): the "catch up while the socket is down" poll fetches new messages, not changes. |
+| Tapping **Message** showed a spinner for 3–5 s, then a blank screen | The button waited for `POST /conversations` (about 9 queries to the remote database), then the chat screen made two more calls one after the other (`GET` header, `GET` messages) behind a plain spinner. | The button now opens `/chat/with/:businessId` at once, which shows the business's name and avatar while the conversation is opened, then swaps to the chat, passing the header it already has. A brand-new conversation is ready immediately; an existing one fetches only its messages. When nothing was passed, header and messages are fetched together instead of one after the other. Anything typed while history loads is kept. |
+| Ayesha saw a "new conversation" banner meant for `admin@khojlo.app`; tapping it gave "no conversation" | Pushes are addressed to *devices*. A device that was last used by the admin and not cleanly unregistered (sign-out that failed or was skipped, such as a forced sign-out, or permission not granted on the new account) kept the admin's token, and the app showed any push it received, whoever was signed in. The live (WebSocket) path was checked and is per user, so it is not the cause. | Every push now carries `data.user_id`, its recipient (`notify()` sends each recipient their own message). The app drops a foreground push whose `user_id` isn't the signed-in account. Regression tests: `test_push_follows_the_device_to_whoever_signed_in_last` (backend) and "a push meant for another account is not shown" (Flutter). Limitation: a tap on a *background* system notification can't be filtered this way (it only carries the route); that case is covered by the server moving a device to whoever registers it last. |
 
 ### Rollout notes
 

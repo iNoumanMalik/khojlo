@@ -12,7 +12,7 @@ import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../account/account_providers.dart';
-import '../../chat/chat_providers.dart';
+import '../../chat/presentation/conversation_screen.dart';
 import 'report_business_sheet.dart';
 import '../../maps/map_providers.dart';
 import '../../maps/presentation/route_screen.dart';
@@ -35,7 +35,6 @@ class BusinessDetailScreen extends ConsumerStatefulWidget {
 class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
   bool? _savedOverride;
   bool _saving = false;
-  bool _openingChat = false;
 
   /// UC-13: open (or start) the conversation with this business. Owners see
   /// their customers' messages in the Chat tab instead.
@@ -44,16 +43,9 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
       context.go('/chat');
       return;
     }
-    if (_openingChat) return;
-    setState(() => _openingChat = true);
-    try {
-      final id = await openConversationWith(ref, b.id);
-      if (mounted) context.push('/conversations/$id');
-    } catch (e) {
-      if (mounted) _snack(describeApiError(e));
-    } finally {
-      if (mounted) setState(() => _openingChat = false);
-    }
+    // Straight to the chat: it shows this business's header while the conversation opens.
+    context.push('/chat/with/${b.id}',
+        extra: ChatStartArgs(name: b.name, tone: b.tone, cover: b.cover));
   }
 
   /// Optimistic: the heart and the message change at once, and the server catches
@@ -463,7 +455,6 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
             label: b.isOwner ? 'View customer messages' : 'Message ${b.name}',
             tone: ButtonTone.ink,
             icon: Icons.chat_bubble_outline_rounded,
-            loading: _openingChat,
             onTap: () => _message(b),
           ),
         ),

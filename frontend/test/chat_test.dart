@@ -109,9 +109,13 @@ class FakeChat extends ChatRepository {
   Completer<void>? holdSends;
   int _nextId = 100;
 
+  /// When set, opening a conversation waits for it (a slow network).
+  Completer<void>? holdOpen;
+
   @override
   Future<ConversationDetail> open(int businessId) async {
     opened.add(businessId);
+    await holdOpen?.future;
     return conversation;
   }
 
@@ -136,6 +140,19 @@ class FakeChat extends ChatRepository {
     }
     await holdSends?.future;
     return ChatMessage.fromJson(messageJson(_nextId++, body: body, clientId: clientId));
+  }
+
+  final deletes = <int>[];
+  bool failNextDelete = false;
+
+  @override
+  Future<ChatMessage> deleteMessage(int conversationId, int messageId) async {
+    if (failNextDelete) {
+      failNextDelete = false;
+      throw DioException(requestOptions: RequestOptions(path: '/messages/$messageId'));
+    }
+    deletes.add(messageId);
+    return ChatMessage.fromJson({...messageJson(messageId), 'body': '', 'deleted': true});
   }
 
   @override
@@ -323,6 +340,49 @@ void main() {
       expect(c.read(conversationControllerProvider(1)).messages, hasLength(1)); // other chat
     });
 
+    test('deleting my message empties it for me, and the other side\'s delete arrives live',
+        () async {
+      final (c, chat, realtime) = await opened(messages: [
+        ChatMessage.fromJson(messageJson(10, body: 'Oops', minutesAgo: 5)),
+        ChatMessage.fromJson(messageJson(11, body: 'Reply', mine: false, fromBusiness: true,
+            minutesAgo: 4)),
+      ]);
+      final controller = c.read(conversationControllerProvider(1).notifier);
+      List<ChatMessage> messages() => c.read(conversationControllerProvider(1)).messages;
+
+      expect(await controller.deleteMessage(messages()[0]), isNull);
+      expect(chat.deletes, [10]);
+      expect(messages()[0].deleted, isTrue);
+      expect(messages()[0].body, '');
+      expect(messages()[0].preview, 'This message was deleted');
+
+      // Someone else's message can't be deleted from here.
+      expect(await controller.deleteMessage(messages()[1]), isNull);
+      expect(chat.deletes, [10]);
+
+      // The business deletes theirs: it updates live.
+      realtime.emit({
+        'type': 'message.deleted',
+        'conversation_id': 1,
+        'message': {...messageJson(11, mine: false, fromBusiness: true), 'body': '', 'deleted': true},
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(messages()[1].deleted, isTrue);
+    });
+
+    test('a delete the server refuses is put back with the reason', () async {
+      final (c, chat, _) = await opened(messages: [
+        ChatMessage.fromJson(messageJson(10, body: 'Keep me')),
+      ]);
+      chat.failNextDelete = true;
+      final controller = c.read(conversationControllerProvider(1).notifier);
+      final error = await controller.deleteMessage(c.read(conversationControllerProvider(1)).messages.single);
+      expect(error, isNotNull);
+      final message = c.read(conversationControllerProvider(1)).messages.single;
+      expect(message.deleted, isFalse);
+      expect(message.body, 'Keep me');
+    });
+
     test('"Seen" follows the other side\'s read receipts', () async {
       final (c, _, realtime) = await opened(messages: [
         ChatMessage.fromJson(messageJson(10, minutesAgo: 5)),
@@ -361,6 +421,11 @@ void main() {
       final router = GoRouter(routes: [
         GoRoute(path: '/', builder: (_, __) => screen),
         GoRoute(path: '/conversations/:id', builder: (_, s) => Text('conversation ${s.pathParameters['id']}')),
+        GoRoute(
+            path: '/chat/with/:businessId',
+            builder: (_, s) => ChatStartScreen(
+                businessId: int.parse(s.pathParameters['businessId']!),
+                args: s.extra is ChatStartArgs ? s.extra as ChatStartArgs : null)),
         GoRoute(path: '/business/:id', builder: (_, s) => Text('business ${s.pathParameters['id']}')),
         GoRoute(path: '/chat', builder: (_, __) => const Text('chat tab')),
         GoRoute(path: '/kai', builder: (_, __) => const Text('kai')),
@@ -426,6 +491,22 @@ void main() {
       expect(chat.sends.last.body, 'Is the “20% off first visit” offer still on?');
     });
 
+    testWidgets('conversation: long-press my message to delete it for everyone', (tester) async {
+      final chat = FakeChat(messages: [
+        ChatMessage.fromJson(messageJson(10, body: 'Wrong chat, sorry', minutesAgo: 2)),
+      ]);
+      final c = makeContainer(chat, FakeRealtime());
+      await pumpScreen(tester, c, const ConversationScreen(conversationId: 1));
+      await tester.longPress(find.text('Wrong chat, sorry'));
+      await settle(tester);
+      expect(find.text('Delete for everyone'), findsOneWidget);
+      await tester.tap(find.text('Delete for everyone'));
+      await settle(tester);
+      expect(chat.deletes, [10]);
+      expect(find.text('Wrong chat, sorry'), findsNothing);
+      expect(find.text('This message was deleted'), findsOneWidget);
+    });
+
     testWidgets('conversation: the owner sees the customer and quick replies', (tester) async {
       final chat = FakeChat(
         detail: detail(side: 'business', otherRead: 20),
@@ -469,6 +550,51 @@ void main() {
       await settle(tester);
       expect(chat.opened, [7]);
       expect(find.text('conversation 1'), findsOneWidget);
+    });
+
+    testWidgets('business page: the chat opens at once, showing the business while it loads',
+        (tester) async {
+      final chat = FakeChat()..holdOpen = Completer<void>();
+      await businessPage(tester, chat, owner: false);
+      await tester.tap(find.text('Message Brew & Bloom'));
+      await settle(tester);
+      // The slow call hasn't finished, yet we're already in the chat with its header.
+      expect(chat.opened, [7]);
+      expect(find.text('Brew & Bloom'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Message Brew & Bloom'), findsNothing);
+
+      chat.holdOpen!.complete();
+      await settle(tester);
+      expect(find.text('conversation 1'), findsOneWidget);
+    });
+
+    testWidgets('business page: a long name no longer overflows the Message button',
+        (tester) async {
+      final chat = FakeChat();
+      final c = makeContainer(chat, FakeRealtime(), extra: [
+        businessDetailProvider.overrideWith((ref, id) async => BusinessDetail.fromJson({
+              'id': 7,
+              'name': 'The Extraordinarily Long Named Artisanal Bakery & Coffee Roastery of Islamabad',
+              'is_owner': false,
+              'services': const [],
+              'offers': const [],
+              'hours': const [],
+              'photos': const [],
+            })),
+        reviewsRepositoryProvider.overrideWithValue(NoReviews()),
+        mapServiceProvider.overrideWithValue(const SketchMapService()),
+      ]);
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(theme: AppTheme.light(), home: const BusinessDetailScreen(id: 7)),
+      ));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Message The Extraordinarily'), findsOneWidget);
     });
 
     testWidgets('business page: owners are sent to their Chat tab', (tester) async {

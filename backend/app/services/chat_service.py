@@ -59,6 +59,7 @@ def unread_by_conversation(db: Session, user_id: int) -> dict[int, int]:
         .where(
             Conversation.customer_id == user_id,
             Message.from_business.is_(True),
+            Message.deleted_at.is_(None),
             Message.id > func.coalesce(Conversation.customer_last_read_id, 0),
         )
         .group_by(Message.conversation_id)
@@ -70,6 +71,7 @@ def unread_by_conversation(db: Session, user_id: int) -> dict[int, int]:
         .where(
             BusinessProfile.owner_id == user_id,
             Message.from_business.is_(False),
+            Message.deleted_at.is_(None),
             Message.id > func.coalesce(Conversation.business_last_read_id, 0),
         )
         .group_by(Message.conversation_id)
@@ -101,11 +103,13 @@ def last_message_id(db: Session, conversation_id: int) -> int | None:
 
 
 def message_out(message: Message, side: Side) -> MessageOut:
+    gone = message.deleted_at is not None
     return MessageOut(
         id=message.id,
         conversation_id=message.conversation_id,
-        body=message.body,
-        photo=photo_out(message.photo),
+        body="" if gone else message.body,
+        photo=None if gone else photo_out(message.photo),
+        deleted=gone,
         from_business=message.from_business,
         is_mine=message.from_business == (side == "business"),
         created_at=message.created_at,
@@ -209,6 +213,7 @@ def business_message_counts(db: Session, business_id: int, now: datetime | None 
         .where(
             Conversation.business_id == business_id,
             Message.from_business.is_(False),
+            Message.deleted_at.is_(None),
             Message.id > func.coalesce(Conversation.business_last_read_id, 0),
         )
     ) or 0

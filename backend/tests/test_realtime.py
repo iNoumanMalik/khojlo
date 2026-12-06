@@ -114,3 +114,23 @@ def test_typing_is_forwarded_only_between_participants(client, business, ali, ow
     finally:
         for socket in (bob_socket, ali_socket, owner_socket):
             socket.__exit__(None, None, None)
+
+
+def test_both_sides_are_told_live_when_a_message_is_deleted(client, business, ali, owner):
+    chat = open_chat(client, ali, business)
+    sent = send(client, ali, chat["id"], "Oops, wrong chat").json()
+    socket_o, ws_o = connect(client, owner)
+    socket_a, ws_a = connect(client, ali)
+    try:
+        client.delete(f"{P}/conversations/{chat['id']}/messages/{sent['id']}", headers=ali)
+        theirs, mine = ws_o.receive_json(), ws_a.receive_json()
+    finally:
+        socket_a.__exit__(None, None, None)
+        socket_o.__exit__(None, None, None)
+    assert theirs["type"] == mine["type"] == "message.deleted"
+    assert theirs["message"]["id"] == sent["id"] and theirs["message"]["deleted"] is True
+    assert theirs["message"]["body"] == "" and not theirs["message"]["is_mine"]
+    assert mine["message"]["is_mine"] is True
+    assert theirs["unread_total"] == 0  # the deleted message isn't unread
+    assert theirs["conversation"]["my_side"] == "business"
+    assert theirs["conversation"]["last_message"]["deleted"] is True

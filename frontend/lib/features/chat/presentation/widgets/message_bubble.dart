@@ -10,7 +10,8 @@ import '../../../../core/widgets/widgets.dart';
 /// One message: text and/or a photo, with its time and — for my messages —
 /// "Sending…", "Seen", or "Not sent · Tap to retry".
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({super.key, required this.message, this.seen = false, this.onRetry});
+  const MessageBubble(
+      {super.key, required this.message, this.seen = false, this.onRetry, this.onDelete});
 
   final ChatMessage message;
 
@@ -18,11 +19,16 @@ class MessageBubble extends StatelessWidget {
   final bool seen;
   final VoidCallback? onRetry;
 
+  /// Long-press on one of my sent messages.
+  final VoidCallback? onDelete;
+
   @override
   Widget build(BuildContext context) {
     final m = message;
     final failed = m.status == SendStatus.failed;
-    final bubble = ChatBubble(
+    final bubble = m.deleted
+        ? _deleted()
+        : ChatBubble(
       text: m.body,
       isMe: m.isMine,
       child: m.hasPhoto ? _withPhoto(context) : null,
@@ -39,8 +45,10 @@ class MessageBubble extends StatelessWidget {
         style: AppType.mono(size: 10, color: failed ? AppColors.plum : AppColors.inkA(0.4)),
       ),
     );
+    final canDelete = onDelete != null && m.isMine && !m.deleted && m.id > 0;
     final content = GestureDetector(
       onTap: failed ? onRetry : null,
+      onLongPress: canDelete ? onDelete : null,
       child: Opacity(
         opacity: m.status == SendStatus.sending ? 0.7 : 1,
         child: Column(
@@ -55,6 +63,17 @@ class MessageBubble extends StatelessWidget {
         ? content.animate().fadeIn(duration: 220.ms).slideY(begin: 0.15, curve: Curves.easeOut)
         : content;
   }
+
+  Widget _deleted() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.inkA(0.18)),
+        ),
+        child: Text('This message was deleted',
+            style: AppType.sans(size: 13, color: AppColors.inkA(0.5))
+                .copyWith(fontStyle: FontStyle.italic)),
+      );
 
   Widget _withPhoto(BuildContext context) {
     final m = message;
