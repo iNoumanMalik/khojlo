@@ -416,3 +416,30 @@ def test_an_answer_about_one_looked_up_place_shows_its_card_even_without_a_name(
     fake.script = [tool("search_businesses", query="coffee"), ModelReply(text="Lots of choice.")]
     msg = ask(client, ali, "coffee").json()["message"]
     assert msg["cards"] == []
+
+
+# ─────────────── retention (the 30-day promise) ───────────────
+def test_purge_deletes_only_chats_older_than_retention(client, world, fake, ali):
+    old = ask(client, ali, "coffee").json()["conversation_id"]
+    recent = ask(client, ali, "tailors", business_id=world["Brew & Bloom"]).json()["conversation_id"]
+    db = TestingSessionLocal()
+    stale = db.get(KaiConversation, old)
+    stale.updated_at = FROZEN_NOW - timedelta(days=settings.KAI_RETENTION_DAYS + 1)
+    db.commit()
+    messages, conversations = service.purge_old(db, FROZEN_NOW)
+    assert (messages, conversations) == (2, 1)
+    assert db.get(KaiConversation, old) is None
+    assert db.get(KaiConversation, recent) is not None
+    assert db.scalar(select(func.count()).select_from(KaiMessage)
+                     .where(KaiMessage.conversation_id == recent)) == 2
+    db.close()
+
+
+def test_purge_job_runs_and_is_repeatable(client, world, fake, ali, monkeypatch, capsys):
+    ask(client, ali, "coffee")
+    from app.jobs import kai_purge
+
+    monkeypatch.setattr(kai_purge, "SessionLocal", TestingSessionLocal)
+    kai_purge.main([])
+    kai_purge.main([])
+    assert "Deleted 0 Kai message(s)" in capsys.readouterr().out

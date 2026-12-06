@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings
@@ -295,3 +295,17 @@ def ask(
     db.commit()
     db.refresh(reply)
     return conv, reply
+
+
+def purge_old(db: Session, now: datetime, cfg: Settings = settings) -> tuple[int, int]:
+    """Deletes Kai chats nobody has touched for KAI_RETENTION_DAYS (the privacy policy's
+    promise). Returns (messages deleted, conversations deleted). A chat that is still being
+    used keeps all its messages, so a long conversation is never cut in half."""
+    cutoff = now - timedelta(days=cfg.KAI_RETENTION_DAYS)
+    stale = select(KaiConversation.id).where(KaiConversation.updated_at < cutoff)
+    messages = db.execute(
+        delete(KaiMessage).where(KaiMessage.conversation_id.in_(stale))).rowcount
+    conversations = db.execute(
+        delete(KaiConversation).where(KaiConversation.updated_at < cutoff)).rowcount
+    db.commit()
+    return messages, conversations
