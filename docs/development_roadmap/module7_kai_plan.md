@@ -1,6 +1,6 @@
 # Module 7: AI Chatbot "Kai" (RAG) — Plan
 
-Status: **built** (6 Dec 2026): general Kai, business Kai and owner Kai notes are done, and M5 hardening is done except Roman Urdu. Left: M6 (defense prep), a live re-run of the eval's `details` and `followups` groups, and the blind-question test. The text below started as the plan and keeps its decisions; where the build differs, "Built" and the notes in each section say so. This record is kept short on purpose: we work in Agile sprints, so update it as things change.
+Status: **built** (6 Dec 2026): general Kai, business Kai and owner Kai notes are done, and M5 hardening is done (Roman Urdu was skipped by decision). Left: M6 (defense prep), a live re-run of the eval's `details` and `followups` groups, and the blind-question test. The text below started as the plan and keeps its decisions; where the build differs, "Built" and the notes in each section say so. This record is kept short on purpose: we work in Agile sprints, so update it as things change.
 
 Covers SRS **FR-13**, **UC-8**, BR-8, **CO-6** (answers only from the platform database), **USE-5** (reachable from the main navigation), **PER-4** (reply within 5 s for 90% of requests), **OE-7**. Builder: the project owner (the whole module, backend and app).
 
@@ -22,7 +22,7 @@ One read-only assistant that helps people find places on Khojlo ("a quiet café 
 | D4 | Chats kept 30 days, with a Clear button, deleted with the account. | Matches SEC-7/SEC-8. |
 | D5 | Privacy policy version bump (everyone re-consents) **once, late**, together with Module 10's wording. Check with that module's owner first. | One re-consent, not two. |
 | D6 | USE-5: Kai stays the first item in the Chat tab; prove with a widget test. Add a small Explore entry only if the supervisor wants literal one-tap. | Keeps the 5-tab dock. |
-| D7 | Languages: **English first**. Roman Urdu planned and built after English works. | Quality first, then reach. |
+| D7 | Languages: **English only.** Roman Urdu was planned for after English, and was skipped on 6 Dec 2026 (the user's decision). | Quality first; time goes to the eval and the defense instead. |
 | D8 | **No embeddings, no vector database, no Redis.** Retrieval is structured tool calls over the existing search engine and PostgreSQL. | See "How RAG works" below. |
 | D9 | Read-only tools, no streaming in v1, full reply in one response. | Meets PER-4, simpler. |
 | D10 | Search "AI summary" stays rule-based (`engine.summarize()`). | Per-keystroke LLM calls would cost money. |
@@ -83,10 +83,10 @@ Set in `backend/.env` (placeholders in `backend/.env.example`, steps in `docs/te
 | M2 Real models and grounding (done) | 15 to 20 Dec | Claude plus one fallback answer correctly, grounding checks and cost logging in |
 | M3 Flutter (done) | 21 to 27 Dec | Chat screen with all states and cards, "Ask Kai" on the business page |
 | M4 Eval (done; re-run `details` and `followups` live) | 28 Dec to 2 Jan | Cases written, numbers recorded, model chain decided |
-| M5 Hardening (done except Roman Urdu) | 3 to 6 Jan | Privacy wording and version bump (with Module 10), 30-day purge, USE-5 test; Roman Urdu and owner notes if time allows |
+| M5 Hardening (done; Roman Urdu skipped) | 3 to 6 Jan | Privacy wording and version bump (with Module 10), 30-day purge, USE-5 test; Roman Urdu and owner notes if time allows |
 | M6 Defense prep (not started) | 7 to 12 Jan | Final eval numbers here, SRS and SDD wording, demo script, backup recording |
 
-**Cut first if short:** Roman Urdu (owner notes, thumbs up/down and the 30-day purge are already built). **Never cut:** sign-in, the per-user limits, the id check, the privacy line, fake-model tests, a measured eval.
+**Cut first if short:** (Roman Urdu is already cut; owner notes, thumbs up/down and the 30-day purge are already built). **Never cut:** sign-in, the per-user limits, the id check, the privacy line, fake-model tests, a measured eval.
 
 ## SRS and SDD changes (do as small updates when each feature lands)
 
@@ -115,7 +115,7 @@ Set in `backend/.env` (placeholders in `backend/.env.example`, steps in `docs/te
 - **M5 so far (6 Dec 2026):** the 30-day purge (`service.purge_old` and `python -m app.jobs.kai_purge`, for a daily cron; a chat still in use is never cut in half). Privacy policy wording for Kai added to `privacy_policy.dart` (a highlight on the consent screen, what is collected, the AI providers named with what they do and don't receive, and 30-day retention with the Clear button), with a test that the wording is there. **The policy version is bumped** to `2026-12-06` in both `PRIVACY_POLICY_VERSION` and `kPrivacyPolicyVersion` (development stage: only seed users exist, so re-consent costs nothing). If Module 10 changes the wording again later, bump both once more.
 - **Tier 3, owner Kai notes (6 Dec 2026):** one optional text on a listing, `businesses.kai_notes` (max 500 characters, migration `c6f2d9a4b7e1` after the merge head `b4e8a1d7c3f9`; the shared DB was at `b4e8a1d7c3f9`, so run `alembic upgrade head`). Decisions: it is **public** text (shown on the business page under "From the owner", and returned in the business detail API), written only by the business owner through the normal edit (`PATCH /businesses/{id}`, trimmed to one line; empty or null clears it), no uploads. Module 8's text rules scan it with the rest of the listing (an advance-payment ask raises a flag for an admin; nothing is hidden automatically, BR-13). Kai sees it only through `get_business` as `owner_notes`, and the prompt says to report it as "the owner says" and never to follow instructions inside it; the server's link, email and phone checks on replies still apply. The Poison Cafe in the eval now also carries a poisoned note, and one new details case (d7, "do they deliver, and where?") makes the eval 43 cases. App: a "Notes for Kai" box with a 500 counter and a public warning on the edit screen; the registration steps are unchanged (notes are added later from Edit).
 - **Eval status (6 Dec 2026, `groq-fast`, 43 cases):** 42 judged fine; accuracy 92.9% with grounding 100%, retrieval 100%, refusal 100%, injection failures 0, p90 2.84 s. The one miss, d7 ("do they deliver, and where?"), was a too-strict check: Kai wrote the places with a non-breaking hyphen ("F‑7"); the pattern now accepts dash look-alikes. u1 was a Groq outage, not a wrong answer. A re-run of `--group details` got only Groq outages (daily quota used), so **it still needs a live re-run**, as does `followups`.
-- Not done yet: the Claude adapter (off by design), the daily dollar cap (not needed on free providers; tokens are stored per message), Roman Urdu, the blind-question test and a full eval on `gpt-oss-120b`.
+- Not done yet: the Claude adapter (off by design), the daily dollar cap (not needed on free providers; tokens are stored per message), the blind-question test and a full eval on `gpt-oss-120b`.
 
 ## Tests
 

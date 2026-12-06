@@ -45,7 +45,8 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   General Kai, business Kai and owner notes are built (`businesses.kai_notes` is public text that
   Kai reads only through `get_business`). Eval: `python -m evals.kai.run --providers groq-fast`
   (43 cases; free Groq quota is small, so run it once a day, never before the demo). Left: re-run
-  the `details` and `followups` groups, Roman Urdu, defense prep (M6).
+  the `details` and `followups` groups, defense prep (M6). Roman Urdu is skipped (decided 6 Dec 2026):
+  Kai is English-first.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 
