@@ -13,6 +13,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../account/account_providers.dart';
 import '../../chat/chat_providers.dart';
+import '../../kai/presentation/kai_widgets.dart';
 import 'report_business_sheet.dart';
 import '../../maps/map_providers.dart';
 import '../../maps/presentation/route_screen.dart';
@@ -459,12 +460,30 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
           left: 20,
           right: 20,
           bottom: 28,
-          child: PrimaryButton(
-            label: b.isOwner ? 'View customer messages' : 'Message ${b.name}',
-            tone: ButtonTone.ink,
-            icon: Icons.chat_bubble_outline_rounded,
-            loading: _openingChat,
-            onTap: () => _message(b),
+          child: Row(
+            children: [
+              if (!b.isOwner) ...[
+                // Module 7: the same Kai, already focused on this place.
+                Tooltip(
+                  message: 'Ask Kai about this place',
+                  child: GestureDetector(
+                    key: const Key('ask-kai'),
+                    onTap: () => context.push('/kai?business=${b.id}'),
+                    child: const KaiOrb(size: 52, animate: false),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: PrimaryButton(
+                  label: b.isOwner ? 'View customer messages' : 'Message ${b.name}',
+                  tone: ButtonTone.ink,
+                  icon: Icons.chat_bubble_outline_rounded,
+                  loading: _openingChat,
+                  onTap: () => _message(b),
+                ),
+              ),
+            ],
           ),
         ),
       ],

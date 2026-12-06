@@ -363,7 +363,7 @@ void main() {
         GoRoute(path: '/conversations/:id', builder: (_, s) => Text('conversation ${s.pathParameters['id']}')),
         GoRoute(path: '/business/:id', builder: (_, s) => Text('business ${s.pathParameters['id']}')),
         GoRoute(path: '/chat', builder: (_, __) => const Text('chat tab')),
-        GoRoute(path: '/kai', builder: (_, __) => const Text('kai')),
+        GoRoute(path: '/kai', builder: (_, s) => Text('kai ${s.uri.queryParameters['business']}')),
       ]);
       await tester.pumpWidget(UncontrolledProviderScope(
         container: c,
@@ -469,6 +469,18 @@ void main() {
       await settle(tester);
       expect(chat.opened, [7]);
       expect(find.text('conversation 1'), findsOneWidget);
+    });
+
+    testWidgets('business page: Ask Kai opens Kai about this place', (tester) async {
+      await businessPage(tester, FakeChat(), owner: false);
+      await tester.tap(find.byKey(const Key('ask-kai')));
+      await settle(tester);
+      expect(find.text('kai 7'), findsOneWidget);
+    });
+
+    testWidgets('business page: owners do not get the Ask Kai button', (tester) async {
+      await businessPage(tester, FakeChat(), owner: true);
+      expect(find.byKey(const Key('ask-kai')), findsNothing);
     });
 
     testWidgets('business page: owners are sent to their Chat tab', (tester) async {
