@@ -37,6 +37,19 @@ def _schema():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_smtp(monkeypatch):
+    """backend/.env may hold real SMTP credentials. Tests must never send real email (the
+    admin tests emailed dummy addresses, which bounced into the developer's Gmail)."""
+    monkeypatch.setattr(settings, "SMTP_HOST", None)
+
+    def _blocked(*args, **kwargs):
+        raise AssertionError("A test tried to open a real SMTP connection")
+
+    monkeypatch.setattr("smtplib.SMTP", _blocked)
+    monkeypatch.setattr("smtplib.SMTP_SSL", _blocked)
+
+
+@pytest.fixture(autouse=True)
 def sent_emails(monkeypatch):
     """Registration/OTP flows send email in a background task — capture instead of hitting
     real SMTP, and let tests assert on the code that would have been emailed.
