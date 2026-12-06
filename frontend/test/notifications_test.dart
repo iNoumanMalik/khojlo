@@ -244,6 +244,19 @@ void main() {
       expect(push.deleted, isTrue);
     });
 
+    testWidgets('a push meant for another account is not shown', (tester) async {
+      final push = FakePushPlatform(current: PushPermission.granted);
+      final c = await pumpApp(tester, const Scaffold(body: Text('home')),
+          repo: FakeNotifications(), push: push);
+      await c.read(pushControllerProvider.notifier).onSignedIn();
+
+      // Nobody (or someone else) is signed in as user 99 on this device.
+      push.incoming.add(const ForegroundPush(
+          title: 'New conversation', body: 'Hi', route: '/conversations/3', userId: 99));
+      await settle(tester);
+      expect(find.text('New conversation'), findsNothing);
+    });
+
     testWidgets('a notification that launched the app opens its screen', (tester) async {
       final push = FakePushPlatform(current: PushPermission.granted)..launch = '/business/9';
       final c = await pumpApp(tester, const Scaffold(body: Text('home')),

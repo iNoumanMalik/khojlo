@@ -82,6 +82,9 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
+    # Deleted by its sender ("delete for everyone"). The row stays, so moderators can still
+    # review a reported conversation, but nobody's app is sent the text or photo any more.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     photo = relationship("Media", lazy="joined")
 

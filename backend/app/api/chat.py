@@ -194,6 +194,26 @@ def _message_events(db: Session, conversation: Conversation, message: Message
     return events
 
 
+def _deleted_events(db: Session, conversation: Conversation, message: Message
+                    ) -> dict[int, dict]:
+    """`message.deleted` for each participant: the emptied message, plus their list row
+    (the deleted message may have been the latest) and badge."""
+    last = cs.last_messages(db, [conversation.id]).get(conversation.id)
+    events = {}
+    for side in ("customer", "business"):
+        user_id = cs.participant_id(conversation, side)
+        unread = cs.unread_by_conversation(db, user_id)
+        events[user_id] = {
+            "type": "message.deleted",
+            "conversation_id": conversation.id,
+            "message": cs.message_out(message, side).model_dump(mode="json"),
+            "conversation": cs.summary_out(
+                conversation, side, last, unread.get(conversation.id, 0)).model_dump(mode="json"),
+            "unread_total": sum(unread.values()),
+        }
+    return events
+
+
 @router.post("/conversations/{conversation_id}/messages", response_model=MessageOut,
              status_code=status.HTTP_201_CREATED, summary="Send a message (FR-23, FR-24)")
 def send_message(
@@ -260,6 +280,32 @@ def send_message(
     background_tasks.add_task(manager.publish, _message_events(db, conversation, message))
     if job is not None:
         background_tasks.add_task(job)
+    return cs.message_out(message, side)
+
+
+@router.delete("/conversations/{conversation_id}/messages/{message_id}",
+               response_model=MessageOut, summary="Delete my message for everyone")
+def delete_message(
+    conversation_id: int,
+    message_id: int,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageOut:
+    """Only the sender can delete a message. It stays in the conversation as "This message
+    was deleted" for both people (and live, through `message.deleted`). Deleting twice is
+    fine."""
+    conversation, side = _participant(db, conversation_id, user)
+    message = db.get(Message, message_id)
+    if message is None or message.conversation_id != conversation.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    if message.from_business != (side == "business"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="You can only delete your own messages.")
+    if message.deleted_at is None:
+        message.deleted_at = _now()
+        db.commit()
+        background_tasks.add_task(manager.publish, _deleted_events(db, conversation, message))
     return cs.message_out(message, side)
 
 
@@ -381,7 +427,7 @@ async def realtime(socket: WebSocket) -> None:
     """One socket per signed-in app. The first message must be
     `{"type": "auth", "token": <access token>}` (kept out of the URL, which servers log).
 
-    Server → app: `ready`, `message.new`, `conversation.read`, `typing`, `pong`.
+    Server → app: `ready`, `message.new`, `message.deleted`, `conversation.read`, `typing`, `pong`.
     App → server: `ping`, `typing` `{conversation_id}`.
     """
     await socket.accept()
