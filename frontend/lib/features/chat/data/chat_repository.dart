@@ -51,6 +51,12 @@ class ChatRepository {
     return ChatMessage.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// Deletes my message for everyone (it stays as "This message was deleted").
+  Future<ChatMessage> deleteMessage(int conversationId, int messageId) async {
+    final res = await _dio.delete('/conversations/$conversationId/messages/$messageId');
+    return ChatMessage.fromJson(res.data as Map<String, dynamic>);
+  }
+
   /// Marks the conversation read ("Seen"); returns the unread total left.
   Future<int> markRead(int conversationId) async {
     final res = await _dio.post('/conversations/$conversationId/read');

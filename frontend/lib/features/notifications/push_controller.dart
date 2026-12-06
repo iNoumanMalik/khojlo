@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/push/push_platform.dart';
 import '../../core/router/app_router.dart';
 import '../../core/ui/messenger.dart';
+import '../auth/auth_controller.dart';
 import 'data/notifications_repository.dart';
 import 'notifications_providers.dart';
 
@@ -101,6 +102,10 @@ class PushController extends StateNotifier<PushPermission> {
   }
 
   void _onForeground(ForegroundPush push) {
+    // A device that was last used by someone else may still get their pushes
+    // (a stale registration): never show them to the account signed in now.
+    final me = _ref.read(authControllerProvider).user?.id;
+    if (push.userId != null && push.userId != me) return;
     _ref.read(unreadNotificationsProvider.notifier).refresh();
     final route = push.route;
     showInAppBanner(push.title, push.body,

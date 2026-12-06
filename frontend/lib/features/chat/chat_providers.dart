@@ -78,6 +78,20 @@ class ConversationsController extends StateNotifier<ConversationsState> {
     upsert((existing ?? conversation).copyWith(lastMessage: message, unreadCount: 0));
   }
 
+  /// A message I deleted: if it was the preview, the row shows that it was deleted.
+  void deleted(ChatMessage message) {
+    state = ConversationsState(
+      items: [
+        for (final c in state.items)
+          c.id == message.conversationId && c.lastMessage?.id == message.id
+              ? c.copyWith(lastMessage: message.asDeleted())
+              : c
+      ],
+      status: state.status,
+      error: state.error,
+    );
+  }
+
   void markedRead(int conversationId) {
     state = ConversationsState(
       items: [
@@ -93,6 +107,12 @@ class ConversationsController extends StateNotifier<ConversationsState> {
       case 'message.new':
         final conversation = event['conversation'];
         if (conversation is Map<String, dynamic>) {
+          upsert(ConversationSummary.fromJson(conversation));
+        }
+      case 'message.deleted':
+        final conversation = event['conversation'];
+        if (conversation is Map<String, dynamic>) {
+          // The deleted message may have been the preview: take the server's row as is.
           upsert(ConversationSummary.fromJson(conversation));
         }
       case 'conversation.read':
@@ -197,14 +217,35 @@ class ConversationController extends StateNotifier<ConversationState> {
   Realtime get _realtime => _ref.read(realtimeProvider);
   ChatSide get _mySide => state.detail?.mySide ?? ChatSide.customer;
 
+  /// Shows a header we already have (from opening the conversation) at once, so the
+  /// screen doesn't wait for it again. A conversation with no messages is ready too.
+  void seed(ConversationDetail detail) {
+    if (state.detail != null) return;
+    final empty = detail.lastMessage == null;
+    state = state.copyWith(detail: detail, status: empty ? ChatLoad.ready : null);
+    if (empty) {
+      _onStatus(_realtime.status);
+    }
+  }
+
   Future<void> load() async {
     state = state.copyWith(status: ChatLoad.loading, error: () => null);
     try {
-      final detail = await _repo.get(conversationId);
-      final page = await _repo.messages(conversationId, limit: pageSize);
+      // Both at once: two round trips in a row felt slow on a phone.
+      final results = await Future.wait([
+        _repo.get(conversationId),
+        _repo.messages(conversationId, limit: pageSize),
+      ]);
+      final detail = results[0] as ConversationDetail;
+      final page = results[1] as MessagePage;
       if (!mounted) return;
+      // Keep anything the user sent while the history was still loading.
+      final unsent = state.messages.where((m) => m.id <= 0);
       state = state.copyWith(
-          detail: detail, messages: page.items, hasMore: page.hasMore, status: ChatLoad.ready);
+          detail: detail,
+          messages: [...page.items, ...unsent],
+          hasMore: page.hasMore,
+          status: ChatLoad.ready);
       _onStatus(_realtime.status);
       _markRead();
     } catch (e) {
@@ -323,6 +364,28 @@ class ConversationController extends StateNotifier<ConversationState> {
     state = state.copyWith(messages: messages);
   }
 
+  void _markDeleted(int id) {
+    state = state.copyWith(messages: [
+      for (final m in state.messages) m.id == id ? m.asDeleted() : m
+    ]);
+  }
+
+  /// Deletes my sent message for everyone. It changes at once; if the server says no,
+  /// it comes back and the error is returned (null when it worked).
+  Future<String?> deleteMessage(ChatMessage message) async {
+    if (message.id <= 0 || message.deleted || !message.isMine) return null;
+    final before = state.messages;
+    _markDeleted(message.id);
+    try {
+      await _repo.deleteMessage(conversationId, message.id);
+      _ref.read(conversationsControllerProvider.notifier).deleted(message);
+      return null;
+    } catch (e) {
+      if (mounted) state = state.copyWith(messages: before);
+      return describeApiError(e);
+    }
+  }
+
   void _replace(String clientId, ChatMessage message) {
     state = state.copyWith(messages: [
       for (final m in state.messages) m.id < 0 && m.clientId == clientId ? message : m
@@ -351,6 +414,9 @@ class ConversationController extends StateNotifier<ConversationState> {
           state = state.copyWith(otherTyping: false);
           _markRead();
         }
+      case 'message.deleted':
+        final message = ChatMessage.fromJson(event['message'] as Map<String, dynamic>);
+        _markDeleted(message.id);
       case 'conversation.read':
         if (event['side'] != _mySide.name) {
           state = state.copyWith(detail: state.detail!.withOtherRead(event['last_read_id'] as int));
@@ -391,6 +457,6 @@ final conversationControllerProvider = StateNotifierProvider.autoDispose
     .family<ConversationController, ConversationState, int>(
         (ref, id) => ConversationController(ref, id));
 
-/// Opens (or starts) the customer's conversation with a business; returns its id.
-Future<int> openConversationWith(WidgetRef ref, int businessId) async =>
-    (await ref.read(chatRepositoryProvider).open(businessId)).id;
+/// Opens (or starts) the customer's conversation with a business.
+Future<ConversationDetail> openConversationWith(WidgetRef ref, int businessId) =>
+    ref.read(chatRepositoryProvider).open(businessId);

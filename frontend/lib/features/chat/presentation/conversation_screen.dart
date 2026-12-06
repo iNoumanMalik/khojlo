@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/media/photo_source.dart';
 import '../../../core/models/chat.dart';
+import '../../../core/models/photo.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -35,8 +36,11 @@ const ownerReplies = [
 /// as in the design: business header → quick actions → messages → suggested
 /// replies → offers → attachment.
 class ConversationScreen extends ConsumerStatefulWidget {
-  const ConversationScreen({super.key, required this.conversationId});
+  const ConversationScreen({super.key, required this.conversationId, this.initial});
   final int conversationId;
+
+  /// The header, when the caller already has it (opening from a business page).
+  final ConversationDetail? initial;
 
   @override
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
@@ -51,6 +55,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initial;
+    if (initial != null) _controller.seed(initial);
     _scroll.addListener(() {
       // The list is reversed: its end is the oldest message.
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 240) {
@@ -75,6 +81,37 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Text(message, style: AppType.sans(size: 13, color: Colors.white)),
       ));
+  }
+
+  /// Long-press on my message: offer to delete it for everyone.
+  Future<void> _confirmDelete(ChatMessage message) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.cream,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.plum),
+              title: Text('Delete for everyone',
+                  style: AppType.sans(weight: FontWeight.w700, color: AppColors.plum)),
+              subtitle: Text('They’ll see “This message was deleted”.',
+                  style: AppType.sans(size: 12.5, color: AppColors.inkA(0.6))),
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.close_rounded),
+              title: Text('Cancel', style: AppType.sans()),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final error = await _controller.deleteMessage(message);
+    if (error != null && mounted) _snack(error);
   }
 
   Future<void> _sendPhoto() async {
@@ -155,7 +192,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     return Scaffold(
       backgroundColor: AppColors.cream,
       body: switch (state.status) {
-        ChatLoad.ready when detail != null => Column(
+        ChatLoad.error => _Problem(
+            message: state.error ?? 'Couldn’t load this conversation.',
+            onRetry: _controller.load,
+          ),
+        _ when detail != null => Column(
             children: [
               _Header(
                 detail: detail,
@@ -192,10 +233,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 _CantSend(detail: detail, onUnblock: () => _toggleBlock(detail)),
             ],
           ),
-        ChatLoad.error => _Problem(
-            message: state.error ?? 'Couldn’t load this conversation.',
-            onRetry: _controller.load,
-          ),
         _ => const Center(child: CircularProgressIndicator(color: AppColors.emerald)),
       },
     );
@@ -203,6 +240,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   Widget _messages(ConversationState state) {
     final messages = state.messages;
+    if (messages.isEmpty && state.status != ChatLoad.ready) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+    }
     if (messages.isEmpty) {
       final name = state.detail!.title;
       return Center(
@@ -232,6 +272,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         message: m,
         seen: m.id == seenId,
         onRetry: () => _controller.retry(m),
+        onDelete: () => _confirmDelete(m),
       ));
     }
     if (state.loadingOlder) {
@@ -518,6 +559,89 @@ class _Problem extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// What the "Message" button already knows about the business, so the chat can
+/// show its header while the conversation is being opened.
+class ChatStartArgs {
+  const ChatStartArgs({required this.name, required this.tone, this.cover});
+  final String name;
+  final String tone;
+  final Photo? cover;
+}
+
+/// Opens straight away from a business page: shows who you're about to message while
+/// the conversation is opened, then swaps to the real chat (no spinner on the button,
+/// no blank screen in between).
+class ChatStartScreen extends ConsumerStatefulWidget {
+  const ChatStartScreen({super.key, required this.businessId, this.args});
+  final int businessId;
+  final ChatStartArgs? args;
+
+  @override
+  ConsumerState<ChatStartScreen> createState() => _ChatStartScreenState();
+}
+
+class _ChatStartScreenState extends ConsumerState<ChatStartScreen> {
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  Future<void> _open() async {
+    setState(() => _error = null);
+    try {
+      final detail = await openConversationWith(ref, widget.businessId);
+      if (mounted) context.pushReplacement('/conversations/${detail.id}', extra: detail);
+    } catch (e) {
+      if (mounted) setState(() => _error = describeApiError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final args = widget.args;
+    final name = args?.name ?? '';
+    return Scaffold(
+      backgroundColor: AppColors.cream,
+      body: _error != null
+          ? _Problem(message: _error!, onRetry: _open)
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 60, 12, 10),
+                  child: Row(
+                    children: [
+                      GlassIconButton(
+                          icon: Icons.chevron_left_rounded,
+                          size: 38,
+                          onTap: () => context.pop()),
+                      const SizedBox(width: 12),
+                      KhojloAvatar(
+                          initials: name.isEmpty ? '?' : name[0],
+                          tone: args?.tone ?? 'gold',
+                          size: 40,
+                          photo: args?.cover),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.sans(size: 16, weight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Expanded(
+                    child: Center(child: CircularProgressIndicator(color: AppColors.emerald))),
+              ],
+            ),
     );
   }
 }

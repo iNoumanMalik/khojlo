@@ -57,6 +57,8 @@ class MessageOut(BaseModel):
     created_at: datetime
     # Echo of the sender's client id, so the sender's app can match its pending bubble.
     client_id: str | None = None
+    # Deleted by its sender: `body` is empty and there is no photo.
+    deleted: bool = False
 
 
 class ConversationSummary(BaseModel):

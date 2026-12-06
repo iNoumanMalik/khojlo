@@ -59,16 +59,21 @@ def reviews_route(b: BusinessProfile) -> str:
 
 @dataclass
 class PushJob:
-    """Sends one message to some devices, then forgets tokens FCM says are dead."""
+    """Sends each recipient's message to their devices, then forgets tokens FCM says are dead.
 
-    tokens: list[str]
-    message: push.PushMessage
+    Every message names its recipient (`data.user_id`), so a device that is signed in as
+    someone else by now can tell the push isn't for the current account and drop it.
+    """
+
+    batches: list[tuple[list[str], push.PushMessage]]
 
     def __call__(self) -> None:
-        result = push.get_sender().send(self.tokens, self.message)
-        if result.invalid:
+        dead: list[str] = []
+        for tokens, message in self.batches:
+            dead += push.get_sender().send(tokens, message).invalid
+        if dead:
             with session_scope() as db:
-                db.execute(delete(DeviceToken).where(DeviceToken.token.in_(result.invalid)))
+                db.execute(delete(DeviceToken).where(DeviceToken.token.in_(dead)))
                 db.commit()
 
 
@@ -98,11 +103,18 @@ def notify(
                          **({"created_at": now} if now else {}))
             for uid in users
         )
-    tokens = list(db.scalars(select(DeviceToken.token).where(DeviceToken.user_id.in_(users))))
+    tokens: dict[int, list[str]] = {}
+    for uid, token in db.execute(
+            select(DeviceToken.user_id, DeviceToken.token).where(DeviceToken.user_id.in_(users))):
+        tokens.setdefault(uid, []).append(token)
     if not tokens:
         return None
-    data = {"route": route, "kind": kind.value}
-    return PushJob(tokens, push.PushMessage(title=title, body=body, data=data, tag=tag))
+    return PushJob([
+        (user_tokens, push.PushMessage(
+            title=title, body=body, tag=tag,
+            data={"route": route, "kind": kind.value, "user_id": str(uid)}))
+        for uid, user_tokens in tokens.items()
+    ])
 
 
 # ─────────────── recipients for the Module 3 triggers ───────────────

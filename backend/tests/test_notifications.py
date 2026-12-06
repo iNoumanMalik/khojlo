@@ -112,7 +112,8 @@ def test_owner_is_notified_about_a_new_review(client, business, owner, ali, push
     assert message.title == "New 5★ review for Brew & Bloom"
     assert message.body == "Ali R.: Best chai in F-7"
     route = f"/business/{business}/reviews?name=Brew%20%26%20Bloom"
-    assert message.data == {"route": route, "kind": "review"}
+    owner_id = client.get(f"{P}/users/me", headers=owner).json()["id"]
+    assert message.data == {"route": route, "kind": "review", "user_id": str(owner_id)}
 
     [item] = inbox(client, owner)["items"]
     assert (item["kind"], item["route"], item["is_read"]) == ("review", route, False)

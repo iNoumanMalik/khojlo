@@ -11,11 +11,15 @@ enum PushPermission { unsupported, notDetermined, granted, denied }
 
 /// A push that arrived while the app was open.
 class ForegroundPush {
-  const ForegroundPush({required this.title, required this.body, this.route, this.kind});
+  const ForegroundPush(
+      {required this.title, required this.body, this.route, this.kind, this.userId});
   final String title;
   final String body;
   final String? route;
   final String? kind;
+
+  /// The account the server sent it to (null for older pushes).
+  final int? userId;
 }
 
 /// The device side of push notifications (Firebase Cloud Messaging). A
@@ -154,5 +158,6 @@ class FirebasePushPlatform implements PushPlatform {
         body: m.notification?.body ?? '',
         route: m.data['route'] as String?,
         kind: m.data['kind'] as String?,
+        userId: int.tryParse('${m.data['user_id'] ?? ''}'),
       ));
 }

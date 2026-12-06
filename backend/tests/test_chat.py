@@ -276,7 +276,9 @@ def test_message_is_pushed_to_an_offline_recipient(client, business, ali, owner,
     [(tokens, message)] = pushes.sent
     assert tokens == ["owner-phone-token-1"]
     assert (message.title, message.body) == ("Ali R.", "Do you deliver to G-9?")
-    assert message.data == {"route": f"/conversations/{chat['id']}", "kind": "message"}
+    owner_id = client.get(f"{P}/users/me", headers=owner).json()["id"]
+    assert message.data == {"route": f"/conversations/{chat['id']}", "kind": "message",
+                            "user_id": str(owner_id)}  # the app drops pushes for someone else
     assert message.tag == f"conversation-{chat['id']}"
 
     # Owner replies with a photo; Ali has no device, so nothing more is pushed.
@@ -285,9 +287,84 @@ def test_message_is_pushed_to_an_offline_recipient(client, business, ali, owner,
     assert len(pushes.sent) == 1
 
 
+def test_push_follows_the_device_to_whoever_signed_in_last(client, business, ali, owner, pushes):
+    """Regression: a device first used by the owner, then by someone else, must not keep
+    showing the owner's message notifications (and each push names its recipient)."""
+    for who in (owner, ali):  # the owner signs in on a phone, then Ali signs in on it
+        client.put(f"{P}/notifications/devices", headers=who,
+                   json={"token": "shared-phone-token", "platform": "android"})
+    send(client, ali, open_chat(client, ali, business)["id"], "Hello?")
+    assert pushes.sent == []  # the device belongs to Ali now; the owner has none
+
+    client.put(f"{P}/notifications/devices", headers=owner,
+               json={"token": "owner-phone-token", "platform": "android"})
+    chat = open_chat(client, ali, business)
+    send(client, ali, chat["id"], "Anyone there?")
+    [(tokens, message)] = pushes.sent
+    assert tokens == ["owner-phone-token"]
+    assert message.data["user_id"] == str(client.get(f"{P}/users/me", headers=owner).json()["id"])
+
+
 def test_message_notifications_can_be_turned_off(client, business, ali, owner, pushes):
     client.put(f"{P}/notifications/devices", headers=owner,
                json={"token": "owner-phone-token-1", "platform": "android"})
     client.put(f"{P}/notifications/preferences", headers=owner, json={"messages": False})
     send(client, ali, open_chat(client, ali, business)["id"])
     assert pushes.sent == []
+
+
+# ─────────────── delete for everyone ───────────────
+def delete(client, headers, conversation_id, message_id):
+    return client.delete(f"{P}/conversations/{conversation_id}/messages/{message_id}",
+                         headers=headers)
+
+
+def test_sender_can_delete_a_message_for_everyone(client, business, ali, owner):
+    chat = open_chat(client, ali, business)
+    first = send(client, ali, chat["id"], "Is this open?").json()
+    send(client, ali, chat["id"], "Hello??")
+    assert unread(client, owner) == 2
+
+    r = delete(client, ali, chat["id"], first["id"])
+    assert r.status_code == 200
+    assert r.json()["deleted"] is True and r.json()["body"] == "" and r.json()["photo"] is None
+    assert delete(client, ali, chat["id"], first["id"]).status_code == 200  # twice is fine
+
+    for who in (ali, owner):  # both sides see it as deleted, with no text
+        items = client.get(f"{P}/conversations/{chat['id']}/messages", headers=who).json()["items"]
+        assert [(m["deleted"], m["body"]) for m in items] == [(True, ""), (False, "Hello??")]
+    assert unread(client, owner) == 1  # a deleted message no longer counts as unread
+
+    # Moderators (reports) can still read what was said: the row is kept.
+    with TestingSessionLocal() as db:
+        assert db.get(Message, first["id"]).body == "Is this open?"
+
+
+def test_deleting_the_latest_message_updates_the_list_preview(client, business, ali, owner):
+    chat = open_chat(client, ali, business)
+    only = send(client, ali, chat["id"], "Secret").json()
+    delete(client, ali, chat["id"], only["id"])
+    [row] = conversations(client, owner)
+    assert row["last_message"]["deleted"] is True and row["last_message"]["body"] == ""
+
+
+def test_only_the_sender_can_delete_and_strangers_cant_see_it(client, business, ali, owner):
+    chat = open_chat(client, ali, business)
+    mine = send(client, ali, chat["id"], "Hi").json()
+    assert delete(client, owner, chat["id"], mine["id"]).status_code == 403  # the other side
+    stranger = make_user(client, "eve@khojlo.app")
+    assert delete(client, stranger, chat["id"], mine["id"]).status_code == 404  # BR-15
+    assert delete(client, ali, chat["id"], 99999).status_code == 404
+    other = open_chat(client, make_user(client, "bob@khojlo.app"), business)
+    assert delete(client, ali, other["id"], mine["id"]).status_code == 404  # another chat's message
+    assert client.get(f"{P}/conversations/{chat['id']}/messages",
+                      headers=owner).json()["items"][0]["deleted"] is False
+
+
+def test_the_owner_can_delete_their_own_reply(client, business, ali, owner):
+    chat = open_chat(client, ali, business)
+    send(client, ali, chat["id"], "Hi")
+    reply = send(client, owner, chat["id"], "Yes, we deliver").json()
+    assert delete(client, owner, chat["id"], reply["id"]).status_code == 200
+    items = client.get(f"{P}/conversations/{chat['id']}/messages", headers=ali).json()["items"]
+    assert items[-1]["deleted"] is True

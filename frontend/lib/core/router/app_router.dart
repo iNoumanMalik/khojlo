@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/chat.dart';
 import '../models/moderation.dart';
 import '../../features/account/presentation/edit_profile_screen.dart';
 import '../../features/account/presentation/guidelines_screen.dart';
@@ -230,8 +231,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/conversations/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, s) =>
-            ConversationScreen(conversationId: int.parse(s.pathParameters['id']!)),
+        builder: (_, s) => ConversationScreen(
+            conversationId: int.parse(s.pathParameters['id']!),
+            initial: s.extra is ConversationDetail ? s.extra as ConversationDetail : null),
+      ),
+      GoRoute(
+        path: '/chat/with/:businessId',
+        parentNavigatorKey: _rootKey,
+        builder: (_, s) => ChatStartScreen(
+            businessId: int.parse(s.pathParameters['businessId']!),
+            args: s.extra is ChatStartArgs ? s.extra as ChatStartArgs : null),
       ),
       GoRoute(
           path: '/compare',

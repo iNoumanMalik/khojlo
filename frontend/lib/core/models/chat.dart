@@ -131,6 +131,7 @@ class ChatMessage {
     this.clientId,
     this.status = SendStatus.sent,
     this.localPhoto,
+    this.deleted = false,
   });
 
   /// Negative while the message is still being sent.
@@ -147,10 +148,29 @@ class ChatMessage {
   /// The picked photo's bytes, shown until the upload finishes.
   final Uint8List? localPhoto;
 
-  bool get hasPhoto => photo != null || localPhoto != null;
+  /// Deleted by its sender: shown as "This message was deleted".
+  final bool deleted;
+
+  bool get hasPhoto => !deleted && (photo != null || localPhoto != null);
 
   /// What a conversation row shows as its last message.
-  String get preview => body.isNotEmpty ? body : (hasPhoto ? '📷 Photo' : '');
+  String get preview => deleted
+      ? 'This message was deleted'
+      : body.isNotEmpty
+          ? body
+          : (hasPhoto ? '📷 Photo' : '');
+
+  /// The same message with its text and photo gone.
+  ChatMessage asDeleted() => ChatMessage(
+        id: id,
+        conversationId: conversationId,
+        body: '',
+        fromBusiness: fromBusiness,
+        isMine: isMine,
+        createdAt: createdAt,
+        clientId: clientId,
+        deleted: true,
+      );
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         id: j['id'] as int,
@@ -161,6 +181,7 @@ class ChatMessage {
         isMine: j['is_mine'] as bool? ?? false,
         createdAt: DateTime.parse(j['created_at'] as String),
         clientId: j['client_id'] as String?,
+        deleted: j['deleted'] as bool? ?? false,
       );
 
   ChatMessage copyWith({SendStatus? status}) => ChatMessage(
@@ -174,6 +195,7 @@ class ChatMessage {
         clientId: clientId,
         status: status ?? this.status,
         localPhoto: localPhoto,
+        deleted: deleted,
       );
 }
 
