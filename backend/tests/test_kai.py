@@ -301,3 +301,15 @@ def test_chain_falls_back_to_the_next_provider(monkeypatch):
     with pytest.raises(AllProvidersFailed):
         ProviderChain([Broken()]).complete(system="s", messages=[], tools=[],
                                            max_tokens=1, timeout=1)
+
+
+# ─────────────── rendering ───────────────
+def test_a_name_typed_next_to_its_tag_appears_only_once(client, world, fake, ali):
+    bb = world["Brew & Bloom"]
+    fake.script = [
+        tool("search_businesses", query="coffee"),
+        ModelReply(text="Try **Brew & Bloom** [[%d]] or Brew & Bloom – [[%d]] today." % (bb, bb)),
+    ]
+    msg = ask(client, ali, "coffee").json()["message"]
+    assert msg["text"].count("Brew & Bloom") == 2  # one per tag, never doubled
+    assert "Brew & Bloom Brew & Bloom" not in msg["text"]
