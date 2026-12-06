@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="35 25 130 140"><title>Khojlo</title><defs><radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F6D48A"/><stop offset=".7" stop-color="#E3A73D"/><stop offset="1" stop-color="#C98A22"/></radialGradient><clipPath id="t"><rect x="35" y="25" width="130" height="140" rx="30"/></clipPath></defs>
+<rect x="35" y="25" width="130" height="140" rx="30" fill="#2B2620"/>
+<g clip-path="url(#t)"><rect x="35" y="25" width="130" height="26" fill="#E3A73D"/>
+<g fill="#FBF6EE"><rect x="51.25" y="25" width="16.25" height="26"/><rect x="83.75" y="25" width="16.25" height="26"/><rect x="116.25" y="25" width="16.25" height="26"/><rect x="148.75" y="25" width="16.25" height="26"/></g>
+<path d="M35 51q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0q8.125 12 16.25 0z" fill="#E3A73D"/></g>
+<rect x="66" y="72" width="68" height="76" rx="8" fill="url(#glow)"/>
+<path d="M88 72v76M88 112l46-40M88 112l46 36" stroke="#2B2620" stroke-width="7" fill="none"/></svg>

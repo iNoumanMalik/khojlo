@@ -17,3 +17,6 @@ Fraunces — headlines
 Plus Jakarta Sans — UI & body text
 
 IBM Plex Mono — prices, distance, timestamps
+
+Logo
+The K-window mark, logos, app icons and favicons live in ../brand/README.md

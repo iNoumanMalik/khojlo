@@ -33,6 +33,8 @@ class KhojloRoot extends StatefulWidget {
 class _KhojloRootState extends State<KhojloRoot> {
   ProviderContainer? _container;
   bool _sessionKnown = false;
+  // The app has had its first build: the launch animation waits for that frame.
+  bool _appBuilt = false;
 
   @override
   void initState() {
@@ -47,6 +49,9 @@ class _KhojloRootState extends State<KhojloRoot> {
         fireImmediately: true,
       );
       setState(() => _container = container);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _appBuilt = true);
+      });
     });
   }
 
@@ -63,6 +68,7 @@ class _KhojloRootState extends State<KhojloRoot> {
       view: View.of(context),
       child: SplashOverlay(
         ready: _sessionKnown,
+        appBuilt: _appBuilt,
         child: container == null
             ? const ColoredBox(color: AppColors.cream)
             : UncontrolledProviderScope(container: container, child: const KhojloApp()),

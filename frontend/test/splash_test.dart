@@ -26,15 +26,27 @@ class _AppState extends State<_App> {
 }
 
 Future<void> _pumpSplash(WidgetTester tester, ValueNotifier<bool> ready,
-    {Future<void>? shown}) {
+    {Future<void>? shown, ValueNotifier<bool>? appBuilt}) {
+  final built = appBuilt ?? ValueNotifier(true);
   return tester.pumpWidget(MediaQuery(
     data: const MediaQueryData(size: Size(390, 844)),
-    child: ValueListenableBuilder<bool>(
-      valueListenable: ready,
-      builder: (_, isReady, __) => SplashOverlay(
-          ready: isReady, shown: shown ?? Future.value(), child: const _App()),
+    child: ListenableBuilder(
+      listenable: Listenable.merge([ready, built]),
+      builder: (_, __) => SplashOverlay(
+          ready: ready.value,
+          shown: shown ?? Future.value(),
+          appBuilt: built.value,
+          child: const _App()),
     ),
   ));
+}
+
+/// Plays [ms] of the animation frame by frame: the splash's clock moves at most ~40ms a
+/// frame (so a stall can't skip it), which one big pump would not get through.
+Future<void> _play(WidgetTester tester, int ms) async {
+  for (var t = 0; t < ms; t += 16) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
 }
 
 double _taglineOpacity(WidgetTester tester) => tester
@@ -51,10 +63,10 @@ void main() {
     expect(find.text('Home'), findsOneWidget); // already in place underneath
 
     await tester.pump(); // on screen
-    await tester.pump(const Duration(milliseconds: 2200)); // intro
+    await _play(tester, 2300); // intro
     expect(find.text(splashTagline), findsOneWidget);
     await tester.pump(); // exit starts
-    await tester.pump(const Duration(milliseconds: 900)); // exit
+    await _play(tester, 1000); // exit
     await tester.pump();
 
     expect(find.text(splashTagline), findsNothing);
@@ -62,18 +74,17 @@ void main() {
     expect(_App.created, 1);
   });
 
-  testWidgets('holds on the pin until the session is known', (tester) async {
+  testWidgets('holds on the lit window until the session is known', (tester) async {
     final ready = ValueNotifier(false);
     await _pumpSplash(tester, ready);
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 500));
-    }
+    await _play(tester, 6000); // the intro is over, the window glow pulses
     expect(find.text(splashTagline), findsOneWidget);
+    expect(_taglineOpacity(tester), 1);
 
     ready.value = true;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500)); // route settles
-    await tester.pump(const Duration(milliseconds: 900)); // exit
+    await _play(tester, 1000); // exit
     await tester.pump();
     expect(find.text(splashTagline), findsNothing);
     expect(_App.created, 1);
@@ -89,18 +100,51 @@ void main() {
     shown.complete();
     await tester.pump(); // the intro starts…
     await tester.pump(); // …and its clock with this frame
-    await tester.pump(const Duration(milliseconds: 1000));
+    await _play(tester, 1000);
     expect(_taglineOpacity(tester), 0); // the tagline comes in at 1.4s…
-    await tester.pump(const Duration(milliseconds: 900));
+    await _play(tester, 950);
     expect(_taglineOpacity(tester), 1); // …and is in by 1.85s
+  });
+
+  testWidgets('a stalled frame pauses the animation instead of skipping it', (tester) async {
+    // A cold start on a slow device: the UI thread is blocked for seconds, then the next
+    // frame arrives. The intro must still be at its start, not already over.
+    await _pumpSplash(tester, ValueNotifier(true));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5)); // the stall
+    expect(_taglineOpacity(tester), 0);
+    await _play(tester, 2000);
+    expect(_taglineOpacity(tester), 1); // and it then plays through
+  });
+
+  testWidgets('the intro starts when the app has had its first build', (tester) async {
+    final built = ValueNotifier(false);
+    await _pumpSplash(tester, ValueNotifier(true), appBuilt: built);
+    await _play(tester, 300); // the app is still building: the tile just stands there
+    expect(_taglineOpacity(tester), 0);
+
+    built.value = true;
+    await tester.pump();
+    await _play(tester, 2100);
+    // Started at the build, not when the cap (0.9s) ran out, or it would be only at 1.4s.
+    expect(_taglineOpacity(tester), 1);
+  });
+
+  testWidgets('the wait for the app\'s first build is capped', (tester) async {
+    // Firebase can take seconds on a slow device; the animation doesn't wait for it.
+    await _pumpSplash(tester, ValueNotifier(true), appBuilt: ValueNotifier(false));
+    await _play(tester, 3600); // 0.9s wait + 1.85s + margin
+    expect(_taglineOpacity(tester), 1);
   });
 
   testWidgets('plays anyway if the splash is never reported on screen', (tester) async {
     await _pumpSplash(tester, ValueNotifier(true), shown: Completer<void>().future);
     await tester.pump(const Duration(seconds: 8)); // the safety timeout
-    await tester.pump(const Duration(milliseconds: 2200)); // intro
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 900)); // exit
+    await _play(tester, 2300); // intro
+    await tester.pump();
+    await _play(tester, 1000); // exit
     await tester.pump();
     expect(find.text(splashTagline), findsNothing);
   });
@@ -110,8 +154,8 @@ void main() {
       data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
       child: SplashOverlay(ready: true, child: const _App()),
     ));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500)); // route settles
+    await _play(tester, 400); // the short fade
     await tester.pump();
     expect(find.text(splashTagline), findsNothing);
   });
