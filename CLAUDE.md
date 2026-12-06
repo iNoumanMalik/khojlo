@@ -39,10 +39,13 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   describe intent and may have drifted from the code: check the code, and flag or fix differences.
 - **Design:** `docs/design/Khojlo App.dc.html` wins over the prose design notes. Navigation is a
   5-tab dock: Home, Explore, Map, Chat, Business. Brand assets are in `docs/brand/`.
-- **Kai (Module 7):** plan in `docs/development_roadmap/module7_kai_plan.md`. Free LLM providers only
-  for now (provider chain via `KAI_PROVIDERS`), no embeddings, no vector DB, no Redis. Tests use
-  `FakeKai`, never a real key. Build order: general Kai, business Kai, owner notes (all three built;
-  `businesses.kai_notes` is public text that Kai reads only through `get_business`).
+- **Kai (Module 7):** record in `docs/development_roadmap/module7_kai_plan.md`; SRS v1.4 describes it
+  (CO-6, CO-12, FR-13, FR-33, BR-23, SEC-10). Free LLM providers only for now (chain via
+  `KAI_PROVIDERS`), no embeddings, no vector DB, no Redis. Tests use `FakeKai`, never a real key.
+  General Kai, business Kai and owner notes are built (`businesses.kai_notes` is public text that
+  Kai reads only through `get_business`). Eval: `python -m evals.kai.run --providers groq-fast`
+  (43 cases; free Groq quota is small, so run it once a day, never before the demo). Left: re-run
+  the `details` and `followups` groups, Roman Urdu, defense prep (M6).
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 

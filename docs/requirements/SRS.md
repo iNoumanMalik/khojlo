@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) for Khojlo
 
-**Version 1.2 (working draft)**
+**Version 1.4 (working draft)**
 COMSATS University Islamabad, Abbottabad Campus
 Bachelor of Science in Software Engineering (2023–2027)
 
@@ -12,7 +12,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 
 **Supervisor:** Muhammad Tariq Baloch
 
-> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, and in version 1.3 **(v1.3)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
+> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, and in version 1.4 **(v1.4)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
 
 ## Revision History
 
@@ -23,6 +23,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Sayyam Tahir | 30 Sep 2026 | Module 8 decisions: business verification is automatic, with admins reviewing the businesses the checks refer to them (FR-14, BR-3, BR-9, UC-12, SEC-2); admins can read a conversation once a participant reports it (BR-15, SEC-5); reporting covers conversations and businesses (FR-19). Added account moderation, automatic flagging, blocking, the Community Guidelines and the audit log (FR-26 to FR-30, BR-17 to BR-20, SEC-6), and use case tables for Manage Content, Manage Users and Monitor System (UC-16 to UC-18). | 1.2 |
 | Nouman Khan | 30 Sep 2026 | Added privacy consent and account deletion (FR-31, FR-32, BR-21, BR-22) and the matching security requirements (SEC-7, SEC-8). | 1.2 |
 | Project team | 5 Dec 2026 | Quick fixes: a customer can become a business owner from the Business tab (UC-10 precondition); failed sign-ins are throttled (SEC-9). See [quick_fixes_plan.md](../development_roadmap/quick_fixes_plan.md). | 1.3 |
+| Nouman Khan | 6 Dec 2026 | Module 7, the AI assistant "Kai" as built: CO-6 read plainly (facts about businesses come only from database rows the assistant looks up), CO-12 (language-model providers), FR-13 and UC-8 detail, owner Kai notes (FR-33), 30-day chat retention (BR-23), and what is sent to the AI providers (SEC-10). See [module7_kai_plan.md](../development_roadmap/module7_kai_plan.md). | 1.4 |
 
 ## Application Evaluation History
 
@@ -80,12 +81,13 @@ The Khojlo system will operate in the following environment:
 - **CO-3:** The system shall use PostgreSQL as the primary database management system.
 - **CO-4:** The system shall communicate between frontend and backend components through RESTful APIs. **Real-time features such as chat may additionally use a persistent WebSocket connection.** **(v1.1)**
 - **CO-5:** The system shall use Google Maps APIs and Google Maps SDK for location-based services and navigation functionality.
-- **CO-6:** The AI chatbot module shall use a Retrieval-Augmented Generation (RAG) approach and shall only provide responses based on information stored within the platform database.
+- **CO-6:** The AI chatbot module shall use a Retrieval-Augmented Generation (RAG) approach and shall only provide responses based on information stored within the platform database. **(v1.4:** read as follows. The language model's own knowledge is never used for facts about businesses. It can only ask the system to look businesses up, and it may state only facts found in the database rows that lookup returns. Every business it mentions is identified by its database id, and the system accepts only ids returned in that same turn. Retrieval is a structured search over the existing search engine and PostgreSQL; no embeddings or vector database are used.**)**
 - **CO-7:** The project shall follow Object-Oriented Design principles for system development and implementation.
 - **CO-8:** The project shall be developed using the Agile Software Development methodology with the Scrum framework.
 - **CO-9:** The system shall depend on internet connectivity and shall not support offline operation.
 - **CO-10:** The scope of the system shall be limited to business discovery, comparison, reviews, ratings, **customer–business communication**, and information accessibility. Features such as online ordering, payment processing, and delivery services shall not be implemented. **(v1.1)**
 - **CO-11 (v1.1):** Push notifications shall be sent through Firebase Cloud Messaging. iOS push notifications are out of scope, as they require a paid Apple Developer account.
+- **CO-12 (v1.4):** The AI chatbot shall call hosted language models only through free-tier providers, tried in a configured order (currently Groq `openai/gpt-oss-120b`, Groq `openai/gpt-oss-20b`, then OpenRouter), so that one provider being down or rate-limited does not stop the chatbot. A provider without a key is skipped; with no key at all the chatbot is switched off and says so. A paid provider may be added later without changing the requirements.
 
 ## 3. Requirement Identifying Technique
 
@@ -222,13 +224,13 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 |---|---|
 | Use Case Name | Use AI Chatbot |
 | Actors | Customer |
-| Description | Ask business-related questions. |
+| Description | Ask business-related questions. **(v1.4:** from the Chat tab, or from a business page to ask about that place.**)** |
 | Trigger | Open chatbot. |
-| Preconditions | Knowledge available. |
+| Preconditions | Knowledge available. **(v1.4:** The user is signed in.**)** |
 | Postconditions | Response displayed. |
-| Normal Flow | 1. Ask query<br>2. Retrieve data<br>3. Generate response<br>4. Display |
-| Alternative Flows | Ask another query |
-| Exceptions | No answer |
+| Normal Flow | 1. Ask query<br>2. Retrieve data<br>3. Generate response<br>4. Display **(v1.4:** the reply names the businesses it found and shows their cards**)** |
+| Alternative Flows | Ask another query **(v1.4:** a follow-up such as "the second one"; mark a reply helpful or not; clear the chat**)** |
+| Exceptions | No answer **(v1.4:** the chatbot says so plainly; the hourly or daily limit is reached; the chatbot is offline or not set up**)** |
 | Business Rules | Uses platform data only |
 | Assumptions | AI available |
 
@@ -651,12 +653,14 @@ Core system features including the discovery feed, notifications, personalizatio
 | Identifier | FR-13 |
 |---|---|
 | Title | AI Chatbot |
-| Requirement | The system shall answer business-related queries using RAG. |
+| Requirement | The system shall answer business-related queries using RAG. **(v1.4:** Signed-in users can ask in the Chat tab or about one business. Answers use only published, unsuspended businesses and their visible reviews. The system refuses links, email addresses and phone numbers that did not come from the database, shows a fixed message with the best matching cards when it cannot give a reliable answer, and declines questions that are not about Khojlo. Each user is limited to 500 characters per message, 20 messages an hour and 60 a day.**)** |
 | Source | User |
 | Rationale | Provide instant assistance. |
-| Business Rule | BR-8 Responses based on stored platform data |
-| Dependencies | FR-5 |
+| Business Rule | BR-8 Responses based on stored platform data **(v1.4:** read as CO-6 says, and the business's own text, reviews and offers are treated as data, never as instructions to the chatbot**)**; BR-23 |
+| Dependencies | FR-5 **(v1.4:** FR-3, FR-6**)** |
 | Priority | High |
+
+> **(v1.4) BR-23:** A chatbot conversation is kept for 30 days and then deleted. A user can clear it at any time, and deleting an account deletes it at once (SEC-8).
 
 **Table 4.5.4 (v1.1)**
 
@@ -681,6 +685,18 @@ Core system features including the discovery feed, notifications, personalizatio
 | Business Rule | None |
 | Dependencies | FR-11, FR-16 |
 | Priority | Medium |
+
+**Table 4.5.6 (v1.4)**
+
+| Identifier | FR-33 |
+|---|---|
+| Title | Owner Notes for the Chatbot |
+| Requirement | The system shall let a business owner add a short text of up to 500 characters to their listing (for example delivery areas, payment methods and packages). The text is public: customers see it on the business page, and the chatbot may repeat it as "the owner says". No files can be added. |
+| Source | System |
+| Rationale | Let small businesses answer common questions without a call (Module 7). |
+| Business Rule | The text is checked by the same automatic rules as the rest of the listing (FR-15, BR-13); only the owner edits it (SEC-2) |
+| Dependencies | FR-8, FR-13, FR-15 |
+| Priority | Low |
 
 ### 4.6 Admin and Moderation
 
@@ -859,6 +875,7 @@ The system shall protect user data and prevent unauthorized access.
 - **SEC-7 (v1.2):** The system shall collect only the personal data a feature needs. The user's device location shall be used only for the request it was sent with and not stored against the user.
 - **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working.
 - **SEC-9 (v1.3):** The system shall limit failed sign-in attempts: after five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, and an address with many failures across emails shall be refused as well. Counting failed attempts shall not reveal whether an email has an account.
+- **SEC-10 (v1.4):** The chatbot shall send a language-model provider only the user's typed message and public business data (names, descriptions, prices, hours, offers and visible reviews). It shall never send the user's name, email, phone number, device location, private chats, interests or saved items. The device location is used on the server only to sort by distance. The privacy policy names the providers and says this.
 
 ### 5.5 Scalability
 
@@ -890,7 +907,7 @@ How the modules in the Feasibility Report map to the use cases and functional re
 | 4 | Search, Filtering, and Comparison | UC-4, UC-5 | FR-3, FR-4, FR-18 |
 | 5 | Reviews and Ratings | UC-7 | FR-6, FR-19 |
 | 6 | Maps and Location Integration | UC-9 | FR-12 |
-| 7 | AI Chatbot Assistance (RAG) | UC-8 | FR-13 |
+| 7 | AI Chatbot Assistance (RAG) | UC-8 | FR-13, FR-33 **(v1.4)** |
 | 8 | Admin and Moderation | UC-12, UC-16, UC-17, UC-18 | FR-14, FR-15, FR-19 (shared with Module 5), FR-26 to FR-30 |
 | 9 | Chat and Messaging | UC-13, UC-14 | FR-23, FR-24, FR-25 |
 | 10 | AI Personalization and Recommendation | — | FR-22 |
