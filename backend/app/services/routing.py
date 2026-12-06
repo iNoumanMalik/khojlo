@@ -7,6 +7,7 @@ The app still hands off to Google Maps for turn-by-turn navigation.
 """
 from __future__ import annotations
 
+import logging
 import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -15,6 +16,13 @@ from enum import Enum
 import requests
 
 from app.services.geocoding import _TtlCache
+
+log = logging.getLogger(__name__)
+
+# api.openrouteservice.org was shut down in November 2026 (it answers 410 Gone); the same
+# API now lives under api.heigit.org/openrouteservice.
+OLD_ORS_URL = "https://api.openrouteservice.org"
+ORS_URL = "https://api.heigit.org/openrouteservice"
 
 ORS_TIMEOUT_SECONDS = 10
 CACHE_SECONDS = 6 * 3600
@@ -67,7 +75,7 @@ def parse_ors_route(data: dict) -> Route | None:
 
 
 class OrsRouter(Router):
-    def __init__(self, api_key: str, *, base_url: str = "https://api.openrouteservice.org",
+    def __init__(self, api_key: str, *, base_url: str = "https://api.heigit.org/openrouteservice",
                  session: requests.Session | None = None):
         self._key = api_key
         self._base = base_url.rstrip("/")
@@ -107,6 +115,15 @@ _router: Router | None = None
 _router_lock = threading.Lock()
 
 
+def current_ors_url(url: str) -> str:
+    """A `.env` copied from the old template still points at the dead host: fix it up."""
+    if url.rstrip("/") == OLD_ORS_URL:
+        log.warning("OPENROUTESERVICE_URL points at the retired %s; using %s. "
+                    "Update backend/.env.", OLD_ORS_URL, ORS_URL)
+        return ORS_URL
+    return url
+
+
 def configured_router(settings) -> Router | None:
     """The shared router (one cache per process), or None when no key is set."""
     global _router
@@ -115,5 +132,5 @@ def configured_router(settings) -> Router | None:
     with _router_lock:
         if _router is None:
             _router = OrsRouter(settings.OPENROUTESERVICE_API_KEY,
-                                base_url=settings.OPENROUTESERVICE_URL)
+                                base_url=current_ors_url(settings.OPENROUTESERVICE_URL))
         return _router
