@@ -5,7 +5,7 @@
 /// `backend/app/core/privacy.py` together: everyone is then asked to agree again.
 library;
 
-const kPrivacyPolicyVersion = '2026-12-06';
+const kPrivacyPolicyVersion = '2026-12-07';
 const kPrivacyPolicyEffective = '6 December 2026';
 const kPrivacyContactEmail = 'privacy@khojlo.app';
 
@@ -72,8 +72,10 @@ const kPrivacyPolicy = <PolicySection>[
         'can read a conversation only if one side reports it.',
     'Service providers who help us run Khojlo: Google (Sign-In, Maps and Firebase Cloud '
         'Messaging) and our email provider. They receive only what their part needs.',
-    'AI providers that write Kai’s answers (currently Groq and OpenRouter, and the model '
-        'makers they route to). They receive the question you typed to Kai and public '
+    'AI providers that write Kai’s answers (currently Groq, Cerebras, Cloudflare, Google '
+        'Gemini, Cohere and OpenRouter, and the model makers they route to). On free plans '
+        'some of them may use what they receive to improve their models. They receive the '
+        'question you typed to Kai and public '
         'business information such as names, prices and reviews. They never receive your '
         'name, email, phone number, location, chats with businesses, interests or saved '
         'places. Please don’t type personal details into Kai.',

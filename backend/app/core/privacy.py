@@ -6,4 +6,4 @@ wording changed) in both places whenever the policy changes: every user is then 
 agree again the next time they open the app.
 """
 
-PRIVACY_POLICY_VERSION = "2026-12-06"
+PRIVACY_POLICY_VERSION = "2026-12-07"

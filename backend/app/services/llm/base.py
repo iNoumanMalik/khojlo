@@ -7,6 +7,7 @@ Messages are plain dicts in one neutral shape:
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -63,12 +64,22 @@ class ProviderChain:
         return bool(self.providers)
 
     def complete(self, **kwargs) -> ModelReply:
+        # One log line per provider call, so the terminal shows which provider answered,
+        # which ones failed and why, and how long each took. Never logs the user's text.
         for provider in self.providers:
+            model = getattr(provider, "model", "")
+            started = time.monotonic()
             try:
                 reply = provider.complete(**kwargs)
             except ProviderError as exc:
-                log.warning("Kai provider %s failed: %s", provider.name, exc)
+                log.warning("Kai provider %s (%s) failed after %.1fs: %s", provider.name, model,
+                            time.monotonic() - started, exc)
                 continue
             reply.provider = reply.provider or provider.name
+            log.info("Kai provider %s (%s) answered in %.1fs (%d in / %d out tokens%s)",
+                     provider.name, model, time.monotonic() - started, reply.input_tokens,
+                     reply.output_tokens, ", tool call" if reply.tool_calls else "")
             return reply
+        log.error("Kai: all %d providers failed (%s)", len(self.providers),
+                  ", ".join(p.name for p in self.providers))
         raise AllProvidersFailed("no provider could answer")

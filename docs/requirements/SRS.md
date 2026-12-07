@@ -87,7 +87,7 @@ The Khojlo system will operate in the following environment:
 - **CO-9:** The system shall depend on internet connectivity and shall not support offline operation.
 - **CO-10:** The scope of the system shall be limited to business discovery, comparison, reviews, ratings, **customer–business communication**, and information accessibility. Features such as online ordering, payment processing, and delivery services shall not be implemented. **(v1.1)**
 - **CO-11 (v1.1):** Push notifications shall be sent through Firebase Cloud Messaging. iOS push notifications are out of scope, as they require a paid Apple Developer account.
-- **CO-12 (v1.4):** The AI chatbot shall call hosted language models only through free-tier providers, tried in a configured order (currently Groq `openai/gpt-oss-120b`, Groq `openai/gpt-oss-20b`, then OpenRouter), so that one provider being down or rate-limited does not stop the chatbot. A provider without a key is skipped; with no key at all the chatbot is switched off and says so. A paid provider may be added later without changing the requirements.
+- **CO-12 (v1.4):** The AI chatbot shall call hosted language models only through free-tier providers, tried in a configured order (currently Groq `openai/gpt-oss-120b`, Cerebras `gpt-oss-120b`, Groq `openai/gpt-oss-20b`, Cloudflare Workers AI `gpt-oss-120b`, Google Gemini, Cohere, then OpenRouter), so that one provider being down or rate-limited does not stop the chatbot. A provider without a key is skipped; with no key at all the chatbot is switched off and says so. A paid provider may be added later without changing the requirements.
 
 ## 3. Requirement Identifying Technique
 

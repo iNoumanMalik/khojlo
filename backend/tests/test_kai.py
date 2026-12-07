@@ -443,3 +443,56 @@ def test_purge_job_runs_and_is_repeatable(client, world, fake, ali, monkeypatch,
     kai_purge.main([])
     kai_purge.main([])
     assert "Deleted 0 Kai message(s)" in capsys.readouterr().out
+
+
+def test_new_providers_join_the_chain_in_order():
+    from app.core.config import Settings
+    cfg = Settings(_env_file=None, KAI_PROVIDERS="cloudflare,mistral,cohere,cerebras,deepseek",
+                   CLOUDFLARE_API_TOKEN="t", CLOUDFLARE_ACCOUNT_ID="acc123",
+                   MISTRAL_API_KEY="m", COHERE_API_KEY="c", DEEPSEEK_API_KEY="d")
+    chain = build_chain(cfg).providers
+    # Cerebras has no key, so it is skipped.
+    assert [p.name for p in chain] == ["cloudflare", "mistral", "cohere", "deepseek"]
+    cloudflare = chain[0]
+    assert cloudflare.base_url == "https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1"
+    assert cloudflare.model == "@cf/openai/gpt-oss-120b"
+
+
+def test_cloudflare_needs_its_account_id():
+    from app.core.config import Settings
+    cfg = Settings(_env_file=None, KAI_PROVIDERS="cloudflare,groq",
+                   CLOUDFLARE_API_TOKEN="t", GROQ_API_KEY="g")
+    assert [p.name for p in build_chain(cfg).providers] == ["groq"]
+
+
+def test_chain_logs_which_provider_answered_and_which_failed(caplog):
+    import logging
+    from app.services.llm import ProviderChain, ProviderError
+
+    class Broken:
+        name = "broken"
+        model = "m-1"
+
+        def complete(self, **_):
+            raise ProviderError("HTTP 429")
+
+    chain = ProviderChain([Broken(), FakeKai([ModelReply(text="hi")])])
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        chain.complete(system="s", messages=[], tools=[], max_tokens=10, timeout=1)
+    assert "Kai provider broken (m-1) failed" in caplog.text and "HTTP 429" in caplog.text
+    assert "answered in" in caplog.text
+
+
+def test_chain_logs_when_every_provider_fails(caplog):
+    import logging
+    from app.services.llm import ProviderChain, ProviderError
+
+    class Broken:
+        name = "broken"
+
+        def complete(self, **_):
+            raise ProviderError("HTTP 500")
+
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"), pytest.raises(AllProvidersFailed):
+        ProviderChain([Broken()]).complete(system="s", messages=[], tools=[], max_tokens=10, timeout=1)
+    assert "all 1 providers failed" in caplog.text
