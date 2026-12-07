@@ -19,6 +19,9 @@ class ToolCall:
     id: str
     name: str
     arguments: dict
+    # Provider-specific fields that must be sent back unchanged with the call, e.g. Gemini's
+    # `extra_content.google.thought_signature` (without it Gemini refuses the next request).
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass

@@ -28,6 +28,10 @@ PRESETS: dict[str, tuple[str, str, str, dict]] = {
 }
 
 
+# Providers whose API wants the "id" fields in tool results as strings.
+STRING_IDS = {"cohere"}
+
+
 def _base_url(template: str, cfg: Settings) -> str | None:
     """Fill `{SETTING}` placeholders from settings; None when one of them is empty."""
     names = re.findall(r"{([A-Z_]+)}", template)
@@ -51,5 +55,5 @@ def build_chain(cfg: Settings = settings) -> ProviderChain:
             continue
         providers.append(OpenAICompatProvider(
             name=name, base_url=url, api_key=key, model=getattr(cfg, model_attr),
-            extra=extra))
+            extra=extra, string_ids=name in STRING_IDS))
     return ProviderChain(providers)

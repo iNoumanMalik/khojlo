@@ -496,3 +496,51 @@ def test_chain_logs_when_every_provider_fails(caplog):
     with caplog.at_level(logging.INFO, logger="uvicorn.error"), pytest.raises(AllProvidersFailed):
         ProviderChain([Broken()]).complete(system="s", messages=[], tools=[], max_tokens=10, timeout=1)
     assert "all 1 providers failed" in caplog.text
+
+
+def test_tool_call_messages_round_trip_for_every_provider():
+    """Cloudflare refuses a null assistant content; Gemini needs its thought signature back."""
+    from app.services.llm.openai_compat import OpenAICompatProvider
+
+    call = ToolCall(id="c1", name="search_businesses", arguments={"query": "tea"},
+                    extra={"extra_content": {"google": {"thought_signature": "sig"}}})
+    wire = OpenAICompatProvider._wire_messages(
+        "s", [{"role": "user", "content": "tea"},
+              {"role": "assistant", "content": "", "tool_calls": [call]}])
+    assistant = wire[-1]
+    assert assistant["content"] == ""
+    sent = assistant["tool_calls"][0]
+    assert sent["extra_content"] == {"google": {"thought_signature": "sig"}}
+    assert sent["id"] == "c1" and sent["function"]["name"] == "search_businesses"
+
+
+def test_provider_keeps_unknown_tool_call_fields(monkeypatch):
+    import httpx
+    from app.services.llm.openai_compat import OpenAICompatProvider
+
+    answer = {"choices": [{"message": {"content": None, "tool_calls": [{
+        "id": "c1", "type": "function", "index": 0,
+        "function": {"name": "search_businesses", "arguments": "{\"query\": \"tea\"}"},
+        "extra_content": {"google": {"thought_signature": "sig"}}}]}}]}
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: httpx.Response(200, json=answer))
+    reply = OpenAICompatProvider(name="gemini", base_url="http://x", api_key="k",
+                                 model="m").complete(system="s", messages=[], tools=[],
+                                                     max_tokens=10, timeout=1)
+    assert reply.tool_calls[0].extra == {"extra_content": {"google": {"thought_signature": "sig"}}}
+
+
+def test_cohere_gets_tool_result_ids_as_strings():
+    from app.core.config import Settings
+    from app.services.llm.openai_compat import OpenAICompatProvider
+
+    cfg = Settings(_env_file=None, KAI_PROVIDERS="cohere,groq", COHERE_API_KEY="c", GROQ_API_KEY="g")
+    cohere, groq = build_chain(cfg).providers
+    assert cohere.string_ids and not groq.string_ids
+    msgs = [{"role": "tool", "tool_call_id": "c1", "name": "get_business",
+             "content": '{"id": 7, "name": "Brew", "reviews": [{"id": 3, "stars": 5}]}'}]
+    sent = OpenAICompatProvider._wire_messages("s", msgs, string_ids=True)[-1]["content"]
+    assert json.loads(sent) == {"id": "7", "name": "Brew", "reviews": [{"id": "3", "stars": 5}]}
+    # Other providers get the tool result unchanged, and plain text is left alone.
+    assert OpenAICompatProvider._wire_messages("s", msgs)[-1]["content"] == msgs[0]["content"]
+    text = [{"role": "tool", "tool_call_id": "c1", "name": "x", "content": "no results"}]
+    assert OpenAICompatProvider._wire_messages("s", text, string_ids=True)[-1]["content"] == "no results"

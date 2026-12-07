@@ -30,8 +30,7 @@ from app.models.user import User, UserRole
 from app.services.kai import service
 from app.services.kai.service import BAD_TEXT
 from app.services.llm import ProviderChain
-from app.services.llm.factory import PRESETS
-from app.services.llm.openai_compat import OpenAICompatProvider
+from app.services.llm.factory import build_chain
 from evals.kai.cases import CASES, GROUPS, Case, TurnResult
 from evals.kai.world import F7, NOW, World, build
 
@@ -56,15 +55,8 @@ class Spy:
 
 
 def make_chain(names: list[str]) -> ProviderChain:
-    providers = []
-    for name in names:
-        url, key_attr, model_attr, extra = PRESETS[name]
-        key = getattr(settings, key_attr)
-        if key:
-            providers.append(OpenAICompatProvider(
-                name=name, base_url=url, api_key=key, model=getattr(settings, model_attr),
-                extra=extra))
-    return ProviderChain(providers)
+    """The same chain the app builds (factory.build_chain), for the named providers."""
+    return build_chain(settings.model_copy(update={"KAI_PROVIDERS": ",".join(names)}))
 
 
 def run_case(db, model, user, case: Case, *, pause: float = 0.0) -> list[TurnResult]:
