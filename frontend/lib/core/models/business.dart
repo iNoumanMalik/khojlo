@@ -434,6 +434,7 @@ class BusinessDetail extends BusinessCard {
     super.longitude,
     super.activeCampaign,
     required this.description,
+    this.kaiNotes = '',
     this.photos = const [],
     this.phone,
     this.categoryId,
@@ -447,6 +448,9 @@ class BusinessDetail extends BusinessCard {
   });
 
   final String description;
+
+  /// The owner's short public notes (delivery, payments, packages). Kai reads them too.
+  final String kaiNotes;
 
   /// Cover first, then the rest of the gallery.
   final List<Photo> photos;
@@ -492,6 +496,7 @@ class BusinessDetail extends BusinessCard {
       longitude: card.longitude,
       activeCampaign: card.activeCampaign,
       description: j['description'] as String? ?? '',
+      kaiNotes: j['kai_notes'] as String? ?? '',
       photos: (j['photos'] as List?)
               ?.map((e) => Photo.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -535,3 +540,6 @@ class RecentCards {
 
   static BusinessCard? get(int id) => _cards[id];
 }
+
+/// Longest "Notes for Kai" an owner can save (the server enforces the same limit).
+const kaiNotesMax = 500;

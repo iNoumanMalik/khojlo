@@ -15,6 +15,7 @@ from app.models.chat import (
     Message,
 )
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
+from app.models.kai import KaiConversation, KaiMessage
 from app.models.media import BusinessPhoto, Media
 from app.models.moderation import (
     ActionKind,
@@ -48,6 +49,8 @@ from app.models.search import SearchQuery
 from app.models.user import User, UserRole
 
 __all__ = [
+    "KaiConversation",
+    "KaiMessage",
     "User",
     "UserRole",
     "BusinessProfile",

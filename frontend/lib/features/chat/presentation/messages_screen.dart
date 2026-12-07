@@ -6,7 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../notifications/presentation/push_prompt_card.dart';
-import '../../prototype/kai_screen.dart';
+import '../../kai/presentation/kai_widgets.dart';
 import '../chat_providers.dart';
 import 'widgets/conversation_row.dart';
 

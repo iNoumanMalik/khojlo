@@ -9,6 +9,7 @@ import 'package:khojlo/features/auth/auth_controller.dart';
 import 'package:khojlo/features/auth/data/auth_repository.dart';
 import 'package:khojlo/features/auth/presentation/auth_screen.dart';
 import 'package:khojlo/features/legal/presentation/privacy_consent_screen.dart';
+import 'package:khojlo/features/legal/privacy_policy.dart';
 
 class _UnusedRepo implements AuthRepository {
   @override
@@ -113,6 +114,9 @@ void main() {
     await _pump(tester, auth, const PrivacyConsentScreen());
 
     expect(find.text('Before you start, Ali'), findsOneWidget);
+    // The list is long enough that the button starts below the fold.
+    await tester.scrollUntilVisible(find.text('I agree'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('I agree'));
     await tester.pumpAndSettle();
     expect(auth.accepted, 1);
@@ -156,5 +160,16 @@ void main() {
     await tester.tap(find.text('Delete my account'));
     await tester.pumpAndSettle();
     expect(auth.deletes, [null]);
+  });
+
+  test('the policy tells people what Kai sends, to whom, and for how long', () {
+    final text = [
+      for (final section in kPrivacyPolicy) ...section.paragraphs,
+      for (final (_, detail) in kPrivacyHighlights) detail,
+    ].join(' ');
+    expect(text, contains('Kai'));
+    expect(text, contains('Groq'));
+    expect(text, contains('30 days'));
+    expect(text, contains('never receive your name'));
   });
 }

@@ -4,7 +4,7 @@ Cloning the repository gives a teammate all the code, but not the private settin
 
 **Keep this page up to date.** Whenever a module adds a new key or config file, add a row here in the same change.
 
-*Last updated: 28 Sep 2026 (Module 9: chat and push notifications).*
+*Last updated: 6 Dec 2026 (Module 7: Kai provider keys).*
 
 ## At a glance
 
@@ -31,6 +31,7 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `GOOGLE_WEB_CLIENT_ID` | Yes | Needed for "Continue with Google". Not secret, but it has to be the right one. |
 | `SMTP_*` | Yes, if they need real emails | The Gmail app password for verification and reset codes. Without it, no emails are sent. Mail to the demo accounts (`@khojlo.app`) and reserved test domains is never sent, only logged, so a ban or reset on a seed account can't bounce into the Gmail account. Tests never send email. To receive real mail, register an account with your own address (`you+owner@gmail.com` works). |
 | `OPENROUTESERVICE_API_KEY` | Yes, if they work on Directions | The in-app route preview. Free key from account.heigit.org (see the Module 6 plan). The API moved to `https://api.heigit.org/openrouteservice` (the old `api.openrouteservice.org` was shut down in Nov 2026); an old `OPENROUTESERVICE_URL` in `.env` is fixed automatically, but update it. Without it, Directions shows the straight-line distance and opens Google Maps. |
+| `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY`, `COHERE_API_KEY`, `OPENROUTER_API_KEY` (and optionally `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`) | Yes, if they run Kai | Keys for the AI assistant (Module 7). One is enough; a provider without a key is skipped. Signup links are in `.env.example`. `KAI_PROVIDERS` sets the order (default `groq,cerebras,groq-fast,cloudflare,gemini,cohere,openrouter`; `groq-fast` is a second Groq model on the same key, with its own free quota). Free tiers are small, so more keys means fewer "Kai is busy" answers. Mistral works only after picking its free "Experiment" plan, and DeepSeek is paid (it needs credit), so both are left out of the default order: add them to `KAI_PROVIDERS` yourself. Each person uses their own keys. |
 | `GOOGLE_MAPS_SERVER_KEY` | Only with `GEOCODING_PROVIDER=google` | Address lookup uses free OpenStreetMap services by default and needs no key. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | No: the default path is already right | Points to the Firebase key file below. |
 | Everything else | No | Safe defaults are already in the template. |
@@ -75,3 +76,4 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `SECRET_KEY` | Generate a new one. Everyone gets signed out once. |
 | Gmail app password | Google Account → Security → App passwords → revoke it, then create a new one. |
 | Google Maps server key | Google Cloud Console → Credentials → regenerate or delete the key. |
+| An AI provider key (Groq, Cerebras, Cloudflare, Gemini, Cohere, OpenRouter, Mistral, DeepSeek) | Open that provider's keys page, delete the key, create a new one, update `.env`. |

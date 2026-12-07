@@ -5,8 +5,8 @@
 /// `backend/app/core/privacy.py` together: everyone is then asked to agree again.
 library;
 
-const kPrivacyPolicyVersion = '2026-09-30';
-const kPrivacyPolicyEffective = '30 September 2026';
+const kPrivacyPolicyVersion = '2026-12-07';
+const kPrivacyPolicyEffective = '6 December 2026';
 const kPrivacyContactEmail = 'privacy@khojlo.app';
 
 class PolicySection {
@@ -20,6 +20,8 @@ const kPrivacyHighlights = <(String, String)>[
   ('Your account', 'Your name, email and anything you add to your profile.'),
   ('Your location', 'Only when you allow it, to show places near you. We never save it.'),
   ('Your messages', 'Stored so both sides of a chat can read them.'),
+  ('Kai, our assistant', 'Your questions to Kai are sent to AI providers to write an answer, '
+      'without your name, email, phone or location. Kept for 30 days.'),
   ('Your control', 'Change your details, switch off notifications or delete your account '
       'at any time.'),
 ];
@@ -41,6 +43,7 @@ const kPrivacyPolicy = <PolicySection>[
         'lists, searches you submit (the words and filters, not where you were), and the '
         'business pages you open.',
     'Messages you send in chat, including photos.',
+    'Questions you ask Kai, our assistant, and Kai’s answers.',
     'For notifications: a token that identifies this device to Firebase Cloud Messaging, '
         'and which kinds of notification you’ve turned off.',
   ]),
@@ -69,10 +72,19 @@ const kPrivacyPolicy = <PolicySection>[
         'can read a conversation only if one side reports it.',
     'Service providers who help us run Khojlo: Google (Sign-In, Maps and Firebase Cloud '
         'Messaging) and our email provider. They receive only what their part needs.',
+    'AI providers that write Kai’s answers (currently Groq, Cerebras, Cloudflare, Google '
+        'Gemini, Cohere and OpenRouter, and the model makers they route to). On free plans '
+        'some of them may use what they receive to improve their models. They receive the '
+        'question you typed to Kai and public '
+        'business information such as names, prices and reviews. They never receive your '
+        'name, email, phone number, location, chats with businesses, interests or saved '
+        'places. Please don’t type personal details into Kai.',
   ]),
   PolicySection('How long we keep it', [
     'We keep your data while your account exists. You can clear your search history at any '
         'time from Explore.',
+    'Kai chats are kept for 30 days after the last message, then deleted. You can clear a '
+        'chat yourself at any time with the bin icon in Kai.',
     'When you delete your account we permanently remove your profile, photos, businesses, '
         'reviews, votes, saved lists, conversations and messages (for both sides), '
         'notifications, devices and search history. Business view counts stay, without any '

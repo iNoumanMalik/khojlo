@@ -37,7 +37,7 @@ import '../../features/notifications/presentation/notification_settings_screen.d
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/reviews/presentation/my_reviews_screen.dart';
 import '../../features/reviews/presentation/reviews_screen.dart';
-import '../../features/prototype/kai_screen.dart';
+import '../../features/kai/presentation/kai_screen.dart';
 import '../../features/prototype/surprise_screen.dart';
 import '../../features/search/presentation/compare_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
@@ -226,7 +226,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/kai',
           parentNavigatorKey: _rootKey,
-          builder: (_, __) => const KaiScreen()),
+          builder: (_, s) => KaiScreen(
+              businessId: int.tryParse(s.uri.queryParameters['business'] ?? ''))),
       GoRoute(
         path: '/conversations/:id',
         parentNavigatorKey: _rootKey,

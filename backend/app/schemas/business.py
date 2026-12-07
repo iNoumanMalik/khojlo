@@ -113,10 +113,20 @@ class HoursIn(BaseModel):
 
 
 # ─────────────── business ───────────────
+KAI_NOTES_MAX = 500
+
+
+def clean_notes(v: str | None) -> str | None:
+    """Trim and collapse whitespace; an empty or null note clears it (never NULL)."""
+    return " ".join((v or "").split())
+
+
 class BusinessBase(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     tagline: str = Field(default="", max_length=200)
     description: str = ""
+    # Short public text for Kai and the listing (delivery areas, payments, packages).
+    kai_notes: str = Field(default="", max_length=KAI_NOTES_MAX)
     tone: str = "gold"
     address: str = Field(default="", max_length=255)
     phone: str | None = None
@@ -131,6 +141,7 @@ class BusinessBase(BaseModel):
 
     _phone = field_validator("phone")(normalize_phone)
     _custom = field_validator("custom_category")(normalize_optional_text)
+    _notes = field_validator("kai_notes")(clean_notes)
 
     @model_validator(mode="after")
     def _consistent(self) -> "BusinessBase":
@@ -160,6 +171,7 @@ class BusinessUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     tagline: str | None = Field(default=None, max_length=200)
     description: str | None = None
+    kai_notes: str | None = Field(default=None, max_length=KAI_NOTES_MAX)
     tone: str | None = None
     address: str | None = Field(default=None, max_length=255)
     phone: str | None = None
@@ -174,6 +186,7 @@ class BusinessUpdate(BaseModel):
 
     _phone = field_validator("phone")(normalize_phone)
     _custom = field_validator("custom_category")(normalize_optional_text)
+    _notes = field_validator("kai_notes")(clean_notes)
 
 
 class PhotosReplace(BaseModel):
@@ -314,6 +327,7 @@ class BusinessCard(BaseModel):
 
 class BusinessDetail(BusinessCard):
     description: str
+    kai_notes: str = ""
     category_id: int | None = None
     custom_category: str | None = None
     phone: str | None = None

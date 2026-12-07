@@ -5,7 +5,7 @@ The formal project documents submitted to the FYP committee, plus editable worki
 | Document | File | What it covers |
 | :--- | :--- | :--- |
 | **Feasibility Report** (project proposal / scope document) | [Feasibility_Report.pdf](Feasibility_Report.pdf) | Problem, related systems, scope, the ten modules, tools, team work division, Gantt chart. |
-| **Software Requirements Specification (SRS)** | [SRS.pdf](SRS.pdf) (v1.0, submitted) · [SRS.md](SRS.md) (v1.1, working draft) | Operating environment, constraints, use cases (UC), functional requirements (FR) and non-functional requirements. |
+| **Software Requirements Specification (SRS)** | [SRS.pdf](SRS.pdf) (v1.0, submitted) · [SRS.md](SRS.md) (v1.4, working draft) | Operating environment, constraints, use cases (UC), functional requirements (FR) and non-functional requirements. |
 | **Software Design Description (SDD)** | [SDD.pdf](SDD.pdf) | Architecture, class, sequence and state diagrams, data design, algorithms, traceability matrix, screens. |
 | **Documentation review** | [document_review.md](document_review.md) | Issues found in all three documents, the fix for each, and the decisions still open. |
 | **Use case diagram source** | [diagrams/use_case.puml](diagrams/use_case.puml) | The corrected Figure 3.1 of the SRS, as PlantUML. |

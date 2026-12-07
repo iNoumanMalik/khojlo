@@ -92,6 +92,44 @@ class Settings(BaseSettings):
     FIREBASE_CLIENT_EMAIL: str | None = None
     FIREBASE_PRIVATE_KEY: str | None = None
 
+    # ── Kai, the AI assistant (Module 7) ──
+    # Free providers only for now. Providers are tried in this order; one with no key is
+    # skipped, and with none left Kai answers 503 "not set up". Names: groq, groq-fast, openrouter, gemini (Gemini's free tier isn't offered in every region).
+    KAI_ENABLED: bool = True
+    KAI_PROVIDERS: str = "groq,cerebras,groq-fast,cloudflare,gemini,cohere,openrouter"
+    OPENROUTER_API_KEY: str | None = None
+    GEMINI_API_KEY: str | None = None
+    GROQ_API_KEY: str | None = None
+    CEREBRAS_API_KEY: str | None = None
+    CLOUDFLARE_API_TOKEN: str | None = None
+    CLOUDFLARE_ACCOUNT_ID: str | None = None
+    MISTRAL_API_KEY: str | None = None
+    COHERE_API_KEY: str | None = None
+    DEEPSEEK_API_KEY: str | None = None
+    # Model names change often: check each provider's free list before relying on these.
+    KAI_OPENROUTER_MODEL: str = "nvidia/nemotron-3.5-super-vl:free"
+    KAI_GEMINI_MODEL: str = "gemini-2.5-flash"
+    KAI_GROQ_MODEL: str = "openai/gpt-oss-120b"
+    KAI_GROQ_FAST_MODEL: str = "openai/gpt-oss-20b"
+    KAI_CEREBRAS_MODEL: str = "gpt-oss-120b"
+    KAI_CLOUDFLARE_MODEL: str = "@cf/openai/gpt-oss-120b"
+    KAI_MISTRAL_MODEL: str = "mistral-small-latest"
+    KAI_COHERE_MODEL: str = "command-a-03-2025"
+    KAI_DEEPSEEK_MODEL: str = "deepseek-chat"
+    KAI_MAX_OUTPUT_TOKENS: int = 700
+    KAI_MAX_TOOL_ROUNDS: int = 3
+    KAI_TURN_TIMEOUT_SECONDS: float = 20.0
+    KAI_HISTORY_TURNS: int = 8
+    KAI_MAX_MESSAGE_CHARS: int = 500
+    KAI_USER_LIMIT_PER_HOUR: int = 20
+    KAI_USER_LIMIT_PER_DAY: int = 60
+    # Chats older than this are no longer shown (and are purged later).
+    KAI_RETENTION_DAYS: int = 30
+
+    @property
+    def kai_provider_names(self) -> list[str]:
+        return [n.strip().lower() for n in self.KAI_PROVIDERS.split(",") if n.strip()]
+
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.strip().lower() == "production"

@@ -273,7 +273,7 @@ def _check_review_burst(db: Session, business: BusinessProfile, now: datetime
 
 
 def business_text(b: BusinessProfile) -> str:
-    return _join(b.name, b.tagline, b.description, b.custom_category,
+    return _join(b.name, b.tagline, b.description, b.kai_notes, b.custom_category,
                  *(s.name for s in b.services))
 
 
