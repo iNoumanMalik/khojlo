@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    activity,
     admin,
     auth,
     businesses,
@@ -57,7 +58,7 @@ def create_app(cfg: Settings = settings) -> FastAPI:
         allow_headers=["*"],
     )
 
-    for module in (auth, users, businesses, categories, feed, search, compare, media, geo,
+    for module in (auth, users, activity, businesses, categories, feed, search, compare, media, geo,
                    reviews, chat, notifications, promotions, admin, kai):
         application.include_router(module.router, prefix=cfg.API_V1_PREFIX)
 

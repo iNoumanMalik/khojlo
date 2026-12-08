@@ -36,6 +36,7 @@ When two sources disagree:
 | 7. AI Chatbot "Kai" (RAG) | [module7_kai_plan.md](development_roadmap/module7_kai_plan.md) (built, 6 Dec 2026: general Kai, business Kai, owner notes, eval; defense prep left) |
 | 8. Admin and Moderation | [module8_admin_moderation_plan.md](development_roadmap/module8_admin_moderation_plan.md) |
 | 9. Chat and Messaging, with push notifications (Module 3) | [module9_chat_and_push_plan.md](development_roadmap/module9_chat_and_push_plan.md) (includes the Firebase setup steps) · how it works: [module9_how_it_works.md](development_roadmap/module9_how_it_works.md) |
+| 10. AI Personalization and Recommendation | [module10_personalization_plan.md](development_roadmap/module10_personalization_plan.md) (plan, 8 Dec 2026: multi-signal ranked feed, "not interested", fairness for new businesses, offline eval; decisions answered, not built yet) |
 | Photos, categories, contact and profile (between Modules 4 and 5) | [polish_photos_categories_profile.md](development_roadmap/polish_photos_categories_profile.md) |
 | Privacy consent and account deletion (Module 1) | [privacy_consent_and_account_deletion.md](development_roadmap/privacy_consent_and_account_deletion.md) |
 | Quick fixes before the 100% evaluation (sign-in throttling, `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher) | [quick_fixes_plan.md](development_roadmap/quick_fixes_plan.md) |

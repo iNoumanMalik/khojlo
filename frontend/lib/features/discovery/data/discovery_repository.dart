@@ -23,6 +23,28 @@ class DiscoveryRepository {
     return Feed.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// Module 10: the next page of the endless "More for you" list. Send the
+  /// feed's seed, so the pages continue the same ranking.
+  Future<List<BusinessCard>> more({
+    required int page,
+    double? lat,
+    double? lng,
+    int? seed,
+  }) async {
+    final res = await _dio.get(
+      '/feed/more',
+      queryParameters: {
+        'page': page,
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+        if (seed != null) 'seed': seed,
+      },
+    );
+    return (res.data as List)
+        .map((e) => BusinessCard.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<List<BusinessCard>> surprise() async {
     final res = await _dio.get('/feed/surprise');
     return (res.data as List)

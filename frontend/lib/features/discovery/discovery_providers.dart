@@ -30,6 +30,81 @@ Future<Feed> refreshFeed(WidgetRef ref) {
   return ref.read(feedProvider.future);
 }
 
+/// After "not interested" (or its Undo): reload the feed with the same seed, so
+/// only that change shows, and start "More for you" again.
+void refreshAfterFeedback(WidgetRef ref) {
+  ref.invalidate(feedProvider);
+  ref.invalidate(moreForYouProvider);
+}
+
+/// Module 10: the pages of "More for you" after the first (which the feed
+/// includes). Starts over when the seed (pull-to-refresh) or location changes.
+class MoreForYouState {
+  const MoreForYouState({
+    this.items = const [],
+    this.nextPage = 1,
+    this.loading = false,
+    this.done = false,
+  });
+  final List<BusinessCard> items;
+  final int nextPage;
+  final bool loading;
+  final bool done;
+}
+
+class MoreForYouController extends StateNotifier<MoreForYouState> {
+  MoreForYouController(this._load) : super(const MoreForYouState());
+
+  final Future<List<BusinessCard>> Function(int page) _load;
+
+  /// Page size of `/feed/more` (backend `MORE_PAGE`).
+  static const pageSize = 10;
+
+  Future<void> loadMore() async {
+    if (state.loading || state.done) return;
+    state = MoreForYouState(
+      items: state.items,
+      nextPage: state.nextPage,
+      loading: true,
+    );
+    try {
+      final page = await _load(state.nextPage);
+      if (!mounted) return;
+      final seen = {for (final b in state.items) b.id};
+      state = MoreForYouState(
+        items: [...state.items, ...page.where((b) => !seen.contains(b.id))],
+        nextPage: state.nextPage + 1,
+        done: page.length < pageSize,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      // Stop here; pull-to-refresh starts over.
+      state = MoreForYouState(
+        items: state.items,
+        nextPage: state.nextPage,
+        done: true,
+      );
+    }
+  }
+}
+
+final moreForYouProvider =
+    StateNotifierProvider.autoDispose<MoreForYouController, MoreForYouState>((
+      ref,
+    ) {
+      final fix = ref.watch(locationControllerProvider.select((s) => s.fix));
+      final seed = ref.watch(feedSeedProvider);
+      final repo = ref.watch(discoveryRepositoryProvider);
+      return MoreForYouController(
+        (page) => repo.more(
+          page: page,
+          lat: fix?.latitude,
+          lng: fix?.longitude,
+          seed: seed,
+        ),
+      );
+    });
+
 /// Business detail (records a view server-side on each fetch). Kept for a minute
 /// after the page closes, so reopening it is instant.
 final businessDetailProvider =

@@ -11,20 +11,16 @@ from app.core.database import get_db
 from app.models.business import BusinessProfile
 from app.models.user import User
 from app.api.promotions import feed_banners
+from app.schemas.business import BusinessCard
 from app.schemas.feed import FeedResponse, FeedSection
 from app.services import promotion_service as ps
 from app.services.business_service import card_load_options, to_card
 from app.services.hours import to_local
-from app.services.review_service import ranking_score
+from app.services.recs import feed as recs
+from app.services.recs.events import hidden_businesses, record_impressions_later
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
-
-# Pull-to-refresh rotates the discovery rows by picking from a pool, not just the top few.
-# Trending and Nearby stay ranked: they're claims about the data, so they don't shuffle.
-FEATURED_POOL = 8  # the newest businesses that take turns as the "Featured find"
-ROW_POOL = 20  # candidates sampled for the "Because you like" / "Worth exploring" row
-ROW_SIZE = 6
 
 NEW_THIS_WEEK = timedelta(days=7)
 
@@ -53,15 +49,14 @@ def _greeting(user: User | None, businesses, now: datetime) -> tuple[str, str]:
     return greeting, headline
 
 
-def _featured(by_new: list[BusinessProfile], rng: random.Random) -> BusinessProfile:
-    """One of the newest businesses, weighted toward the newest (SRS BR-6)."""
-    pool = by_new[:FEATURED_POOL]
-    return rng.choices(pool, weights=[1 / (i + 1) for i in range(len(pool))])[0]
-
-
-def _sample(pool: list[BusinessProfile], rng: random.Random) -> list[BusinessProfile]:
-    pool = pool[:ROW_POOL]
-    return rng.sample(pool, min(ROW_SIZE, len(pool)))
+def _cards(feed: recs.PersonalFeed, items: list, origin, *, reasons: bool) -> list[BusinessCard]:
+    cards = []
+    for s in items:
+        card = to_card(s.business, origin=origin)
+        if reasons:
+            card.reason = feed.reasons.get(s.id)
+        cards.append(card)
+    return cards
 
 
 @router.get("", response_model=FeedResponse)
@@ -86,94 +81,60 @@ def get_feed(
             background_tasks.add_task(job)
 
     origin = (lat, lng) if lat is not None and lng is not None else None
-    rng = random.Random(seed)
-
-    published = (
-        select(BusinessProfile)
-        .options(*card_load_options())
-        .where(BusinessProfile.is_published.is_(True))
-    )
-    businesses = db.execute(published).scalars().all()
-
-    by_rating = sorted(businesses, key=lambda b: ranking_score(b.rating, b.review_count),
-                       reverse=True)
-    by_new = sorted(businesses, key=lambda b: b.created_at, reverse=True)
-    by_saves = sorted(businesses, key=lambda b: b.save_count, reverse=True)
+    feed = recs.build(db, user, now=now, origin=origin, seed=seed)
 
     # Home's chips: only categories with published businesses, so none leads nowhere.
     categories = [c for c in categories_with_counts(db) if c.business_count]
+    sections = [
+        FeedSection(key=row.key, title=row.title, layout=row.layout,
+                    businesses=_cards(feed, row.items, origin, reasons=row.personal))
+        for row in feed.rows
+    ]
+    if user is not None and feed.personalized:
+        background_tasks.add_task(record_impressions_later, user.id, feed.feed_id,
+                                  recs.impressions(feed))
 
-    # Personalize the "because you like" row, rotating through the user's interests.
-    liked_title = "Worth exploring"
-    liked_pool = by_saves
-    if user and user.interests:
-        matches = {
-            interest: [b for b in by_saves if b.category and b.category.slug == interest]
-            for interest in user.interests
-        }
-        options = [interest for interest, match in matches.items() if match]
-        if options:
-            liked_pool = matches[rng.choice(options)]
-            liked_title = f"Because you like {liked_pool[0].category.name.lower()}"
-
-    sections: list[FeedSection] = []
-    if by_new:
-        sections.append(
-            FeedSection(
-                key="featured",
-                title="Featured find",
-                layout="hero",
-                businesses=[to_card(_featured(by_new, rng), origin=origin)],
-            )
-        )
-    sections.append(
-        FeedSection(
-            key="because_you_like",
-            title=liked_title,
-            layout="horizontal",
-            businesses=[to_card(b, origin=origin) for b in _sample(liked_pool, rng)],
-        )
-    )
-    sections.append(
-        FeedSection(
-            key="trending",
-            title="Trending today",
-            layout="list",
-            businesses=[to_card(b, origin=origin) for b in by_rating[:8]],
-        )
-    )
-    if origin:
-        nearby = sorted(
-            (b for b in businesses if b.latitude is not None),
-            key=lambda b: to_card(b, origin=origin).distance_km or 1e9,
-        )
-        sections.append(
-            FeedSection(
-                key="nearby",
-                title="Nearby",
-                layout="horizontal",
-                businesses=[to_card(b, origin=origin) for b in nearby[:6]],
-            )
-        )
-
-    greeting, headline = _greeting(user, businesses, now)
+    greeting, headline = _greeting(user, feed.businesses, now)
     return FeedResponse(
         greeting=greeting,
         headline=headline,
         categories=categories,
         sections=sections,
-        campaigns=feed_banners(db, now, rng=rng),
+        campaigns=feed_banners(db, now, rng=random.Random(seed)),
+        feed_id=feed.feed_id,
+        personalized=feed.personalized,
+        has_more=len(feed.more) > recs.MORE_PAGE,
     )
 
 
+@router.get("/more", response_model=list[BusinessCard])
+def more_for_you(
+    page: int = Query(default=1, ge=1, le=100),
+    lat: float | None = Query(default=None),
+    lng: float | None = Query(default=None),
+    seed: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> list[BusinessCard]:
+    """The endless "More for you" list after its first page (which `/feed` includes).
+    Send the same seed as the feed, so the pages continue the same ranking."""
+    origin = (lat, lng) if lat is not None and lng is not None else None
+    feed = recs.build(db, user, now=datetime.now(timezone.utc), origin=origin, seed=seed)
+    start = page * recs.MORE_PAGE
+    return _cards(feed, feed.more[start:start + recs.MORE_PAGE], origin, reasons=True)
+
+
 @router.get("/surprise", response_model=list[dict])
-def surprise(db: Session = Depends(get_db)) -> list[dict]:
+def surprise(db: Session = Depends(get_db),
+             user: User | None = Depends(get_optional_user)) -> list[dict]:
     """Shuffle stack for the "Surprise Me" screen: every listed business, in a new random
-    order each time (suspended ones are unpublished, so they never appear)."""
-    businesses = list(db.execute(
+    order each time (suspended ones are unpublished, so they never appear; nor do places
+    the user said they're not interested in)."""
+    hidden = hidden_businesses(db, user.id) if user else set()
+    businesses = [b for b in db.execute(
         select(BusinessProfile)
         .options(*card_load_options())
         .where(BusinessProfile.is_published.is_(True))
-    ).scalars().all())
+    ).scalars().all() if b.id not in hidden]
     random.shuffle(businesses)
     return [to_card(b).model_dump() for b in businesses]

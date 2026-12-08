@@ -106,6 +106,7 @@ class BusinessCard {
     this.longitude,
     this.activeCampaign,
     this.isSuspended = false,
+    this.reason,
   });
 
   final int id;
@@ -153,6 +154,9 @@ class BusinessCard {
 
   // ── Module 8: taken down by a moderator (only the owner still sees it) ──
   final bool isSuspended;
+
+  // ── Module 10: why the personalised feed shows it ("Because you saved …"). ──
+  final String? reason;
 
   /// Where to put the map pin; null without valid coordinates (SRS BR-7).
   GeoPoint? get location {
@@ -212,6 +216,7 @@ class BusinessCard {
         longitude: (j['longitude'] as num?)?.toDouble(),
         activeCampaign: CampaignRef.maybe(j['active_campaign']),
         isSuspended: j['is_suspended'] as bool? ?? false,
+        reason: j['reason'] as String?,
       );
 }
 

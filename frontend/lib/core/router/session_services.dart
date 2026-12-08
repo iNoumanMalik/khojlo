@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/auth_controller.dart';
+import '../activity/activity_tracker.dart';
 import '../../features/chat/chat_providers.dart';
 import '../../features/notifications/notifications_providers.dart';
 import '../../features/notifications/push_controller.dart';
@@ -45,6 +46,7 @@ class _SessionServicesState extends ConsumerState<SessionServices> with WidgetsB
   }
 
   void _onSignedOut() {
+    ref.read(activityTrackerProvider).discard();
     ref.read(realtimeProvider).stop();
     ref.read(conversationsControllerProvider.notifier).reset();
     ref.read(unreadNotificationsProvider.notifier).set(0);
@@ -60,6 +62,9 @@ class _SessionServicesState extends ConsumerState<SessionServices> with WidgetsB
         ref.read(appResumedProvider.notifier).state++;
       case AppLifecycleState.paused || AppLifecycleState.hidden || AppLifecycleState.detached:
         ref.read(realtimeProvider).stop();
+        ref
+            .read(activityTrackerProvider)
+            .flush(); // send the feed activity before sleeping
       case AppLifecycleState.inactive:
         break; // e.g. the notification shade or a permission dialog: stay connected
     }

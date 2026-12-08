@@ -20,6 +20,8 @@ class UserOut(BaseModel):
     phone: str | None = None
     initials: str
     interests: list[str]
+    # Module 10: the "Personalised feed" switch.
+    personalized_feed: bool = True
     is_verified: bool
     # False for Google-only accounts (deleting one then needs no password).
     has_password: bool
@@ -48,6 +50,8 @@ class UserUpdate(BaseModel):
     phone: str | None = None
     # A key from POST /media.
     avatar: str | None = None
+    # Module 10: turn the personalised feed on or off.
+    personalized_feed: bool | None = None
 
     _phone = field_validator("phone")(normalize_phone)
 

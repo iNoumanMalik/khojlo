@@ -20,6 +20,9 @@ save, or a business that isn't one of the demo owner's catalogue businesses. It:
   Algorithm 7), so no made-up totals remain;
 * adds demo chat conversations between the demo customer and three catalogue businesses
   (Module 9), and a few Notifications-list entries for the demo customer, where none exist;
+* gives the two Module 10 personas (Maryam likes cafés and bakeries, Danish likes tailors
+  and clothing) a few saves and some feed activity, once, so their Home feeds look different
+  side by side in the demo;
 * gives Module 8's admin panel something to moderate, once (only while there are no
   reports or flags yet): a spam review caught by the automatic rules and reported twice,
   a fake "Khojlo support" chat reported by the owner, and a report about a listing.
@@ -61,6 +64,7 @@ from app.models.chat import (
     Message,
 )
 from app.models.campaign import Campaign, CampaignOffer, CampaignService, sync_links
+from app.models.activity import EventKind, UserEvent
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
 from app.models.media import BusinessPhoto, Media
 from app.models.moderation import (
@@ -92,7 +96,31 @@ DEMO_USERS = [
     dict(email="promo.demo@khojlo.app", full_name="Promo Deals", role=UserRole.customer,
          avatar_tone="ink"),
 ]
+
 SPAMMER_EMAIL = "promo.demo@khojlo.app"
+
+# Module 10 demo: two customers with opposite tastes (not the reviewers below). Sign in as
+# each to show that Home ranks the same catalogue differently, and says why on each card.
+# About 7 actions each, so the feed is past cold start (confidence about 0.7).
+# (email, name, tone, interests, saved list name, saved businesses,
+#  [(event kind, business, value, days ago)])
+PERSONAS = [
+    ("maryam@khojlo.app", "Maryam Siddiqui", "coral", ["cafes", "bakeries"], "Sweet spots",
+     ["Brew & Bloom"],
+     [(EventKind.share, "Brew & Bloom", None, 3), (EventKind.directions, "Brew & Bloom", None, 3),
+      (EventKind.dwell, "Scoops & Swirls", 75, 2), (EventKind.call, "Scoops & Swirls", None, 2),
+      (EventKind.directions, "Scoops & Swirls", None, 2),
+      (EventKind.dwell, "Mornings Café", 50, 1), (EventKind.dwell, "Forno Italiano", 40, 4)]),
+    ("danish@khojlo.app", "Danish Qureshi", "ink", ["tailors", "clothing"], "Eid fitting",
+     ["Zilli Tailors", "Resham Boutique"],
+     [(EventKind.directions, "Zilli Tailors", None, 2), (EventKind.call, "Zilli Tailors", None, 2),
+      (EventKind.dwell, "Heritage Textiles", 90, 1), (EventKind.call, "Heritage Textiles", None, 1),
+      (EventKind.share, "Resham Boutique", None, 3),
+      (EventKind.dwell, "The Gentleman's Chair", 40, 5)]),
+]
+DEMO_USERS += [dict(email=email, full_name=name, role=UserRole.customer, avatar_tone=tone,
+                    interests=interests)
+               for email, name, tone, interests, *_ in PERSONAS]
 
 # (slug, name, emoji, group, tone, sort order, search keywords). The migration
 # b7d3f1a9c2e4 installs the same catalogue; `--reset` recreates it from here.
@@ -525,6 +553,7 @@ class SeedReport:
     moderation_added: int = 0
     views_added: int = 0
     photos_added: int = 0
+    activity_added: int = 0
 
     def __str__(self) -> str:
         return (
@@ -535,7 +564,8 @@ class SeedReport:
             f"{self.searches_added} searches, {self.conversations_added} conversations, "
             f"{self.notifications_added} notifications, "
             f"{self.moderation_added} items for the admin panel, "
-            f"{self.views_added} profile views, {self.photos_added} photos."
+            f"{self.views_added} profile views, {self.photos_added} photos, "
+            f"{self.activity_added} feed activity events."
         )
 
 
@@ -881,6 +911,31 @@ def _add_notifications(db: Session, customer: User, biz: dict[str, BusinessProfi
         report.notifications_added += 1
 
 
+def _add_persona_history(db: Session, users: dict[str, User], biz: dict[str, BusinessProfile],
+                         now: datetime, report: SeedReport) -> None:
+    """Module 10: a saved list and a little feed activity for each persona, once (only while
+    the persona has no saved lists and no activity), so the personalised feed has a taste
+    to show from the first sign-in."""
+    for email, _, _, _, list_name, saved, events in PERSONAS:
+        user = users[email]
+        has_lists = db.scalar(select(func.count()).select_from(SavedList)
+                              .where(SavedList.user_id == user.id))
+        has_events = db.scalar(select(func.count()).select_from(UserEvent)
+                               .where(UserEvent.user_id == user.id))
+        if has_lists or has_events:
+            continue
+        saved_list = SavedList(user_id=user.id, name=list_name, tone=user.avatar_tone)
+        for name in saved:
+            saved_list.items.append(SavedBusiness(business_id=biz[name].id))
+        db.add(saved_list)
+        for kind, name, value, days_ago in events:
+            db.add(UserEvent(user_id=user.id, business_id=biz[name].id, kind=kind,
+                             surface="detail", value=value,
+                             created_at=now - timedelta(days=days_ago, hours=2)))
+            report.activity_added += 1
+    db.flush()
+
+
 def _add_view_history(db: Session, biz: dict[str, BusinessProfile], now: datetime,
                       report: SeedReport) -> None:
     """Two weeks of profile views for each catalogue business that has none, so the
@@ -1023,6 +1078,7 @@ def seed(db: Session, *, now: datetime | None = None) -> SeedReport:
     _add_view_history(db, biz, now, report)
     _refresh_ratings(db)
     _add_saved_lists(db, users[CUSTOMER_EMAIL], biz)
+    _add_persona_history(db, users, biz, now, report)
     db.flush()
     _add_search_history(db, users[CUSTOMER_EMAIL], now, report)
     _add_conversations(db, users[CUSTOMER_EMAIL], biz, now, report)

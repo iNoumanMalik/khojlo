@@ -323,6 +323,9 @@ class BusinessCard(BaseModel):
     longitude: float | None = None
     # ── Module 8: taken down by a moderator (only its owner still sees it) ──
     is_suspended: bool = False
+    # Module 10: why the personalised feed shows it ("Because you saved Chai Khana").
+    # Only feed rows set it.
+    reason: str | None = None
 
 
 class BusinessDetail(BusinessCard):

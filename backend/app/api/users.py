@@ -42,6 +42,8 @@ def update_me(
         user.avatar_tone = changes["avatar_tone"]
     if "phone" in changes:
         user.phone = changes["phone"]
+    if changes.get("personalized_feed") is not None:
+        user.personalized_feed = changes["personalized_feed"]
     previous_avatar = user.avatar_media_id
     if "avatar" in changes:
         if changes["avatar"] is None:

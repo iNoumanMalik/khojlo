@@ -44,6 +44,11 @@ class User(Base):
     notification_prefs: Mapped[dict] = mapped_column(
         JSON, default=dict, server_default=text("'{}'")
     )
+    # Module 10: "Personalised feed" switch. Off: the feed isn't ranked from the user's
+    # activity and taps aren't logged (hidden places stay hidden).
+    personalized_feed: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # The privacy policy version the user last agreed to, and when (null: never agreed,
     # e.g. a Google sign-up or an account from before consent was recorded).

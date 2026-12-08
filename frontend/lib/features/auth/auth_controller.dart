@@ -205,6 +205,12 @@ class AuthController extends StateNotifier<AuthState> {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  /// Turns the personalised feed on or off; throws so the screen can say why.
+  Future<void> setPersonalizedFeed(bool on) async {
+    final user = await _repo.setPersonalizedFeed(on);
+    state = state.copyWith(user: user);
+  }
+
   Future<void> setInterests(List<String> interests) async {
     try {
       final user = await _repo.setInterests(interests);

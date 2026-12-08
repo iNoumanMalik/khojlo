@@ -19,7 +19,7 @@ This plan reflects the implementation as of September 2026 and is aligned with t
 | 7 | AI Chatbot Assistance (RAG) | FR-13, UC-8, USE-5, PER-4 | 🎨 Prototype | 100% |
 | 8 | Admin and Moderation System | FR-14, FR-15, FR-19, FR-26–FR-30, UC-12, UC-16–UC-18, SEC-2, SEC-3, SEC-5, SEC-6 | ✅ Implemented (see `module8_admin_moderation_plan.md`); AI flagging and the Trust Score at 100% | 60% (AI: 100%) |
 | 9 | Chat and Messaging System | FR-23, FR-24, FR-25, UC-13, UC-14 | ✅ Implemented (see `module9_chat_and_push_plan.md`) | 60% |
-| 10 | AI Personalization and Recommendation | FR-22 | 🟡 Basic version in the feed | 100% |
+| 10 | AI Personalization and Recommendation | FR-22, FR-34, BR-24, SEC-11 (SRS v1.5) | ✅ Core implemented (see `module10_personalization_plan.md`); M4 extras not built | 100% |
 
 ---
 

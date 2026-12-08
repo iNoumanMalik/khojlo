@@ -1,3 +1,4 @@
+from app.models.activity import EventKind, UserEvent
 from app.models.business import (
     BusinessProfile,
     Category,
@@ -49,6 +50,8 @@ from app.models.search import SearchQuery
 from app.models.user import User, UserRole
 
 __all__ = [
+    "EventKind",
+    "UserEvent",
     "KaiConversation",
     "KaiMessage",
     "User",

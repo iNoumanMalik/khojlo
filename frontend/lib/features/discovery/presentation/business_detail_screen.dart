@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/activity/activity_tracker.dart';
 import '../../../core/maps/map_service.dart';
 import '../../../core/models/business.dart';
 import '../../../core/theme/app_colors.dart';
@@ -36,6 +37,30 @@ class BusinessDetailScreen extends ConsumerStatefulWidget {
 class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
   bool? _savedOverride;
   bool _saving = false;
+
+  // Module 10: time on this page and Call / Directions / Share taps teach the feed.
+  late final ActivityTracker _tracker = ref.read(activityTrackerProvider);
+  final _opened = DateTime.now();
+  bool _isOwner = false;
+
+  void _track(ActivityKind kind) {
+    if (!_isOwner) _tracker.log(ActivityEvent(kind, widget.id, surface: 'detail'));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _tracker; // read now: `ref` can't be used in dispose
+  }
+
+  @override
+  void dispose() {
+    final seconds = DateTime.now().difference(_opened).inSeconds;
+    if (!_isOwner && seconds > 0) {
+      _tracker.log(ActivityEvent(ActivityKind.dwell, widget.id, surface: 'detail', value: seconds));
+    }
+    super.dispose();
+  }
 
   /// UC-13: open (or start) the conversation with this business. Owners see
   /// their customers' messages in the Chat tab instead.
@@ -122,6 +147,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
 
   /// Share the place through the phone's share sheet: what it is, where, and a map link.
   Future<void> _share(BusinessDetail b) async {
+    _track(ActivityKind.share);
     final point = b.location;
     final lines = [
       '${b.name}${b.typeLabel != null ? ' · ${b.typeLabel}' : ''}',
@@ -157,6 +183,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
       _snack('${b.name} hasn’t added a phone number yet.');
       return;
     }
+    _track(ActivityKind.call);
     final dialable = phone.replaceAll(RegExp(r'[^\d+]'), '');
     final opened = await launchUrl(Uri(scheme: 'tel', path: dialable));
     if (!opened && mounted) _snack('Couldn’t open the dialer. The number is $phone.');
@@ -169,6 +196,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
       _snack('${b.name} hasn’t pinned its location yet.');
       return;
     }
+    _track(ActivityKind.directions);
     showRoute(context, destination: point, name: b.name, address: b.address);
   }
 
@@ -204,7 +232,10 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
             ]),
           ),
         ),
-        data: (b) => _content(b),
+        data: (b) {
+          _isOwner = b.isOwner;
+          return _content(b);
+        },
       ),
     );
   }

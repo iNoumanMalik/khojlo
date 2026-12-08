@@ -121,6 +121,12 @@ class AuthRepository {
     return AppUser.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// Module 10: the "Personalised feed" switch.
+  Future<AppUser> setPersonalizedFeed(bool on) async {
+    final res = await _dio.patch('/users/me', data: {'personalized_feed': on});
+    return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
   Future<AppUser> setInterests(List<String> interests) async {
     final res = await _dio.put('/users/me/interests', data: {'interests': interests});
     return AppUser.fromJson(res.data as Map<String, dynamic>);

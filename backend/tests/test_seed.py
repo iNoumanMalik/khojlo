@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 
 from app.core.security import hash_password
 from app.db import seed as seed_module
+from app.models.activity import UserEvent
 from app.models.business import BusinessProfile, Category, OpeningHours, Service
 from app.models.engagement import SavedList
 from app.models.review import Review
@@ -29,7 +30,8 @@ def test_seed_fills_an_empty_database():
     assert count(db, User) == len(seed_module.DEMO_USERS) + len(seed_module.REVIEWERS)
     assert count(db, OpeningHours) == 7 * len(seed_module.BUSINESSES)
     assert count(db, Review) == report.reviews_added
-    assert count(db, SavedList) == 2
+    assert count(db, SavedList) == 2 + len(seed_module.PERSONAS)
+    assert count(db, UserEvent) == report.activity_added > 0
     assert count(db, SearchQuery) > 0
     db.close()
 
@@ -38,12 +40,13 @@ def test_seed_twice_changes_nothing():
     db = TestingSessionLocal()
     seed_module.seed(db, now=FROZEN_NOW)
     before = {m: count(db, m) for m in (BusinessProfile, Service, OpeningHours, Review,
-                                          SavedList, SearchQuery, User, Category)}
+                                          SavedList, SearchQuery, User, Category, UserEvent)}
     report = seed_module.seed(db, now=FROZEN_NOW)
 
     assert report.businesses_added == 0
     assert report.businesses_refreshed == len(seed_module.BUSINESSES)
-    assert (report.offers_added, report.reviews_added, report.searches_added) == (0, 0, 0)
+    assert (report.offers_added, report.reviews_added, report.searches_added,
+            report.activity_added) == (0, 0, 0, 0)
     assert {m: count(db, m) for m in before} == before
     db.close()
 
@@ -72,8 +75,9 @@ def test_seed_upgrades_old_placeholder_data_and_keeps_everything_else(client):
     db.expire_all()
 
     assert report.businesses_refreshed == 1
-    # customer + admin + the Module 8 demo spammer + demo reviewers; the owner already existed
-    assert report.users_added == 3 + len(seed_module.REVIEWERS)
+    # customer + admin + the Module 8 demo spammer + the Module 10 personas + demo
+    # reviewers; the owner already existed
+    assert report.users_added == 3 + len(seed_module.PERSONAS) + len(seed_module.REVIEWERS)
     brew = db.scalar(select(BusinessProfile).where(BusinessProfile.name == "Brew & Bloom"))
     spec = CATALOGUE["Brew & Bloom"]
     assert (brew.price_min, brew.price_max, brew.address) == (spec["pmin"], spec["pmax"],
@@ -160,3 +164,25 @@ def test_every_demo_photo_is_credited():
     for f in files:
         assert (folder / f).exists(), f
         assert f"| {f} |" in credits, f
+
+
+def test_the_two_personas_see_different_feeds(client):
+    """Module 10 demo: same catalogue, opposite tastes, different Home."""
+    db = TestingSessionLocal()
+    seed_module.seed(db)
+    db.close()
+
+    def for_you(email):
+        token = login(client, email)
+        r = client.get("/api/v1/feed", params={"seed": 7},
+                       headers={"Authorization": f"Bearer {token}"})
+        assert r.status_code == 200
+        assert r.json()["personalized"] is True
+        rows = {s["key"]: s["businesses"] for s in r.json()["sections"]}
+        return rows["for_you"]
+
+    maryam, danish = for_you("maryam@khojlo.app"), for_you("danish@khojlo.app")
+    assert maryam[0]["category_slug"] in {"cafes", "bakeries"}
+    assert danish[0]["category_slug"] in {"tailors", "clothing"}
+    assert [b["id"] for b in maryam] != [b["id"] for b in danish]
+    assert all(b["reason"] for b in maryam + danish)

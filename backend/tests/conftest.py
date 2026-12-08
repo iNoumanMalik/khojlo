@@ -150,3 +150,16 @@ def _reset_login_limits():
 def _no_demo_photos(monkeypatch):
     """The seed's demo photos take a while to process; only the photo test turns them on."""
     monkeypatch.setattr("app.db.seed.INCLUDE_PHOTOS", False)
+
+
+@pytest.fixture(autouse=True)
+def _reset_personalization_state():
+    """Module 10 keeps the co-visitation table and the event limiter in memory."""
+    from app.api import activity as activity_api
+    from app.services.recs import covisit
+
+    covisit.clear_cache()
+    activity_api.event_limiter.clear()
+    yield
+    covisit.clear_cache()
+    activity_api.event_limiter.clear()

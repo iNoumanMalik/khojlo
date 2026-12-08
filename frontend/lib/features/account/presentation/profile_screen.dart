@@ -151,6 +151,10 @@ class ProfileScreen extends ConsumerWidget {
                     label: 'Notification settings',
                     onTap: () => context.push('/notification-settings')),
                 _Row(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'Your feed',
+                    onTap: () => context.push('/feed-settings')),
+                _Row(
                     icon: Icons.manage_accounts_outlined,
                     label: 'Edit profile',
                     onTap: () => context.push('/edit-profile')),

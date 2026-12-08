@@ -34,6 +34,9 @@ class Feed {
     required this.categories,
     required this.sections,
     this.campaigns = const [],
+    this.feedId = '',
+    this.personalized = false,
+    this.hasMore = false,
   });
 
   final String greeting;
@@ -43,6 +46,15 @@ class Feed {
 
   /// Live promotional campaigns: banners at the top of Home.
   final List<CampaignBanner> campaigns;
+
+  /// Module 10: identifies this feed load, so taps can be matched to their row.
+  final String feedId;
+
+  /// False when signed out or with the personalised feed switched off.
+  final bool personalized;
+
+  /// The "More for you" list continues on `/feed/more`.
+  final bool hasMore;
 
   factory Feed.fromJson(Map<String, dynamic> j) => Feed(
         greeting: j['greeting'] as String,
@@ -56,5 +68,8 @@ class Feed {
         campaigns: (j['campaigns'] as List? ?? const [])
             .map((e) => CampaignBanner.fromJson(e as Map<String, dynamic>))
             .toList(),
+        feedId: j['feed_id'] as String? ?? '',
+        personalized: j['personalized'] as bool? ?? false,
+        hasMore: j['has_more'] as bool? ?? false,
       );
 }

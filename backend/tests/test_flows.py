@@ -159,9 +159,9 @@ def test_feed_seed_rotates_discovery_rows_only(client):
     # The same seed gives the same feed, so coming back to Home doesn't reshuffle it.
     assert feed(7) == feed(7)
     feeds = [feed(seed) for seed in range(12)]
-    # A new seed (a pull-to-refresh) rotates the featured pick and the explore row...
+    # A new seed (a pull-to-refresh) rotates the featured pick and the "For you" row...
     assert len({tuple(f["featured"]) for f in feeds}) > 1
-    assert len({tuple(f["because_you_like"]) for f in feeds}) > 1
+    assert len({tuple(f["for_you"]) for f in feeds}) > 1
     # ...but Trending stays a ranking.
     assert len({tuple(f["trending"]) for f in feeds}) == 1
 

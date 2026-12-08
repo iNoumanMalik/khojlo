@@ -26,6 +26,7 @@ class AppUser {
     required this.isVerified,
     this.hasPassword = true,
     this.needsPrivacyConsent = false,
+    this.personalizedFeed = true,
     this.avatar,
     this.phone,
   });
@@ -44,6 +45,9 @@ class AppUser {
 
   /// The app shows the privacy consent screen until this is false.
   final bool needsPrivacyConsent;
+
+  /// Module 10: the "Personalised feed" switch (Account › Your feed).
+  final bool personalizedFeed;
 
   /// Profile photo; null → initials on [avatarTone].
   final Photo? avatar;
@@ -65,6 +69,7 @@ class AppUser {
         isVerified: j['is_verified'] as bool? ?? false,
         hasPassword: j['has_password'] as bool? ?? true,
         needsPrivacyConsent: j['needs_privacy_consent'] as bool? ?? false,
+        personalizedFeed: j['personalized_feed'] as bool? ?? true,
         avatar: Photo.maybe(j['avatar']),
         phone: j['phone'] as String?,
       );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../models/chat.dart';
 import '../models/moderation.dart';
 import '../../features/account/presentation/edit_profile_screen.dart';
+import '../../features/account/presentation/feed_settings_screen.dart';
 import '../../features/account/presentation/guidelines_screen.dart';
 import '../../features/admin/presentation/admin_business_screen.dart';
 import '../../features/admin/presentation/admin_report_screen.dart';
@@ -219,6 +220,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/notification-settings',
           parentNavigatorKey: _rootKey,
           builder: (_, __) => const NotificationSettingsScreen()),
+      GoRoute(
+          path: '/feed-settings',
+          parentNavigatorKey: _rootKey,
+          builder: (_, __) => const FeedSettingsScreen()),
       GoRoute(
           path: '/surprise',
           parentNavigatorKey: _rootKey,
