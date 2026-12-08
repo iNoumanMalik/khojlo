@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.search import SearchHistoryItem, SearchResponse, Suggestion
 from app.services.business_service import to_card
+from app.services.recs.profile import category_taste
 from app.services.search import PRICE_TIERS, SearchCriteria, SearchEngine, SortOption
 from app.services.search.criteria import MapBounds
 from app.services.search.history import (
@@ -108,7 +109,9 @@ def search_businesses(
         limit=limit,
         offset=offset,
     )
-    outcome = SearchEngine(db, now=now).search(criteria)
+    # Module 10 (M4): ties between equally relevant places lean to what this user likes.
+    taste = category_taste(db, user, now) if sort == SortOption.relevance else {}
+    outcome = SearchEngine(db, now=now, taste=taste).search(criteria)
 
     if record:
         record_search(

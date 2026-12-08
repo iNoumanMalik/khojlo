@@ -39,9 +39,11 @@ def base_query() -> Select:
 
 
 class SearchEngine:
-    def __init__(self, db: Session, *, now: datetime | None = None):
+    def __init__(self, db: Session, *, now: datetime | None = None,
+                 taste: dict[str, float] | None = None):
         self.db = db
         self.now = now or datetime.now(timezone.utc)
+        self.taste = taste or {}  # Module 10: the searcher's category taste (tie-break)
         self._strategies: list[SearchStrategy] = []
 
     # ── SDD API ──
@@ -64,7 +66,7 @@ class SearchEngine:
 
     def search(self, criteria: SearchCriteria) -> SearchOutcome:
         """SDD Algorithm 2: match keyword + filters, rank, and page the results."""
-        ctx = SearchContext(criteria, self.now)
+        ctx = SearchContext(criteria, self.now, self.taste)
         self._strategies = strategies_for(criteria)
         results = self.run(ctx)
 

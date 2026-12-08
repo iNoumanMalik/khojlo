@@ -165,6 +165,8 @@ class OverviewSection extends ConsumerWidget {
             AdminStat(label: 'Reviews', value: o.reviewsToday),
             AdminStat(label: 'Messages', value: o.messagesToday),
           ]),
+          const AdminSectionTitle('Home feed · last 7 days'),
+          const FeedStatsCard(),
           const AdminSectionTitle('Verification'),
           AdminCard(
             child: Row(children: [
@@ -193,6 +195,84 @@ class OverviewSection extends ConsumerWidget {
         ]),
       ),
     ]);
+  }
+}
+
+/// Module 10 (M4): which Home rows people open, as counts only (SEC-11).
+class FeedStatsCard extends ConsumerWidget {
+  const FeedStatsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(adminFeedStatsProvider);
+    return AsyncSection<FeedStats>(
+      value: value,
+      onRetry: () => ref.invalidate(adminFeedStatsProvider),
+      builder: (f) {
+        final top = f.rows.fold<double>(0, (m, r) => r.rate > m ? r.rate : m);
+        final note = AppType.sans(size: 12, color: AppColors.inkA(0.55));
+        return AdminCard(
+          key: const Key('admin-feed-stats'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (f.rows.isEmpty)
+              Text('No feed activity yet. Rows show up here once signed-in people use Home.',
+                  style: note)
+            else ...[
+              Row(children: [
+                Expanded(child: Text('Row', style: AppType.label())),
+                SizedBox(width: 64, child: Text('Shown', style: AppType.label(),
+                    textAlign: TextAlign.right)),
+                SizedBox(width: 96, child: Text('Opened', style: AppType.label(),
+                    textAlign: TextAlign.right)),
+              ]),
+              const SizedBox(height: 8),
+              for (final r in f.rows) _FeedRow(row: r, top: top),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              '${plural(f.usersOn, 'account')} with the personalised feed on, '
+              '${f.usersOff} off · ${plural(f.hidden, 'place')} hidden, '
+              '${f.showFewer} “show fewer” this week.',
+              style: note,
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _FeedRow extends StatelessWidget {
+  const _FeedRow({required this.row, required this.top});
+  final FeedRowStats row;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = '${(row.rate * 100).toStringAsFixed(1)}%';
+    return Padding(
+      key: Key('admin-feed-${row.key}'),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(row.title, style: AppType.sans(size: 13, weight: FontWeight.w600))),
+          SizedBox(width: 64, child: Text('${row.shown}', textAlign: TextAlign.right,
+              style: AppType.mono(size: 12))),
+          SizedBox(width: 96, child: Text('${row.opened} · $percent', textAlign: TextAlign.right,
+              style: AppType.mono(size: 12, color: AppColors.emerald))),
+        ]),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: top > 0 ? row.rate / top : 0,
+            minHeight: 4,
+            backgroundColor: AppColors.inkA(0.06),
+            color: AppColors.emerald,
+          ),
+        ),
+      ]),
+    );
   }
 }
 

@@ -26,9 +26,9 @@ from app.models.user import User
 from app.services.business_service import card_load_options, is_new_business
 from app.services.recs import covisit
 from app.services.recs.profile import TasteProfile, load_profile
-from app.services.recs.reasons import new_label, reason
+from app.services.recs.reasons import breakdown, new_label, reason
 from app.services.recs.rerank import diversify, with_exploration
-from app.services.recs.scorer import Context, Scored, load_context, score_all
+from app.services.recs.scorer import Context, Scored, load_context, score_all, trust_factor
 from app.services.review_service import ranking_score
 
 ROW_SIZE = 6
@@ -204,3 +204,30 @@ def build(db: Session, user: User | None, *, now: datetime,
 def impressions(feed: PersonalFeed) -> list[tuple[str, int, int]]:
     return [(row.key, i, s.id) for row in feed.rows for i, s in enumerate(row.items)]
 
+
+
+@dataclass
+class Explanation:
+    scored: Scored
+    reason: str
+    personalized: bool
+    factors: list[tuple[str, str, str, float]]
+
+
+def explain(db: Session, user: User | None, business_id: int, *, now: datetime,
+            origin: tuple[float, float] | None) -> Explanation | None:
+    """"Why am I seeing this?" for one business: its score for this user, part by part.
+    The same profile, context and weights as the feed, so the bars add up to its score
+    (before the small refresh jitter and the variety re-rank)."""
+    businesses = listed_businesses(db)
+    by_id = {b.id: b for b in businesses}
+    if business_id not in by_id:
+        return None
+    profile = load_profile(db, user, now, by_id, list(db.scalars(select(Category))))
+    similar = covisit.cached_similarity(db, now) if profile.personalized else {}
+    ctx = load_context(db, businesses, now, origin, similar)
+    scored = next(s for s in score_all(businesses, profile, ctx) if s.id == business_id)
+    names = {b.id: b.name for b in businesses}
+    return Explanation(scored, reason(scored, profile, names, now), profile.personalized,
+                       breakdown(scored, profile, names, now,
+                                 trust_factor(scored.business, ctx)))

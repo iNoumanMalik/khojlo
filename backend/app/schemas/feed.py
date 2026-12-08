@@ -26,3 +26,19 @@ class FeedResponse(BaseModel):
     personalized: bool = False
     # Where the endless "More for you" list continues (GET /feed/more?page=1...).
     has_more: bool = False
+
+
+class WhyFactor(BaseModel):
+    key: str  # match | similar | fresh | near | quality | trending | small | now | time | fatigue | fewer
+    label: str
+    detail: str
+    points: float  # out of 100; negative for fatigue and "show fewer"
+
+
+class WhyResponse(BaseModel):
+    """Module 10, "Why am I seeing this?": every part of one business's score for this user."""
+    business_id: int
+    reason: str
+    personalized: bool
+    score: float  # out of 100, the sum of the factors
+    factors: list[WhyFactor]

@@ -11,6 +11,10 @@ final adminOverviewProvider = FutureProvider.autoDispose<AdminOverview>(
 /// (status filter, search text)
 typedef ListQuery = ({String status, String q});
 
+/// Module 10: how the Home feed's rows are used this week.
+final adminFeedStatsProvider = FutureProvider.autoDispose<FeedStats>(
+    (ref) => ref.watch(adminRepositoryProvider).feedStats());
+
 final adminBusinessesProvider =
     FutureProvider.autoDispose.family<Paged<AdminBusinessBrief>, ListQuery>(
         (ref, query) => ref

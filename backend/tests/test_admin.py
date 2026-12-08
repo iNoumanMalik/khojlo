@@ -12,7 +12,7 @@ from tests.moderation_support import (
 )
 
 ADMIN_GETS = ["/admin/overview", "/admin/businesses", "/admin/reports", "/admin/flags",
-              "/admin/users", "/admin/actions"]
+              "/admin/users", "/admin/actions", "/admin/feed"]
 
 
 @pytest.fixture

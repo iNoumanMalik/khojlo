@@ -53,7 +53,9 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   live in `scorer.WEIGHTS`; after changing one, run `python -m evals.recs.run` (offline, simulated users,
   about 10 s) and keep its three checks passing. `user_events` (signed-in only, 90 days, purge:
   `python -m app.jobs.activity_purge`), "not interested" sheet, Account › Your feed (switch and clear),
-  1 in 4 "For you" slots for new or less-seen businesses. Demo personas: `maryam@khojlo.app` (cafés) and
+  1 in 4 "For you" slots for new or less-seen businesses. Extras built 9 Dec: "Why am I seeing this?"
+  (`/feed/why/{id}`), time of day (`recs/daypart.py`), a taste tie-break in search, the trending push
+  via the scorer, and the admin "Home feed" card (`/admin/feed`). Demo personas: `maryam@khojlo.app` (cafés) and
   `danish@khojlo.app` (tailors). The "New" abuse rule plugs into `trust_factor()` only.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).

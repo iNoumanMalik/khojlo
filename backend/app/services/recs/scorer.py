@@ -1,7 +1,7 @@
 """The weighted, explainable score (Module 10, SRS FR-22, BR-6).
 
     score = 0.38·match + 0.15·similar + 0.07·fresh·trust + 0.10·near + 0.10·quality
-          + 0.10·trending + 0.05·small + 0.05·now − fatigue − show-fewer penalty
+          + 0.06·trending + 0.05·small + 0.05·now + 0.04·time − fatigue − show-fewer penalty
 
 Every feature is between 0 and 1, so each weight is the most that feature can add, and the
 biggest contribution names the reason on the card. Weights are set by hand on purpose: we
@@ -12,6 +12,10 @@ filled 77% of the top 10 with new places and ranked held-out saves worse than th
 interests row. At 0.07 (the 0.08 moved to `match`) the scorer beats the old row and new
 places still fill about 59% of the top 10, twice the 30% target; exploration slots and the
 cold-start shift keep new places visible even for users we know well.
+
+`time` (M4) is how well the kind of place suits the hour (`daypart.py`: cafés in the morning,
+restaurants at dinner), only while it is open. Its 0.04 came from `trending`, which the
+ablation showed lowers nDCG.
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ from app.models.engagement import BusinessView, SavedBusiness
 from app.models.moderation import BusinessReport, BusinessReportStatus
 from app.services.business_service import campaign_ref, has_active_offer, haversine_km
 from app.services.hours import is_open_now
+from app.services.recs import daypart
 from app.services.recs.covisit import Similarity
 from app.services.recs.profile import TasteProfile, as_utc
 from app.services.review_service import PRIOR_MEAN, ranking_score
@@ -38,9 +43,10 @@ WEIGHTS: dict[str, float] = {
     "fresh": 0.07,
     "near": 0.10,
     "quality": 0.10,
-    "trending": 0.10,
+    "trending": 0.06,
     "small": 0.05,
     "now": 0.05,
+    "time": 0.04,
 }
 FRESH_FULL_DAYS = 7  # full "new" boost for the first week, then it fades to 0 at 30 days
 NEAR_HALF_KM = 2.0  # near = 0.5 at 2 km
@@ -220,6 +226,9 @@ def score_all(businesses: Iterable[BusinessProfile], profile: TasteProfile,
             "trending": ctx.trending.get(b.id, 0.0),
             "small": ctx.small.get(b.id, 0.0),
             "now": (0.6 if open_now else 0.0) + (0.4 if offer else 0.0),
+            # Hours unknown: half the fit; closed: none.
+            "time": daypart.fit(slug, ctx.now) * (1.0 if open_now else
+                                                  0.5 if open_now is None else 0.0),
         }
         contributions = {k: weights[k] * v for k, v in features.items()}
         score = sum(contributions.values())

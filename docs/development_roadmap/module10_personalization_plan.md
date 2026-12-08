@@ -1,8 +1,8 @@
 # Module 10: AI Personalization and Recommendation — Plan
 
-Status: **core (M0 to M3) built 8 Dec 2026** on `feature/module10-personalization`, not merged yet. What was
-built, and where it differs from the plan below, is in "Built" at the end. The FYP presentation is on
-**15 Dec 2026**. M4 extras are not built.
+Status: **core (M0 to M3) built 8 Dec 2026, extras (M4) built 9 Dec 2026** on
+`feature/module10-personalization`, not merged yet. What was built, and where it differs from the plan below,
+is in "Built" and "Built: M4" at the end. The FYP presentation is on **15 Dec 2026**.
 
 Covers SRS **FR-22** (recommend businesses from interests and activity: saves, views, searches), FR-11 and **BR-6**
 (new businesses prioritized). Builder: the project owner.
@@ -113,7 +113,8 @@ score = 0.30·match + 0.15·similar + 0.15·fresh·trust + 0.10·near + 0.10·qu
 ```
 
 **(Built: `match` 0.38 and `fresh` 0.07.** At 0.15 the "new" boost filled 77% of the top 10 with new places and
-ranked held-out saves worse than the old interests row. See "Built".**)**
+ranked held-out saves worse than the old interests row. See "Built". **M4 added `time` 0.04, taken from
+`trending` (now 0.06).)**
 
 | Feature (0..1) | Meaning |
 |---|---|
@@ -320,5 +321,31 @@ defense: about one held-out save per user, a 31-business catalogue, and simulate
 **Tests:** backend `tests/test_personalization.py` (29), `tests/test_seed.py` (persona feeds), full suite green;
 app `test/personalization_test.dart` (11), full suite green, `flutter analyze` clean.
 
-**Not built (M4):** the "Why am I seeing this?" score bars, personal tie-break in search, time-of-day context,
-trending push, admin click-through by row.
+## Built: M4 (9 Dec 2026)
+
+All five extras from the milestone table:
+
+| Extra | Where | What it does |
+|---|---|---|
+| "Why am I seeing this?" | `GET /feed/why/{id}`; `recs/reasons.py: breakdown()`; app `why_sheet.dart` | First option in the ⋯ sheet. Every part of the card's score as a bar out of 100, with a line each ("You like cafés (from your interests and activity)", "1.2 km away", "Opened 3 days ago"), pluses biggest first, minuses (shown often, show fewer) last. Same profile, context and weights as the feed. |
+| Time of day | `recs/daypart.py`; feature `time` in `scorer.py` | A fixed table of which kinds of place suit morning, lunch, afternoon, evening and late night, in Islamabad time. Counts in full while the place is open, half when its hours are unknown, not at all when closed. Card reason "Good for the morning" and so on. |
+| Personal tie-break in search | `recs/profile.py: category_taste()`; `search/ranking.py` | Relevance sort only: equally relevant results go new first (BR-6), then the kinds of place the user likes (in quarters, so distance still sorts within them), then nearer, then better rated. Empty when signed out or switched off, so search is then exactly as before. |
+| Trending push using the scorer | `jobs/trending_digest.py` | With the feed on: the trending place (views or saves in 7 days) the scorer ranks highest for the user, among kinds of place they like or places like ones they liked; never their own, hidden, saved, reviewed or messaged ones; users without interests can now get one too. The body adds "Because you saved X" when that is the reason. With the feed off: the old interests-only pick. |
+| Admin card: shown and opened by row | `GET /admin/feed`; app `FeedStatsCard` on the admin overview | Last 7 days: per Home row, cards shown, opened and the open rate; accounts with the feed on and off; hides and "show fewer". Counts only (SEC-11). |
+
+**Eval after M4** (same 1,000 users; the eval clock is 12:00 in Islamabad, so `time` favours lunch places):
+
+| Ranker | precision@6 | recall@10 | nDCG@10 | categories@6 | new share@10 | small share@10 |
+|---|---|---|---|---|---|---|
+| interests only (old row) | 0.100 | 0.703 | 0.500 | 4.19 | 32.8% | 16.5% |
+| Module 10 scorer (M3) | 0.106 | 0.737 | 0.525 | 5.83 | 58.7% | 45.7% |
+| **Module 10 scorer (M4)** | **0.107** | **0.744** | **0.517** | **5.80** | **64.3%** | **38.8%** |
+
+All three checks still pass. Honest note: the simulated users have no time-of-day habits, so `time` can only add
+noise here (without it, nDCG is 0.528 and the small share 45.9%). It is kept because real people do eat lunch at
+lunchtime; its weight is the smallest in the score for that reason.
+
+**Tests added:** backend `test_personalization.py` (now 35: time of day, open-only time fit, the why breakdown,
+show fewer as a minus, signed out, search tie-break, admin stats), `test_notifications.py` (scorer-based trending
+push), `test_admin.py` (`/admin/feed` is admin-only); app `personalization_test.dart` (the why sheet),
+`moderation_test.dart` (the admin feed card).

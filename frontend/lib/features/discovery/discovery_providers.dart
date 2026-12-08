@@ -105,6 +105,14 @@ final moreForYouProvider =
       );
     });
 
+/// Module 10: "Why am I seeing this?" for one business.
+final whyProvider = FutureProvider.autoDispose.family<WhyExplanation, int>((ref, id) {
+  final fix = ref.read(locationControllerProvider).fix;
+  return ref
+      .watch(discoveryRepositoryProvider)
+      .why(id, lat: fix?.latitude, lng: fix?.longitude);
+});
+
 /// Business detail (records a view server-side on each fetch). Kept for a minute
 /// after the page closes, so reopening it is instant.
 final businessDetailProvider =

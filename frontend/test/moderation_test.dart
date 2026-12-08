@@ -158,6 +158,20 @@ class FakeAdmin extends AdminRepository {
       });
 
   @override
+  Future<FeedStats> feedStats({int days = 7}) async => FeedStats.fromJson({
+        'days': 7,
+        'rows': [
+          {'key': 'for_you', 'title': 'For you', 'shown': 120, 'opened': 18, 'rate': 0.15},
+          {'key': 'trending', 'title': 'Trending this week', 'shown': 80, 'opened': 4,
+           'rate': 0.05},
+        ],
+        'users_on': 14,
+        'users_off': 2,
+        'hidden': 3,
+        'show_fewer': 1,
+      });
+
+  @override
   Future<Paged<ReportItem>> reports(
           {String kind = 'all', String status = 'open', int limit = 50, int offset = 0}) async =>
       Paged(items: resolved ? [] : [ReportItem.fromJson(reportItemJson())], total: 1);
@@ -335,6 +349,11 @@ void main() {
       expect(find.text('3'), findsWidgets);
       expect(find.textContaining('22 of 31 businesses are verified'), findsOneWidget);
       expect(find.text('Removed a review'), findsOneWidget);
+      // Module 10: which Home rows people open, counts only.
+      expect(find.byKey(const Key('admin-feed-for_you')), findsOneWidget);
+      expect(find.text('18 · 15.0%'), findsOneWidget);
+      expect(find.text('4 · 5.0%'), findsOneWidget);
+      expect(find.textContaining('14 accounts with the personalised feed on'), findsOneWidget);
     });
 
     testWidgets('phones get tabs instead of the sidebar', (tester) async {

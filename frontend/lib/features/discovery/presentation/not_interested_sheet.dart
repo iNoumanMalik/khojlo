@@ -7,9 +7,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../discovery_providers.dart';
+import 'why_sheet.dart';
 
 /// Module 10 (FR-34): what the user can say about a card in their feed.
-enum FeedFeedback { hide, fewer }
+enum FeedFeedback { why, hide, fewer }
 
 /// The ⋯ / long-press sheet on a feed card: "Not interested in this place" or
 /// "Show fewer" of its category. Shows why the card is there, when known.
@@ -92,6 +93,12 @@ class _Sheet extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           option(
+            Icons.insights_rounded,
+            'Why am I seeing this?',
+            'See every part of its score.',
+            FeedFeedback.why,
+          ),
+          option(
             Icons.visibility_off_outlined,
             'Not interested in this place',
             'We won’t show it in your feed again.',
@@ -119,6 +126,10 @@ Future<void> giveFeedFeedback(
 ) async {
   final choice = await showNotInterestedSheet(context, b);
   if (choice == null || !context.mounted) return;
+  if (choice == FeedFeedback.why) {
+    await showWhySheet(context, b);
+    return;
+  }
   final repo = ref.read(activityRepositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
   final slug = b.categorySlug;
