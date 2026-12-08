@@ -24,7 +24,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Nouman Khan | 30 Sep 2026 | Added privacy consent and account deletion (FR-31, FR-32, BR-21, BR-22) and the matching security requirements (SEC-7, SEC-8). | 1.2 |
 | Project team | 5 Dec 2026 | Quick fixes: a customer can become a business owner from the Business tab (UC-10 precondition); failed sign-ins are throttled (SEC-9). See [quick_fixes_plan.md](../development_roadmap/quick_fixes_plan.md). | 1.3 |
 | Nouman Khan | 6 Dec 2026 | Module 7, the AI assistant "Kai" as built: CO-6 read plainly (facts about businesses come only from database rows the assistant looks up), CO-12 (language-model providers), FR-13 and UC-8 detail, owner Kai notes (FR-33), 30-day chat retention (BR-23), and what is sent to the AI providers (SEC-10). See [module7_kai_plan.md](../development_roadmap/module7_kai_plan.md). | 1.4 |
-| Nouman Khan | 8 Dec 2026 | Module 10, the personalised feed as built: FR-22 detail (a weighted, explainable score with a reason on each card, and no AI model), feed controls (FR-34), a fair share for new and less-known businesses (BR-24), and how feed activity is stored and protected (SEC-11). See [module10_personalization_plan.md](../development_roadmap/module10_personalization_plan.md). | 1.5 |
+| Nouman Khan | 8 Dec 2026 | Module 10, the personalised feed as built: FR-22 detail (a weighted, explainable score with a reason on each card, time of day, and a personal tie-break in search; no AI model), FR-21 (a personal trending notification), feed controls with "Why am I seeing this?" (FR-34), a fair share for new and less-known businesses (BR-24), and how feed activity is stored and protected (SEC-11). See [module10_personalization_plan.md](../development_roadmap/module10_personalization_plan.md). | 1.5 |
 
 ## Application Evaluation History
 
@@ -668,7 +668,7 @@ Core system features including the discovery feed, notifications, personalizatio
 | Identifier | FR-21 |
 |---|---|
 | Title | Push Notifications |
-| Requirement | The system shall notify users through push notifications about newly added businesses, trending listings, promotional offers and new messages. |
+| Requirement | The system shall notify users through push notifications about newly added businesses, trending listings, promotional offers and new messages. **(v1.5:** For a user with the personalised feed on, the trending notification names the trending place the FR-22 score ranks highest for them, never one they own, hid, saved, reviewed or messaged.**)** |
 | Source | System |
 | Rationale | Improve discovery and engagement (Module 3). |
 | Business Rule | BR-14 Notifications are sent only to users who allowed them, and users can turn them off |
@@ -680,7 +680,7 @@ Core system features including the discovery feed, notifications, personalizatio
 | Identifier | FR-22 |
 |---|---|
 | Title | Personalized Recommendations |
-| Requirement | The system shall recommend businesses based on the user's interests and activity, such as saves, views and searches. **(v1.5:** For a signed-in user, the Home feed ranks published businesses by a weighted score of named signals: match with the user's interests and activity (saves, reviews, chats, calls, directions, shares, time on a business page, views and searches, with older activity counting less), similarity to places the user liked as seen in what other users liked, newness, distance, rating, trending, being a small business, and being open now or having an offer. The weights are fixed and documented, so every ranking can be explained; no machine-learning model, embeddings or language model is used. Each recommended card shows a one-line reason, such as "Because you saved Brew & Bloom". Rows: For you, Because you saved …, New near you, Trending this week, Nearby, and an endless More for you list. Places the user owns, hid or that are unpublished are never recommended. Signed-out users, and users who switch personalisation off, get the same feed for everyone.**)** |
+| Requirement | The system shall recommend businesses based on the user's interests and activity, such as saves, views and searches. **(v1.5:** For a signed-in user, the Home feed ranks published businesses by a weighted score of named signals: match with the user's interests and activity (saves, reviews, chats, calls, directions, shares, time on a business page, views and searches, with older activity counting less), similarity to places the user liked as seen in what other users liked, newness, distance, rating, trending, being a small business, being open now or having an offer, and how well the kind of place suits the time of day (cafés in the morning, restaurants at dinner). The weights are fixed and documented, so every ranking can be explained; no machine-learning model, embeddings or language model is used. Each recommended card shows a one-line reason, such as "Because you saved Brew & Bloom". Rows: For you, Because you saved …, New near you, Trending this week, Nearby, and an endless More for you list. Places the user owns, hid or that are unpublished are never recommended. Signed-out users, and users who switch personalisation off, get the same feed for everyone. In search, results that are equally relevant and equally new are ordered by the kinds of place the user likes; personal taste never outranks a better match or a new business.**)** |
 | Source | System |
 | Rationale | Present more relevant businesses to each user (Module 10). |
 | Business Rule | None **(v1.5:** BR-24**)** |
@@ -692,7 +692,7 @@ Core system features including the discovery feed, notifications, personalizatio
 | Identifier | FR-34 |
 |---|---|
 | Title | Feed Controls |
-| Requirement | The system shall let a signed-in user (1) mark a feed card "Not interested in this place", which removes it from their feed, (2) choose "Show fewer" of that card's category, which lowers that category in their feed, each with Undo, (3) see why a card was recommended, (4) switch the personalised feed off and on in Account › Your feed, and (5) clear their feed activity history there. |
+| Requirement | The system shall let a signed-in user (1) mark a feed card "Not interested in this place", which removes it from their feed, (2) choose "Show fewer" of that card's category, which lowers that category in their feed, each with Undo, (3) see why a card was recommended, including every part of its score ("Why am I seeing this?"), (4) switch the personalised feed off and on in Account › Your feed, and (5) clear their feed activity history there. |
 | Source | User |
 | Rationale | Users stay in control of what the feed learns (Module 10). |
 | Business Rule | Clearing activity keeps saves, reviews, chats and the places the user hid; SEC-11 |
@@ -891,7 +891,7 @@ The system shall protect user data and prevent unauthorized access.
 - **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working.
 - **SEC-9 (v1.3):** The system shall limit failed sign-in attempts: after five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, and an address with many failures across emails shall be refused as well. Counting failed attempts shall not reveal whether an email has an account.
 - **SEC-10 (v1.4):** The chatbot shall send a language-model provider only the user's typed message and public business data (names, descriptions, prices, hours, offers and visible reviews). It shall never send the user's name, email, phone number, device location, private chats, interests or saved items. The device location is used on the server only to sort by distance. The privacy policy names the providers and says this.
-- **SEC-11 (v1.5):** Feed activity (cards shown, taps, time on a business page, calls, directions, shares and feed choices) shall be recorded only for signed-in users who have the personalised feed on, kept for 90 days and then deleted, and deleted at once when the account is deleted (SEC-8). It shall never be sent to a language-model provider (SEC-10). Business owners see only counts, never who did what. A user can clear it at any time (FR-34). The privacy policy says this.
+- **SEC-11 (v1.5):** Feed activity (cards shown, taps, time on a business page, calls, directions, shares and feed choices) shall be recorded only for signed-in users who have the personalised feed on, kept for 90 days and then deleted, and deleted at once when the account is deleted (SEC-8). It shall never be sent to a language-model provider (SEC-10). Business owners and admins see only counts (admins: cards shown and opened per feed row), never who did what. A user can clear it at any time (FR-34). The privacy policy says this.
 
 ### 5.5 Scalability
 

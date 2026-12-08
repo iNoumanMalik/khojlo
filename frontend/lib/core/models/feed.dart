@@ -73,3 +73,54 @@ class Feed {
         hasMore: j['has_more'] as bool? ?? false,
       );
 }
+
+/// Module 10, "Why am I seeing this?": one part of a business's feed score.
+class WhyFactor {
+  const WhyFactor({
+    required this.key,
+    required this.label,
+    required this.detail,
+    required this.points,
+  });
+
+  final String key;
+  final String label;
+  final String detail;
+
+  /// Out of 100; negative for "shown often" and "show fewer".
+  final double points;
+
+  factory WhyFactor.fromJson(Map<String, dynamic> j) => WhyFactor(
+        key: j['key'] as String,
+        label: j['label'] as String,
+        detail: j['detail'] as String? ?? '',
+        points: (j['points'] as num).toDouble(),
+      );
+}
+
+/// Every part of one business's score for this user, biggest first.
+class WhyExplanation {
+  const WhyExplanation({
+    required this.businessId,
+    required this.reason,
+    required this.personalized,
+    required this.score,
+    required this.factors,
+  });
+
+  final int businessId;
+  final String reason;
+  final bool personalized;
+  final double score;
+  final List<WhyFactor> factors;
+
+  factory WhyExplanation.fromJson(Map<String, dynamic> j) => WhyExplanation(
+        businessId: j['business_id'] as int,
+        reason: j['reason'] as String? ?? '',
+        personalized: j['personalized'] as bool? ?? false,
+        score: (j['score'] as num).toDouble(),
+        factors: (j['factors'] as List)
+            .map((e) => WhyFactor.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}

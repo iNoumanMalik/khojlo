@@ -540,3 +540,116 @@ def test_deleting_the_account_deletes_its_activity(client, world, ayesha):
     db = TestingSessionLocal()
     assert db.scalar(select(UserEvent.id)) is None
     db.close()
+
+
+# ───────────────────────── M4: time of day and "why" ─────────────────────────
+
+def test_time_of_day_uses_local_hours_and_wraps_round_midnight():
+    from app.services.recs import daypart
+
+    utc = timezone.utc
+    morning = datetime(2026, 12, 9, 3, 0, tzinfo=utc)  # 08:00 in Islamabad
+    evening = datetime(2026, 12, 9, 14, 0, tzinfo=utc)  # 19:00
+    late = datetime(2026, 12, 9, 20, 0, tzinfo=utc)  # 01:00 the next day
+    assert daypart.part_of_day(morning) == ("morning", "Good for the morning")
+    assert daypart.fit("cafes", morning) == 1.0 and daypart.fit("restaurants", morning) == 0
+    assert daypart.fit("restaurants", evening) == 1.0
+    assert daypart.part_of_day(late)[0] == "late" and daypart.fit("street-food", late) > 0
+    assert daypart.fit(None, morning) == 0
+
+
+def test_time_of_day_counts_only_while_open():
+    from app.models.business import OpeningHours
+
+    morning = datetime(2026, 12, 9, 3, 0, tzinfo=timezone.utc)
+    weekday = 2  # Wednesday, 9 Dec 2026
+
+    def _business(i, slug):
+        b = BusinessProfile(id=i, name=f"B{i}", created_at=morning - timedelta(days=90),
+                            rating=4.0, review_count=3)
+        b.category = Category(slug=slug, name=slug)
+        return b
+
+    open_cafe = _business(1, "cafes")
+    open_cafe.hours = [OpeningHours(day_of_week=weekday, opens="07:00", closes="22:00")]
+    shut_cafe = _business(2, "cafes")
+    shut_cafe.hours = [OpeningHours(day_of_week=weekday, opens="12:00", closes="22:00")]
+    unknown = _business(3, "cafes")
+    scored = {s.id: s.features["time"] for s in
+              score_all([open_cafe, shut_cafe, unknown], TasteProfile(), Context(now=morning))}
+    assert scored == {1: 1.0, 2: 0.0, 3: 0.5}
+
+
+def test_why_explains_the_score_part_by_part(client, world, ayesha):
+    save(client, ayesha, world["Brew One"])
+    r = client.get(f"{P}/feed/why/{world['Brew Two']}", headers=ayesha,
+                   params={"lat": F7[0], "lng": F7[1]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["personalized"] is True and body["reason"]
+    factors = {f["key"]: f for f in body["factors"]}
+    assert factors["match"]["detail"] == "You like cafes (from your activity)"
+    assert factors["near"]["detail"].endswith("km away")
+    assert abs(sum(f["points"] for f in body["factors"]) - body["score"]) < 0.5
+    points = [f["points"] for f in body["factors"]]
+    positive = [p for p in points if p > 0]
+    assert positive == sorted(positive, reverse=True)  # biggest first
+
+
+def test_why_shows_show_fewer_as_a_minus_and_works_signed_out(client, world, ayesha):
+    assert client.post(f"{P}/activity/show-fewer", headers=ayesha,
+                       json={"category_slug": "gym"}).status_code == 204
+    body = client.get(f"{P}/feed/why/{world['Iron One']}", headers=ayesha).json()
+    fewer = next(f for f in body["factors"] if f["key"] == "fewer")
+    assert fewer["points"] < 0 and fewer["detail"] == "You chose “Show fewer gym”"
+    assert body["factors"][-1]["points"] < 0  # minuses last
+
+    signed_out = client.get(f"{P}/feed/why/{world['Iron One']}").json()
+    assert signed_out["personalized"] is False
+    assert all(f["key"] != "fewer" for f in signed_out["factors"])
+    assert client.get(f"{P}/feed/why/999999").status_code == 404
+
+
+def test_search_ties_lean_to_what_the_user_likes(client, world, ayesha):
+    params = {"category": ["cafes", "bakeries"], "lat": F7[0], "lng": F7[1]}
+
+    def order(headers=None):
+        r = client.get(f"{P}/search", params=params, headers=headers or {})
+        assert r.status_code == 200, r.text
+        return [b["name"] for b in r.json()["items"]]
+
+    before = order(ayesha)
+    assert before == order()  # nothing learned yet: the same as signed out
+    for name in ("Bake One", "Bake Two"):
+        save(client, ayesha, world[name])
+    after = order(ayesha)
+    # New places still lead (BR-6); among the rest, bakeries now come before cafés.
+    assert after[:2] == ["Bake Two", "Brew Three"]
+    assert after[2:] == ["Bake One", "Brew One", "Brew Two"]
+    assert order() == before  # signed out: unchanged
+
+    client.patch(f"{P}/users/me", headers=ayesha, json={"personalized_feed": False})
+    assert order(ayesha) == before  # switched off: unchanged
+
+
+def test_admin_sees_shown_and_opened_by_row_as_counts_only(client, world, ayesha):
+    from tests.moderation_support import make_admin
+
+    admin = make_admin(client)
+    body = feed(client, ayesha)  # logs impressions in the background
+    for_you = rows(body)["for_you"]
+    assert post_events(client, ayesha, {"kind": "tap", "business_id": for_you[0],
+                                        "surface": "for_you", "position": 0}).status_code == 200
+    client.post(f"{P}/activity/hide", headers=ayesha, json={"business_id": for_you[1]})
+
+    r = client.get(f"{P}/admin/feed", headers=admin)
+    assert r.status_code == 200, r.text
+    stats = r.json()
+    by_key = {row["key"]: row for row in stats["rows"]}
+    assert by_key["for_you"]["shown"] == len(for_you)
+    assert by_key["for_you"]["opened"] == 1
+    assert by_key["for_you"]["rate"] == round(1 / len(for_you), 4)
+    assert stats["hidden"] == 1 and stats["users_on"] >= 1
+    assert "trending" in by_key and by_key["trending"]["opened"] == 0
+    assert all(set(row) == {"key", "title", "shown", "opened", "rate"} for row in stats["rows"])
+    assert client.get(f"{P}/admin/feed", headers=ayesha).status_code == 403

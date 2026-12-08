@@ -264,3 +264,29 @@ def test_trending_dry_run_sends_nothing_and_respects_settings(client, cafes, pus
     assert trending_digest.run(db, now=NOW) == []
     db.close()
 
+
+
+def test_trending_uses_the_feed_scorer_for_personal_feeds(client, cafes):
+    """Module 10 (M4): a user with no interests who saved a café hears about the busy
+    one; not about the café they saved; and with the feed switched off, nothing."""
+    from app.models.engagement import SavedBusiness, SavedList
+
+    _trending_world(client, cafes)
+    make_user(client, "saver@khojlo.app")
+    db = TestingSessionLocal()
+    saver = db.scalar(select(User).where(User.email == "saver@khojlo.app"))
+    quiet = db.scalar(select(BusinessProfile).where(BusinessProfile.name == "Quiet Corner"))
+    saved = SavedList(user_id=saver.id, name="Mine", tone="gold")
+    saved.items.append(SavedBusiness(business_id=quiet.id, created_at=NOW - timedelta(days=1)))
+    db.add(saved)
+    db.commit()
+
+    picks = trending_digest.run(db, now=NOW, dry_run=True)
+    assert ("saver@khojlo.app", "Busy Beans") in [(u.email, b.name) for u, b in picks]
+    assert ("saver@khojlo.app", "Quiet Corner") not in [(u.email, b.name) for u, b in picks]
+
+    saver.personalized_feed = False
+    db.commit()
+    picks = trending_digest.run(db, now=NOW, dry_run=True)
+    assert "saver@khojlo.app" not in [u.email for u, _ in picks]
+    db.close()

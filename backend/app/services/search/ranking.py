@@ -1,8 +1,9 @@
 """Relevance scoring and sort orders (SRS UC-4 business rule: rank by relevance).
 
-Keyword relevance decides the order. Ties go to newer businesses, then nearer ones, then
-better-rated ones — popularity never outranks a better text match, in line with the
-proposal's aim of giving new businesses equal visibility.
+Keyword relevance decides the order. Ties go to newer businesses, then (Module 10, M4)
+the kinds of place the signed-in searcher likes, then nearer ones, then better-rated
+ones — popularity and personal taste never outrank a better text match, and new
+businesses keep their place ahead of taste (BR-6).
 """
 from __future__ import annotations
 
@@ -71,6 +72,12 @@ def rank(businesses: Sequence[BusinessProfile], ctx: SearchContext) -> list[Busi
         d = ctx.distance(b)
         return _FAR if d is None else d
 
+    def taste(b: BusinessProfile) -> float:
+        """Coarse on purpose (quarters), so distance still sorts places the user likes
+        about equally."""
+        slug = b.category.slug if b.category else None
+        return round(ctx.taste.get(slug, 0.0) * 4) / 4 if slug else 0.0
+
     def tier(b: BusinessProfile) -> int:
         return _TIER_RANK.get(b.price_level, 2)
 
@@ -78,6 +85,7 @@ def rank(businesses: Sequence[BusinessProfile], ctx: SearchContext) -> list[Busi
         SortOption.relevance: lambda b: (
             -scores[b.id],
             0 if is_new_business(b, ctx.now) else 1,
+            -taste(b),
             distance(b),
             -ranking_score(b.rating, b.review_count),
             fold(b.name),

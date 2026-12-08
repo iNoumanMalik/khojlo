@@ -876,3 +876,60 @@ class Resolution {
         'hide_reviews': hideReviews,
       };
 }
+
+/// Module 10 (M4): one Home feed row's cards shown and opened (counts only).
+class FeedRowStats {
+  const FeedRowStats({
+    required this.key,
+    required this.title,
+    required this.shown,
+    required this.opened,
+    required this.rate,
+  });
+
+  final String key;
+  final String title;
+  final int shown;
+  final int opened;
+
+  /// opened / shown, 0..1.
+  final double rate;
+
+  factory FeedRowStats.fromJson(Map<String, dynamic> j) => FeedRowStats(
+        key: j['key'] as String,
+        title: j['title'] as String,
+        shown: j['shown'] as int,
+        opened: j['opened'] as int,
+        rate: (j['rate'] as num).toDouble(),
+      );
+}
+
+/// Module 10 (M4): how the personalised Home feed is used (`GET /admin/feed`).
+class FeedStats {
+  const FeedStats({
+    required this.days,
+    required this.rows,
+    required this.usersOn,
+    required this.usersOff,
+    required this.hidden,
+    required this.showFewer,
+  });
+
+  final int days;
+  final List<FeedRowStats> rows;
+  final int usersOn;
+  final int usersOff;
+  final int hidden;
+  final int showFewer;
+
+  factory FeedStats.fromJson(Map<String, dynamic> j) => FeedStats(
+        days: j['days'] as int,
+        rows: (j['rows'] as List)
+            .map((e) => FeedRowStats.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        usersOn: j['users_on'] as int,
+        usersOff: j['users_off'] as int,
+        hidden: j['hidden'] as int,
+        showFewer: j['show_fewer'] as int,
+      );
+}

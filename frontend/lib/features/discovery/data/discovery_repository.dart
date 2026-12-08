@@ -45,6 +45,15 @@ class DiscoveryRepository {
         .toList();
   }
 
+  /// Module 10: why [id] is in the feed, as the parts of its score.
+  Future<WhyExplanation> why(int id, {double? lat, double? lng}) async {
+    final res = await _dio.get('/feed/why/$id', queryParameters: {
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+    });
+    return WhyExplanation.fromJson(res.data as Map<String, dynamic>);
+  }
+
   Future<List<BusinessCard>> surprise() async {
     final res = await _dio.get('/feed/surprise');
     return (res.data as List)

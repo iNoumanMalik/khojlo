@@ -296,6 +296,24 @@ class DayCount(BaseModel):
     flags: int = 0
 
 
+class FeedRowStats(BaseModel):
+    key: str  # for_you, because_you_saved, new_near_you, trending, nearby, more_for_you, featured
+    title: str
+    shown: int  # impressions: cards of this row shown to signed-in users
+    opened: int  # taps on those cards
+    rate: float  # opened / shown, 0..1
+
+
+class FeedStatsOut(BaseModel):
+    """Module 10 (M4): how the personalised Home feed is used, as counts only (SEC-11)."""
+    days: int
+    rows: list[FeedRowStats]
+    users_on: int  # accounts with the personalised feed on
+    users_off: int
+    hidden: int  # "Not interested" in the period
+    show_fewer: int
+
+
 class OverviewOut(BaseModel):
     pending_review: int
     needs_info: int

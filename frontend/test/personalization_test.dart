@@ -101,6 +101,23 @@ Feed _feed() => Feed(
       ],
     );
 
+WhyExplanation _why(int id) => WhyExplanation(
+      businessId: id,
+      reason: 'Because you saved Brew & Bloom',
+      personalized: true,
+      score: 61,
+      factors: const [
+        WhyFactor(key: 'match', label: 'Your taste', detail: 'You like cafés', points: 38),
+        WhyFactor(key: 'similar', label: 'Like places you engaged with',
+            detail: 'People who liked Brew & Bloom also liked it', points: 15),
+        WhyFactor(key: 'near', label: 'Distance', detail: '1.2 km away', points: 8),
+        WhyFactor(key: 'fresh', label: 'New on Khojlo',
+            detail: 'Opened more than 30 days ago', points: 0),
+        WhyFactor(key: 'fatigue', label: 'Shown to you often',
+            detail: 'Shown 3 or more times this week and not opened', points: -10),
+      ],
+    );
+
 void main() {
   group('ActivityTracker', () {
     test('batches events and sends them on flush, at most 50 a request', () async {
@@ -182,6 +199,7 @@ void main() {
         overrides: [
           authControllerProvider.overrideWith((ref) => _Auth(_user())),
           feedProvider.overrideWith((ref) async => _feed()),
+          whyProvider.overrideWith((ref, id) async => _why(id)),
           activityRepositoryProvider.overrideWithValue(activity),
           activityTrackerProvider.overrideWithValue(ActivityTracker(
               (events) async => sent.addAll(events),
@@ -228,6 +246,24 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(activity.calls, ['hide:1', 'unhide:1']);
+    });
+
+    testWidgets('"Why am I seeing this?" shows every part of the score', (tester) async {
+      await pumpHome(tester);
+      await tester.tap(find.byKey(const Key('card-more')).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('feedback-why')));
+      await tester.pumpAndSettle();
+      expect(find.text('Why you’re seeing this'), findsOneWidget);
+      expect(find.text('61 / 100'), findsOneWidget);
+      for (final key in ['match', 'similar', 'near', 'fresh', 'fatigue']) {
+        expect(find.byKey(Key('why-$key')), findsOneWidget);
+      }
+      expect(find.text('+38.0'), findsOneWidget);
+      expect(find.text('−10.0'), findsOneWidget);
+      expect(find.text('People who liked Brew & Bloom also liked it'), findsOneWidget);
+      expect(find.textContaining('Account › Your feed'), findsOneWidget);
+      expect(activity.calls, isEmpty); // looking is not feedback
     });
 
     testWidgets('"Show fewer" sends the category', (tester) async {

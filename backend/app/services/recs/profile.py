@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.activity import EventKind, UserEvent
 from app.models.business import BusinessProfile, Category
@@ -264,3 +264,21 @@ def load_profile(db: Session, user: User | None, now: datetime,
         profile.touched_recently |= set(db.scalars(select(BusinessView.business_id).where(
             BusinessView.viewer_id == user.id, BusinessView.created_at >= week)))
     return profile
+
+
+def category_taste(db: Session, user: User | None, now: datetime) -> dict[str, float]:
+    """M4, search tie-break: how much the user likes each kind of place, scaled so the
+    favourite is 1.0 ("show fewer" goes below 0). Empty when signed out or switched off,
+    so search then ranks exactly as before."""
+    if user is None or not user.personalized_feed:
+        return {}
+    catalogue = {b.id: b for b in db.scalars(
+        select(BusinessProfile).options(selectinload(BusinessProfile.category))
+        .where(BusinessProfile.is_published.is_(True)))}
+    categories = list(db.scalars(select(Category)))
+    profile = build_profile(load_actions(db, user, now, categories), catalogue, now,
+                            user_id=user.id, interests=user.interests or [])
+    top = max((v for v in profile.category.values() if v > 0), default=0.0)
+    if top <= 0:
+        return {slug: -1.0 for slug, v in profile.category.items() if v < 0}
+    return {slug: max(-1.0, v / top) for slug, v in profile.category.items() if v}

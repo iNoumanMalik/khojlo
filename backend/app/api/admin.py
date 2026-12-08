@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import get_current_admin
 from app.core.database import get_db
+from app.models.activity import EventKind, UserEvent
 from app.models.business import BusinessProfile, Offer
 from app.models.campaign import Campaign
 from app.models.chat import (
@@ -61,6 +62,8 @@ from app.schemas.admin import (
     AdminUserRow,
     BusinessPage,
     DayCount,
+    FeedRowStats,
+    FeedStatsOut,
     FlagOut,
     FlagPage,
     NoteIn,
@@ -386,6 +389,48 @@ def overview(db: Session = Depends(get_db)) -> OverviewOut:
         daily=daily,
         recent=[action_out(a, titles) for a in recent],
     )
+
+
+# ─────────────── Module 10: the Home feed, by row ───────────────
+FEED_ROWS = {
+    "featured": "Featured find", "for_you": "For you", "because_you_saved": "Because you saved…",
+    "new_near_you": "New near you", "trending": "Trending this week", "nearby": "Nearby",
+    "more_for_you": "More for you",
+}
+
+
+@router.get("/feed", response_model=FeedStatsOut, summary="Home feed: shown and opened, by row")
+def feed_stats(days: int = Query(default=RECENT_DAYS, ge=1, le=90),
+               db: Session = Depends(get_db)) -> FeedStatsOut:
+    """Counts only, never who did what (SEC-11). Impressions are logged by the server when
+    /feed answers; taps by the app, with the row they came from."""
+    since = _now() - timedelta(days=days)
+    counts: dict[tuple[str, EventKind], int] = {
+        (surface, kind): n for surface, kind, n in db.execute(
+            select(UserEvent.surface, UserEvent.kind, func.count(UserEvent.id))
+            .where(UserEvent.created_at >= since,
+                   UserEvent.kind.in_([EventKind.impression, EventKind.tap]),
+                   UserEvent.surface.in_(list(FEED_ROWS)))
+            .group_by(UserEvent.surface, UserEvent.kind))
+    }
+    rows = []
+    for key, title in FEED_ROWS.items():
+        shown = counts.get((key, EventKind.impression), 0)
+        opened = counts.get((key, EventKind.tap), 0)
+        if shown or opened:
+            rows.append(FeedRowStats(key=key, title=title, shown=shown, opened=opened,
+                                     rate=round(opened / shown, 4) if shown else 0.0))
+    choices = dict(db.execute(
+        select(UserEvent.kind, func.count(UserEvent.id))
+        .where(UserEvent.created_at >= since,
+               UserEvent.kind.in_([EventKind.hide, EventKind.less_category]))
+        .group_by(UserEvent.kind)).all())
+    on = db.scalar(select(func.count()).select_from(User).where(
+        User.personalized_feed.is_(True))) or 0
+    total = db.scalar(select(func.count()).select_from(User)) or 0
+    return FeedStatsOut(days=days, rows=rows, users_on=on, users_off=total - on,
+                        hidden=choices.get(EventKind.hide, 0),
+                        show_fewer=choices.get(EventKind.less_category, 0))
 
 
 # ─────────────── businesses and verification (FR-14, UC-12, Algorithm 9) ───────────────

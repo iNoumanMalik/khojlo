@@ -18,6 +18,10 @@ class AdminRepository {
   Future<AdminOverview> overview() async =>
       AdminOverview.fromJson(_map(await _dio.get('/admin/overview')));
 
+  /// Module 10: Home feed rows, shown and opened (counts only).
+  Future<FeedStats> feedStats({int days = 7}) async =>
+      FeedStats.fromJson(_map(await _dio.get('/admin/feed', queryParameters: {'days': days})));
+
   // ── businesses and verification (FR-14, UC-12) ──
   Future<Paged<AdminBusinessBrief>> businesses(
       {String status = 'all', String q = '', int limit = 30, int offset = 0}) async {

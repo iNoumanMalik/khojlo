@@ -58,9 +58,13 @@ class FoldedText:
 class SearchContext:
     """Scratch space shared by the strategies and the ranker during one search."""
 
-    def __init__(self, criteria: SearchCriteria, now: datetime):
+    def __init__(self, criteria: SearchCriteria, now: datetime,
+                 taste: dict[str, float] | None = None):
         self.criteria = criteria
         self.now = now
+        # Module 10 (M4): category slug → how much the searcher likes it (−1..1). Only a
+        # tie-break after relevance and "new" (see ranking.py); empty for most searches.
+        self.taste = taste or {}
         self._text: dict[int, FoldedText] = {}
         self._distance: dict[int, float | None] = {}
         self._open: dict[int, bool | None] = {}

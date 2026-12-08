@@ -1,7 +1,7 @@
 import random
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,7 @@ from app.models.business import BusinessProfile
 from app.models.user import User
 from app.api.promotions import feed_banners
 from app.schemas.business import BusinessCard
-from app.schemas.feed import FeedResponse, FeedSection
+from app.schemas.feed import FeedResponse, FeedSection, WhyFactor, WhyResponse
 from app.services import promotion_service as ps
 from app.services.business_service import card_load_options, to_card
 from app.services.hours import to_local
@@ -122,6 +122,27 @@ def more_for_you(
     feed = recs.build(db, user, now=datetime.now(timezone.utc), origin=origin, seed=seed)
     start = page * recs.MORE_PAGE
     return _cards(feed, feed.more[start:start + recs.MORE_PAGE], origin, reasons=True)
+
+
+@router.get("/why/{business_id}", response_model=WhyResponse)
+def why(
+    business_id: int,
+    lat: float | None = Query(default=None),
+    lng: float | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> WhyResponse:
+    """Module 10 (FR-34): why this business is in the feed, as the parts of its score.
+    Uses only what the feed already uses; nothing is sent anywhere else (SEC-10, SEC-11)."""
+    origin = (lat, lng) if lat is not None and lng is not None else None
+    found = recs.explain(db, user, business_id, now=datetime.now(timezone.utc), origin=origin)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Business not found")
+    factors = [WhyFactor(key=k, label=label, detail=detail, points=points)
+               for k, label, detail, points in found.factors]
+    return WhyResponse(business_id=business_id, reason=found.reason,
+                       personalized=found.personalized,
+                       score=round(sum(f.points for f in factors), 1), factors=factors)
 
 
 @router.get("/surprise", response_model=list[dict])
