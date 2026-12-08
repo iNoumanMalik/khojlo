@@ -1,8 +1,39 @@
-# Khojlo
+<p align="center">
+  <img src="docs/brand/banners/khojlo-social-1200x630-cream.png" alt="Khojlo" width="640">
+</p>
+
+<h1 align="center">Khojlo</h1>
+
+<p align="center">
+  <img alt="Modules" src="https://img.shields.io/badge/modules-10%2F10%20built-1D6D5A?style=for-the-badge">
+  <img alt="Backend tests" src="https://img.shields.io/badge/backend%20tests-465%20passing-1D6D5A?style=for-the-badge&logo=pytest&logoColor=white">
+  <img alt="App tests" src="https://img.shields.io/badge/app%20tests-192%20passing-1D6D5A?style=for-the-badge&logo=flutter&logoColor=white">
+  <img alt="flutter analyze" src="https://img.shields.io/badge/flutter%20analyze-0%20issues-1D6D5A?style=for-the-badge">
+</p>
+
+<p align="center">
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47%2B-2B2620?style=flat-square&logo=flutter&logoColor=02569B">
+  <img alt="Dart" src="https://img.shields.io/badge/Dart-3.13%2B-2B2620?style=flat-square&logo=dart&logoColor=0175C2">
+  <img alt="Riverpod" src="https://img.shields.io/badge/Riverpod-2.6-2B2620?style=flat-square">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-2B2620?style=flat-square&logo=fastapi&logoColor=009688">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.14-2B2620?style=flat-square&logo=python&logoColor=FFD43B">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Supabase-2B2620?style=flat-square&logo=postgresql&logoColor=4169E1">
+  <img alt="SQLAlchemy" src="https://img.shields.io/badge/SQLAlchemy-Alembic-2B2620?style=flat-square&logo=sqlalchemy&logoColor=D71F00">
+</p>
+
+<p align="center">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%C2%B7%20iOS%20%C2%B7%20Web-E3A73D?style=flat-square">
+  <img alt="Maps" src="https://img.shields.io/badge/maps-MapLibre%20%2B%20OpenStreetMap-E3A73D?style=flat-square&logo=openstreetmap&logoColor=white">
+  <img alt="Push" src="https://img.shields.io/badge/push-Firebase-E3A73D?style=flat-square&logo=firebase&logoColor=white">
+  <img alt="Kai" src="https://img.shields.io/badge/Kai-grounded%20AI%20assistant-7A3350?style=flat-square">
+  <img alt="Feed" src="https://img.shields.io/badge/feed-explainable%20ranking-7A3350?style=flat-square">
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/iNoumanMalik/khojlo/dev?style=flat-square&color=7A3350&label=last%20commit%20(dev)">
+</p>
 
 An AI‑powered platform to discover, promote, and connect local businesses and customers.
 Khojlo surfaces the new, the unusual and the underrated — before everyone else finds them.
-This repository is working towards the **60% evaluation** of the Final Year Project.
+All ten modules are built; the repository is working towards the **final (100%) evaluation** of
+the Final Year Project.
 
 - **Frontend:** Flutter + Riverpod (`frontend/`)
 - **Backend:** FastAPI + PostgreSQL (`backend/`)
@@ -13,9 +44,9 @@ This repository is working towards the **60% evaluation** of the Final Year Proj
 ## Scope
 
 Per `docs/development_roadmap/implementation_plan.md`, Modules 1–4 were built **production‑ready**
-(full frontend + backend + validation + state + DB) for the 30% evaluation, and Modules 5, 6, 8
-and 9 followed for the 60% evaluation. The rest are **high‑fidelity prototypes** (UI‑complete, navigable,
-mock data) until their phase.
+(full frontend + backend + validation + state + DB) for the 30% evaluation, Modules 5, 6, 8 and 9
+for the 60% evaluation, and Modules 7 and 10 since. Each module's decisions, design and tests are in
+its record under `docs/development_roadmap/` (index: `docs/README.md`).
 
 | Module | Status |
 | --- | --- |
@@ -25,10 +56,10 @@ mock data) until their phase.
 | 4. Search / Filter / Compare | ✅ Production |
 | 5. Reviews & Ratings | ✅ Production |
 | 6. Maps & Location | ✅ Production |
-| 7. AI Chatbot (Kai) | 🎨 Prototype (100%) |
+| 7. AI Chatbot (Kai) | ✅ Production (general Kai, "Ask Kai about this place", owner notes; free LLM providers, answers only from the database) |
 | 8. Admin & Moderation | ✅ Production (automatic verification, reports, rule-based flags); AI flagging at 100% |
 | 9. Chat & Messaging | ✅ Production |
-| 10. AI Personalization | 🎨 Folded into Home + prototypes (100%) |
+| 10. AI Personalization | ✅ Production (ranked Home feed with a reason on each card, "Not interested", "Why am I seeing this?", Account › Your feed) |
 
 ## Design system
 
@@ -60,7 +91,9 @@ uvicorn app.main:app --reload        # http://localhost:8000  (Swagger at /docs)
 ```
 
 Seeded logins (password `password123`): `owner@khojlo.app`, `customer@khojlo.app`,
-`admin@khojlo.app`, plus demo reviewers such as `ayesha.khan@khojlo.app` (Module 5).
+`admin@khojlo.app`, the Module 10 personas `maryam@khojlo.app` (likes cafés and bakeries) and
+`danish@khojlo.app` (likes tailors and clothing), plus demo reviewers such as
+`ayesha.khan@khojlo.app` (Module 5).
 
 > `python -m app.db.seed` is safe on the shared team database: it adds missing demo accounts
 > and businesses and refreshes the demo owner's catalogue businesses, but never deletes a
@@ -76,8 +109,25 @@ on another, both against the **same** backend. Open a business → **Message**, 
 tab updates instantly with "typing…", "Seen" and a badge. The seed adds three demo conversations.
 Push notifications need Firebase keys: see the manual steps in
 `docs/development_roadmap/module9_chat_and_push_plan.md`. Before a demo,
-`python -m app.jobs.trending_digest` sends everyone a "Trending in …" notification. Run the API
-as one process (no `--workers`), because live chat events are kept in memory.
+`python -m app.jobs.trending_digest` sends everyone a "Trending in …" notification (with the
+personalised feed on, the place is picked for each person by the Module 10 ranking). Run the API
+as one process (no `--workers`), because live chat events, Kai's limits and the sign-in limits
+are kept in memory.
+
+Module 10 demo (personalised feed): sign in as `maryam@khojlo.app` on one device and
+`danish@khojlo.app` on another. Home ranks the same businesses differently for each, and every
+card says why ("Because you like cafés", "New this week · 1.2 km"). Tap **⋯** (or long-press) on a
+card for **Why am I seeing this?** (every part of the score as bars), **Not interested** or **Show
+fewer**, each with Undo. Scroll down for the endless **More for you** list. **Account → Your feed**
+turns personalisation off or clears the activity it learned from. As the admin, the overview's
+**Home feed** card shows how often each row is opened. The ranking is a weighted, explainable score
+(no AI model); its offline test is `python -m evals.recs.run` (simulated users, about 10 seconds, no
+keys). Details: `docs/development_roadmap/module10_personalization_plan.md`.
+
+Module 7 demo (Kai): with at least one AI provider key in `backend/.env` (see
+`docs/team_setup.md`), open **Explore → Ask Kai for ideas**, or **Ask Kai about this place** on a
+business page. Kai answers only from Khojlo's database and shows the businesses it means as cards.
+Without a key, Kai says it is not set up. Details: `docs/development_roadmap/module7_kai_plan.md`.
 
 Offers & campaigns demo: open **Home** to see the campaign banners (Weekend Food Festival,
 Grand Opening, Winter Special), tap one for its offers, and look for the **Active promotion** badge
@@ -113,11 +163,14 @@ each card.
 `backend/secrets/firebase-service-account.json` and set `GOOGLE_APPLICATION_CREDENTIALS` in
 `backend/.env`; without it, push is off and everything else works.
 
-Run the API tests (in‑memory SQLite, no Postgres needed):
+Run the API tests (in‑memory SQLite, no Postgres needed, about 4 minutes):
 
 ```bash
 cd backend && source .venv/bin/activate && pytest
 ```
+
+Daily clean-up jobs, for a cron after deployment: `python -m app.jobs.kai_purge` (Kai chats older
+than 30 days) and `python -m app.jobs.activity_purge` (feed activity older than 90 days).
 
 ## Running the frontend
 
