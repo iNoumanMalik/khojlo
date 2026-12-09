@@ -1,6 +1,6 @@
 # Module 8: Admin and Moderation — Plan and Implementation Record
 
-Status: **implemented for the 60% evaluation** (30 Sep 2026): Tier 1 and Tier 2 below. The AI classifier and the Trust Score (Tier 3) are planned for 100%.
+Status: **implemented for the 60% evaluation** (30 Sep 2026): Tier 1 and Tier 2 below. Tier 3 (the Trust Score and the rest of trust and safety) is planned in [module8_trust_safety_plan.md](module8_trust_safety_plan.md) (10 Dec 2026).
 
 Module 8 covers SRS FR-14, FR-15, FR-19, UC-12, SEC-2 and SEC-3, and the SRS v1.2 additions FR-26 to FR-30 and UC-16 to UC-18. The 60% slide lists it as "Admin moderation panel". It answers `docs/requirements/document_review.md` decisions 1, 5 and 8; decision 7 (Trust Score) is still open.
 
@@ -160,11 +160,10 @@ Running the real app found three problems, all fixed and covered by tests:
 ## Limits and follow-ups
 
 - **Storefront photos on the web:** browsers without a camera open a file picker, so the "taken in the app" guarantee holds on Android only.
-- **At 60%, nobody checks the storefront photo automatically.** Admins can spot-check the week's verifications under **Verification → Recently verified**. At 100% the AI classifier checks that the sign matches the name.
-- **Tier 3 at 100%:**
-  - AI risk scoring for listings, reviews, offers and photos: Claude through the official `anthropic` SDK, with structured outputs, behind the same interface as the rules, and off without a key.
-  - The Trust Score (decision 7).
-  - Appeals and reporter credibility.
+- **At 60%, nobody checks the storefront photo automatically.** Admins can spot-check the week's verifications under **Verification → Recently verified**. The 100% plan doesn't add an automatic check (see Tier 3).
+- **Tier 3 at 100%:** planned in [module8_trust_safety_plan.md](module8_trust_safety_plan.md) (10 Dec 2026, not built yet). It covers the Trust Score (decision 7), appeals and reporter credibility, plus proof of visit, trust-weighted ratings, a brand registry, an honest "New", Urdu-aware rules, review-ring detection and a red-team eval.
+  - **Replaced:** AI risk scoring with Claude through the official `anthropic` SDK (decision 4). Only free LLM providers are used now (CO-12), so an optional second opinion on borderline public text reuses Kai's provider chain (`backend/app/services/llm/`). It comes after 15 Dec, and stays only if it beats the rules on the red-team eval.
+  - **Not planned:** an AI check that the storefront sign matches the name. Admins keep spot-checking.
 
 ## SDD additions (ready to paste into the Word file)
 

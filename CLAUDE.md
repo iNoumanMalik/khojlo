@@ -57,6 +57,10 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   (`/feed/why/{id}`), time of day (`recs/daypart.py`), a taste tie-break in search, the trending push
   via the scorer, and the admin "Home feed" card (`/admin/feed`). Demo personas: `maryam@khojlo.app` (cafés) and
   `danish@khojlo.app` (tailors). The "New" abuse rule plugs into `trust_factor()` only.
+- **Trust and safety (Module 8 at 100%):** planned 10 Dec 2026, not built. Plan and decisions in
+  `docs/development_roadmap/module8_trust_safety_plan.md` (the 60% build is in `module8_admin_moderation_plan.md`).
+  Any LLM use goes through Kai's free chain, after 15 Dec. The proposed SRS v1.6 IDs (FR-35, BR-25, SEC-12,
+  UC-19 onwards) are provisional: re-check before use.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 
