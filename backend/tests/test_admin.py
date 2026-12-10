@@ -58,7 +58,7 @@ def test_admins_edit_businesses_only_through_the_audited_panel(client, admin, bu
 # ─────────────── reported reviews ───────────────
 def write_review(client, headers, business_id, rating=1, comment="Rude staff, cold food"):
     r = client.post(f"{P}/businesses/{business_id}/reviews", headers=headers,
-                    json={"rating": rating, "comment": comment})
+                    json={"pledge": True, "rating": rating, "comment": comment})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 

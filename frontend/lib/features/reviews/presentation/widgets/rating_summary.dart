@@ -235,6 +235,9 @@ class ReviewSummaryCard extends StatelessWidget {
                     : '${summary.count} review${summary.count == 1 ? '' : 's'}',
                 style: AppType.mono(size: 10.5, color: AppColors.inkA(0.55)),
               ),
+              if (summary.visited > 0)
+                Text('${summary.visited} visited',
+                    style: AppType.mono(size: 10.5, color: AppColors.inkA(0.55))),
               if (summary.count > 0)
                 TextButton(
                   key: const Key('rating-info'),
@@ -285,6 +288,11 @@ Future<void> showRatingInfo(BuildContext context, ReviewSummary summary) {
           Text(
               'Every review counts. Reviews from accounts with a track record count for more, '
               'so a few brand-new accounts can’t push a rating up or down.',
+              style: body),
+          const SizedBox(height: 10),
+          Text(
+              'A review marked “Visited” is by someone who checked in at the shop. It counts '
+              'for half as much again.',
               style: body),
           const SizedBox(height: 10),
           Text(

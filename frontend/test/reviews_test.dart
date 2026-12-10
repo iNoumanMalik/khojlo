@@ -77,7 +77,11 @@ class FakeReviews extends ReviewsRepository {
 
   @override
   Future<Review> create(int businessId,
-      {required int rating, String comment = '', List<String> photos = const []}) async {
+      {required int rating,
+      required bool pledge,
+      String comment = '',
+      List<String> photos = const []}) async {
+    expect(pledge, isTrue);
     created.add((rating: rating, comment: comment));
     myReview = review(99, rating: rating, comment: comment, mine: true, name: 'Ali C.');
     return myReview!;
@@ -298,6 +302,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Good'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Great pour over  ');
+      await tester.tap(find.text('Post review'));
+      await tester.pump();
+      expect(find.text('Please tick the box to post your review.'), findsOneWidget);
+      expect(repo.created, isEmpty); // the pledge is never assumed (BR-28)
+      await tester.tap(find.byKey(const Key('review-pledge')));
+      await tester.pump();
       await tester.tap(find.text('Post review'));
       await settle(tester);
 

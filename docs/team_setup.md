@@ -34,6 +34,7 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY`, `COHERE_API_KEY`, `OPENROUTER_API_KEY` (and optionally `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`) | Yes, if they run Kai | Keys for the AI assistant (Module 7). One is enough; a provider without a key is skipped. Signup links are in `.env.example`. `KAI_PROVIDERS` sets the order (default `groq,cerebras,groq-fast,cloudflare,gemini,cohere,openrouter`; `groq-fast` is a second Groq model on the same key, with its own free quota). Free tiers are small, so more keys means fewer "Kai is busy" answers. Mistral works only after picking its free "Experiment" plan, and DeepSeek is paid (it needs credit), so both are left out of the default order: add them to `KAI_PROVIDERS` yourself. Each person uses their own keys. |
 | `GOOGLE_MAPS_SERVER_KEY` | Only with `GEOCODING_PROVIDER=google` | Address lookup uses free OpenStreetMap services by default and needs no key. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | No: the default path is already right | Points to the Firebase key file below. |
+| `REVIEW_MIN_ACCOUNT_HOURS`, `REVIEW_DAILY_LIMIT` | No | Review limits (Module 8): 24 hours and 5 a day. Set the first to 0 to sign up and review at once in a demo. |
 | Everything else | No | Safe defaults are already in the template. |
 
 ## `backend/secrets/firebase-service-account.json`

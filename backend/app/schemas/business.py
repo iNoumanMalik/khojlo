@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.business import DealType
+from app.schemas.check_in import CheckInOut
 from app.schemas.media import PhotoOut
 
 # Upper bound for any PKR amount we accept (a sanity limit, not a business rule).
@@ -347,6 +348,12 @@ class BusinessDetail(BusinessCard):
     is_owner: bool = False
     # "We removed reviews on this page that broke our rules" (shown for 30 days).
     reviews_removed: bool = False
+    # ── Module 8 R2: what people who checked in at the shop say (FR-35) ──
+    # "hours", "prices", "location": at least two trusted visitors said it's right.
+    confirmed_by_visitors: list[str] = Field(default_factory=list)
+    last_confirmed_open: date | None = None
+    # The viewer's own check-in today, if they made one.
+    my_check_in: CheckInOut | None = None
     # Why the listing is held, for its owner only.
     held_reason: str = ""
 

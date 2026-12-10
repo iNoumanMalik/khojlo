@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.check_ins import check_in_out
 from app.api.deps import get_current_owner, get_current_user, get_optional_user
 from app.core.database import get_db
 from app.models.business import (
@@ -41,6 +42,7 @@ from app.services.business_service import (
     set_business_photos,
     to_card,
 )
+from app.services import check_in_service as visits
 from app.services import hold_service as hold
 from app.services import moderation_rules as rules
 from app.services import trust_service as ts
@@ -148,6 +150,9 @@ def create_business(
 
 # The storefront photo shows these, so changing one needs a new photo (Module 8).
 IDENTITY_FIELDS = ("name", "address", "latitude", "longitude")
+# What visitors confirm (FR-35): changing one starts its count again.
+CONFIRMED_FIELDS = {"prices": ("price_level", "price_min", "price_max"),
+                    "location": ("address", "latitude", "longitude")}
 
 
 @router.patch("/{business_id}", response_model=BusinessDetail)
@@ -169,7 +174,8 @@ def update_business(
     if changes.get("is_published") and b.held_at is not None:
         # Fixing what was flagged releases it, so only the switch itself is ignored.
         changes.pop("is_published")
-    before = {f: getattr(b, f) for f in IDENTITY_FIELDS}
+    before = {f: getattr(b, f)
+              for f in (*IDENTITY_FIELDS, *(f for fs in CONFIRMED_FIELDS.values() for f in fs))}
     for field, value in changes.items():
         setattr(b, field, value)
     # Cross-field rules are checked on the merged record, since a patch may send one side.
@@ -190,6 +196,8 @@ def update_business(
     jobs = []
     if any(getattr(b, f) != before[f] for f in IDENTITY_FIELDS):
         jobs += vs.identity_changed(db, b)
+    visits.forget_answers(db, b, *(detail for detail, fields in CONFIRMED_FIELDS.items()
+                                   if any(getattr(b, f) != before[f] for f in fields)))
     jobs += _moderate(db, b)
     db.commit()
     db.refresh(b)
@@ -229,7 +237,13 @@ def replace_hours(
 ) -> BusinessDetail:
     """Replace the weekly opening hours (an empty list clears them)."""
     b = _get_owned(db, business_id, owner)
+    def week() -> set[tuple]:
+        return {(h.day_of_week, h.is_closed, h.opens, h.closes) for h in b.hours}
+
+    before = week()
     b.hours = [OpeningHours(**h.model_dump()) for h in payload.hours]
+    if week() != before:
+        visits.forget_answers(db, b, "hours")
     db.flush()
     jobs = vs.refresh(db, b)
     db.commit()
@@ -276,6 +290,7 @@ def _reload(db: Session, business_id: int) -> BusinessProfile:
 def _detail(db: Session, b: BusinessProfile, viewer: User | None) -> BusinessDetail:
     card = to_card(b)
     today = local_today()
+    seen = visits.visitor_view(db, b, viewer)
     return BusinessDetail(
         **card.model_dump(),
         description=b.description,
@@ -292,6 +307,9 @@ def _detail(db: Session, b: BusinessProfile, viewer: User | None) -> BusinessDet
         is_saved=is_saved_by(db, b.id, viewer.id) if viewer else False,
         is_owner=viewer is not None and b.owner_id == viewer.id,
         reviews_removed=ts.alert_is_on(b),
+        confirmed_by_visitors=seen.confirmed,
+        last_confirmed_open=seen.last_open,
+        my_check_in=check_in_out(seen.today) if seen.today else None,
         held_reason=b.held_reason if viewer is not None and b.owner_id == viewer.id else "",
     )
 

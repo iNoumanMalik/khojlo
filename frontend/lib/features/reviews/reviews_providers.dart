@@ -29,6 +29,7 @@ class ReviewsState {
     this.total = 0,
     this.mine,
     this.canReview = false,
+    this.reviewWait,
     this.isOwner = false,
     this.sort = ReviewSort.relevant,
     this.stars = const {},
@@ -43,6 +44,7 @@ class ReviewsState {
   final int total;
   final Review? mine;
   final bool canReview;
+  final String? reviewWait;
   final bool isOwner;
   final ReviewSort sort;
   final Set<int> stars;
@@ -71,6 +73,7 @@ class ReviewsState {
         total: page?.total ?? total,
         mine: mine != null ? mine() : (page != null ? page.mine : this.mine),
         canReview: page?.canReview ?? canReview,
+        reviewWait: page != null ? page.reviewWait : reviewWait,
         isOwner: page?.isOwner ?? isOwner,
         sort: sort ?? this.sort,
         stars: stars ?? this.stars,
@@ -229,9 +232,11 @@ class ReviewActions {
     required int rating,
     required String comment,
     required List<String> photos,
+    bool pledge = false,
   }) async {
     final saved = existing == null
-        ? await _repo.create(businessId, rating: rating, comment: comment, photos: photos)
+        ? await _repo.create(businessId,
+            rating: rating, comment: comment, photos: photos, pledge: pledge)
         : await _repo.update(existing.id, rating: rating, comment: comment, photos: photos);
     _changed();
     return saved;

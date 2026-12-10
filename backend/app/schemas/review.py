@@ -48,6 +48,8 @@ class ReviewOut(BaseModel):
     created_at: datetime
     # Set when the author edited it ("edited").
     updated_at: datetime | None = None
+    # The writer checked in at the shop in the 30 days before (FR-35).
+    visited: bool = False
     helpful_count: int = 0
     owner_reply: OwnerReply | None = None
     # About the viewer:
@@ -69,6 +71,8 @@ class ReviewSummary(BaseModel):
     # Reviews per star, keys "1"…"5".
     distribution: dict[int, int]
     with_photos: int = 0
+    # How many came from people who checked in at the shop.
+    visited: int = 0
     # Only for the business's owner: reviews still waiting for a reply.
     unreplied: int | None = None
 
@@ -85,6 +89,8 @@ class ReviewPage(BaseModel):
     mine: ReviewOut | None = None
     # Whether the viewer may write a review now (signed in, not the owner, none yet).
     can_review: bool = False
+    # Why a signed-in customer can't write one yet (BR-28), in words for the app to show.
+    review_wait: str | None = None
     # The viewer owns the business, so they can reply.
     is_owner: bool = False
 
@@ -94,6 +100,8 @@ class ReviewCreate(BaseModel):
     comment: str = Field(default="", max_length=MAX_COMMENT)
     # Keys from POST /media, in display order.
     photos: list[str] = Field(default_factory=list, max_length=MAX_PHOTOS)
+    # "Nobody paid me or gave me a discount for this review" (BR-28). Must be ticked.
+    pledge: bool = False
 
 
 class ReviewUpdate(BaseModel):

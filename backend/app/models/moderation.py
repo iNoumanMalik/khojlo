@@ -135,6 +135,7 @@ class FlagLabel(str, enum.Enum):
     duplicate = "duplicate"
     impersonation = "impersonation"  # posing as Khojlo or as a well-known brand
     hate = "hate"  # faith or sect hate, blasphemy accusations
+    closed = "closed"  # visitors say it shut for good
     doxxing = "doxxing"  # someone's CNIC or private phone number
     false_claim = "false_claim"
 

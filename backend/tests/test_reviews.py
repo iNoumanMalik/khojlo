@@ -45,7 +45,7 @@ def ali(client):
 
 def write(client, headers, business_id, rating=5, comment="Lovely place", **extra):
     return client.post(f"{P}/businesses/{business_id}/reviews", headers=headers,
-                       json={"rating": rating, "comment": comment, **extra})
+                       json={"pledge": True, "rating": rating, "comment": comment, **extra})
 
 
 def page(client, business_id, headers=None, **params):
@@ -112,7 +112,7 @@ def test_owners_cannot_review_their_own_business(client, business, owner):
 
 
 def test_reviewing_needs_an_account_and_a_published_business(client, business, ali):
-    assert client.post(f"{P}/businesses/{business}/reviews", json={"rating": 5}).status_code == 401
+    assert client.post(f"{P}/businesses/{business}/reviews", json={"pledge": True, "rating": 5}).status_code == 401
     db = TestingSessionLocal()
     db.get(BusinessProfile, business).is_published = False
     db.commit()

@@ -104,7 +104,11 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
     for (final p in widget.existing?.photos ?? const <Photo>[]) _PhotoSlot.uploaded(p),
   ];
   bool _saving = false;
+  // Never ticked for them (BR-28).
+  bool _pledge = false;
   String? _error;
+
+  static const _pledgeFirst = 'Please tick the box to post your review.';
 
   bool get _editing => widget.existing != null;
 
@@ -149,6 +153,10 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
       setState(() => _error = 'Pick a star rating first.');
       return;
     }
+    if (!_editing && !_pledge) {
+      setState(() => _error = _pledgeFirst);
+      return;
+    }
     if (_photos.any((s) => s.uploading)) {
       setState(() => _error = 'Wait for your photos to finish uploading.');
       return;
@@ -168,6 +176,7 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
             rating: _rating,
             comment: _comment.text.trim(),
             photos: [for (final s in _photos) s.photo!.key],
+            pledge: _pledge,
           );
       if (mounted) Navigator.of(context).pop(saved);
     } catch (e) {
@@ -221,6 +230,23 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
             onRemove: (slot) => setState(() => _photos.remove(slot)),
             onRetry: _upload,
           ),
+          if (!_editing) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              key: const Key('review-pledge'),
+              value: _pledge,
+              onChanged: (v) => setState(() {
+                _pledge = v ?? false;
+                if (_error == _pledgeFirst) _error = null;
+              }),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeColor: AppColors.emerald,
+              title: Text('Nobody paid me or gave me a discount for this review.',
+                  style: AppType.sans(size: 13, height: 1.35)),
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Row(

@@ -22,6 +22,7 @@ import '../../promotions/presentation/widgets/promo_widgets.dart';
 import '../../reviews/presentation/business_reviews_section.dart';
 import '../../reviews/reviews_providers.dart';
 import '../../search/compare_controller.dart';
+import '../../visits/presentation/visit_card.dart';
 import '../data/discovery_repository.dart';
 import '../discovery_providers.dart';
 
@@ -393,6 +394,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                 ],
               ),
             ),
+            VisitCard(business: b),
             const SizedBox(height: 24),
             if (b.heldReason.isNotEmpty)
               _notice('held-notice', Icons.hourglass_top_rounded, AppColors.gold,
@@ -400,6 +402,9 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
             if (b.reviewsRemoved)
               _notice('reviews-removed', Icons.info_outline_rounded, AppColors.inkA(0.5),
                   'We removed reviews on this page that broke our rules.'),
+            if (b.visitorsSay.isNotEmpty)
+              _notice('visitors-say', Icons.where_to_vote_rounded, AppColors.emerald,
+                  b.visitorsSay),
             if (b.activeCampaign != null) _campaignStrip(b),
             if (b.offers.isNotEmpty) _offers(b),
             // The cover is already the hero, so the gallery appears once there's more.

@@ -18,6 +18,7 @@ from app.core.security import (
     verify_google_id_token,
     verify_password,
 )
+from app.core.throwaway_emails import is_throwaway
 from app.models.otp import OtpPurpose
 from app.models.user import User, UserRole
 from app.schemas.auth import (
@@ -56,6 +57,11 @@ def register(
     if exists:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
+        )
+    if is_throwaway(payload.email):  # BR-28
+        raise HTTPException(
+            status_code=422,
+            detail="Please use your own email address. Temporary ones can’t be used here.",
         )
     require_current_privacy_policy(payload.privacy_policy_version)
     user = User(

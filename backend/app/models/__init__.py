@@ -15,6 +15,7 @@ from app.models.chat import (
     ConversationReportStatus,
     Message,
 )
+from app.models.check_in import CheckIn
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
 from app.models.kai import KaiConversation, KaiMessage
 from app.models.media import BusinessPhoto, Media
@@ -68,6 +69,7 @@ __all__ = [
     "SavedList",
     "SavedBusiness",
     "BusinessView",
+    "CheckIn",
     "Review",
     "ReviewPhoto",
     "ReviewVote",

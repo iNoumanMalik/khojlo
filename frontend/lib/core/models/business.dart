@@ -412,6 +412,21 @@ class CampaignRef {
       : null;
 }
 
+/// "I'm here": a visit to a business (Module 8 R2, FR-35).
+class CheckIn {
+  const CheckIn({required this.id, this.answered = false});
+  final int id;
+
+  /// They've said whether the page was right.
+  final bool answered;
+
+  factory CheckIn.fromJson(Map<String, dynamic> j) =>
+      CheckIn(id: j['id'] as int, answered: j['answered'] as bool? ?? false);
+
+  static CheckIn? maybe(Object? j) =>
+      j is Map<String, dynamic> ? CheckIn.fromJson(j) : null;
+}
+
 class BusinessDetail extends BusinessCard {
   const BusinessDetail({
     required super.id,
@@ -452,6 +467,9 @@ class BusinessDetail extends BusinessCard {
     this.isOwner = false,
     this.reviewsRemoved = false,
     this.heldReason = '',
+    this.confirmedByVisitors = const [],
+    this.lastConfirmedOpen,
+    this.myCheckIn,
   });
 
   final String description;
@@ -480,6 +498,29 @@ class BusinessDetail extends BusinessCard {
 
   /// Why the listing is on hold, for its owner only; empty when it isn't.
   final String heldReason;
+
+  /// Module 8 R2: what people who checked in here say is right: "hours", "prices",
+  /// "location".
+  final List<String> confirmedByVisitors;
+  final DateTime? lastConfirmedOpen;
+
+  /// The viewer's own check-in today, if they made one.
+  final CheckIn? myCheckIn;
+
+  /// "Visitors confirmed the hours and prices · open on 12 Dec", or empty.
+  String get visitorsSay {
+    final names = [
+      for (final d in confirmedByVisitors)
+        switch (d) { 'hours' => 'opening hours', 'location' => 'place on the map', _ => d }
+    ];
+    final what = names.length < 2
+        ? names.join()
+        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    return [
+      if (what.isNotEmpty) 'Confirmed by visitors: $what.',
+      if (lastConfirmedOpen != null) 'Last confirmed open on ${shortDate(lastConfirmedOpen!)}.',
+    ].join(' ');
+  }
 
   factory BusinessDetail.fromJson(Map<String, dynamic> j) {
     final card = BusinessCard.fromJson(j);
@@ -530,6 +571,9 @@ class BusinessDetail extends BusinessCard {
       isOwner: j['is_owner'] as bool? ?? false,
       reviewsRemoved: j['reviews_removed'] as bool? ?? false,
       heldReason: j['held_reason'] as String? ?? '',
+      confirmedByVisitors: (j['confirmed_by_visitors'] as List?)?.cast<String>() ?? const [],
+      lastConfirmedOpen: DateTime.tryParse(j['last_confirmed_open'] as String? ?? ''),
+      myCheckIn: CheckIn.maybe(j['my_check_in']),
       hours: (j['hours'] as List?)
               ?.map((e) => OpeningHours.fromJson(e as Map<String, dynamic>))
               .toList() ??

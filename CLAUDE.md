@@ -69,9 +69,16 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   (`review_service.weighted_rating`), review rings (`ring_service.py`), admin trust card (`trust_metrics.py`), on-device
   chat tip (`chat/safety_tip.dart`). After changing a rule run `python -m evals.moderation.run`: the number to quote is
   the **fresh set (36%)**, never the tuned 100%; don't tune rules to `FRESH` or `BLIND`. Jobs:
-  `python -m app.jobs.rating_refresh` (daily). AI never removes content; private chats are never scanned (SEC-5). Next
-  (R2): honest "New", check-ins, strikes, appeals, review limits; reserved IDs FR-35, FR-38, BR-27 to BR-29, SEC-12,
-  SEC-13, UC-19, UC-20. Any LLM use goes through Kai's free chain, after 15 Dec.
+  `python -m app.jobs.rating_refresh` (daily). AI never removes content; private chats are never scanned (SEC-5). Any LLM
+  use goes through Kai's free chain, after 15 Dec.
+- **Module 8, R2:** record in `docs/development_roadmap/module8_r2_plan.md`; SRS v1.7. On branch
+  `feature/module8-trust-safety-r2`. **Run it on the `khojlo_r2` database, never `khojlo_ai`** (the demo's, which `.env`
+  points at): put `DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_r2` before each command. Merge into `dev` before 15 Dec
+  only if everything passes on 13 Dec. Stage 1 built 11 Dec (FR-35, BR-28, SEC-12, UC-20): "I'm here" check-ins on
+  Android (`check_in_service.py`, `frontend/lib/features/visits/`; the coordinates are never stored), "Visited" reviews
+  (1.5 times), visitors confirming details, review limits (`REVIEW_MIN_ACCOUNT_HOURS`, 0 for a live demo). Left:
+  stage 2 (honest "New"), 3 (catch cheats), 4 (strikes, appeals); reserved IDs FR-38, BR-27, BR-29, SEC-13, UC-19.
+  Tests on PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_r2_test pytest`.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 

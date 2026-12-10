@@ -178,7 +178,8 @@ cd backend && source .venv/bin/activate && pytest
 ```
 
 Daily clean-up jobs, for a cron after deployment: `python -m app.jobs.kai_purge` (Kai chats older
-than 30 days), `python -m app.jobs.activity_purge` (feed activity older than 90 days) and
+than 30 days), `python -m app.jobs.activity_purge` (feed activity and check-ins older
+than 90 days) and
 `python -m app.jobs.rating_refresh` (ratings, because a reviewer's trust grows with time; run it
 once after deploying Module 8's trust and safety too).
 

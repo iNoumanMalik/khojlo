@@ -55,6 +55,10 @@ class Review(Base):
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     # Set while it's hidden automatically, waiting for an admin (BR-26).
     held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The writer had checked in at the shop in the 30 days before (FR-35): "Visited".
+    visited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # When they ticked "Nobody paid me for this review" (BR-28). None: before it was asked.
+    pledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Denormalised count of helpful votes, for the "Most helpful" sort.
     helpful_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     # The business owner's public reply (one per review).

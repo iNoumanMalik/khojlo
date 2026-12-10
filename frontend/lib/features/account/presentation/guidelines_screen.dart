@@ -82,6 +82,12 @@ class GuidelinesScreen extends StatelessWidget {
                         'for 30 days. Anyone could have posted them, so that isn’t a mark '
                         'against the business.',
                         style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
+                    const SizedBox(height: 8),
+                    Text(
+                        '“Visited” means the reviewer tapped “I’m here” at the shop. To keep '
+                        'fakes out, a new account waits a day before its first review, and '
+                        'nobody may be paid or given a discount for one.',
+                        style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
                     const SizedBox(height: 14),
                     Text('THE VERIFIED BADGE', style: AppType.label()),
                     const SizedBox(height: 10),

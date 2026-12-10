@@ -9,6 +9,7 @@ import '../reviews_providers.dart';
 import 'review_flows.dart';
 import 'widgets/rating_summary.dart';
 import 'widgets/review_card.dart';
+import 'widgets/review_wait_note.dart';
 
 /// The route to a business's full reviews list.
 String reviewsRoute(int businessId, String businessName) =>
@@ -106,7 +107,9 @@ class BusinessReviewsSection extends ConsumerWidget {
                 tone: ButtonTone.emerald,
                 onTap: () =>
                     openWriteReview(context, businessId: businessId, businessName: businessName),
-              ),
+              )
+            else if (page.reviewWait != null)
+              ReviewWaitNote(page.reviewWait!),
           ],
         ],
       ),

@@ -9,9 +9,16 @@ import 'location_rationale.dart';
 
 /// A device position (WGS84).
 class LocationFix {
-  const LocationFix(this.latitude, this.longitude);
+  const LocationFix(this.latitude, this.longitude,
+      {this.accuracy, this.isMocked = false});
   final double latitude;
   final double longitude;
+
+  /// How far off it might be, in metres; null when the device didn't say.
+  final double? accuracy;
+
+  /// Android says another app is making the position up.
+  final bool isMocked;
 
   @override
   String toString() =>
@@ -62,7 +69,7 @@ class LocationService {
   ///
   /// With [prompt] false this never shows a permission dialog — it only reads a location
   /// the user already allowed. [fresh] skips the cached last-known position (used when an
-  /// owner pins their business, where accuracy matters).
+  /// owner pins their business or a visitor checks in, where accuracy matters).
   Future<LocationResult> locate({bool prompt = false, bool fresh = false}) async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
@@ -104,7 +111,8 @@ class LocationService {
       ).timeout(fixTimeout);
       return LocationResult(
         LocationStatus.available,
-        LocationFix(position.latitude, position.longitude),
+        LocationFix(position.latitude, position.longitude,
+            accuracy: position.accuracy, isMocked: position.isMocked),
       );
     } on LocationServiceDisabledException {
       return const LocationResult(LocationStatus.serviceDisabled);

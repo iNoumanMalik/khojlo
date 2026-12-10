@@ -14,7 +14,7 @@ from app.services.recs import daypart
 from app.services.recs.profile import TasteProfile, as_utc
 from app.services.recs.scorer import FRESH_FULL_DAYS, Scored
 
-VERBS = {"save": "saved", "review_good": "liked", "chat": "messaged", "call": "called",
+VERBS = {"save": "saved", "review_good": "liked", "visit": "visited", "chat": "messaged", "call": "called",
          "directions": "visited", "share": "shared", "dwell": "checked out",
          "view": "checked out"}
 EXPLORE = "Something different to try"

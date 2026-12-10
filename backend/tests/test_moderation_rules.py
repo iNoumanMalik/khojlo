@@ -79,7 +79,7 @@ def business(client, owner):
 def test_a_spam_review_is_flagged_and_stays_visible(client, business):
     ali = make_user(client, "ali@khojlo.app", name="Ali Raza")
     r = client.post(f"{P}/businesses/{business['id']}/reviews", headers=ali,
-                    json={"rating": 5, "comment": "Cheap likes at www.likes4u.pk"})
+                    json={"pledge": True, "rating": 5, "comment": "Cheap likes at www.likes4u.pk"})
     assert r.status_code == 201
     review_id = r.json()["id"]
     [flag] = flags(target_type="review")

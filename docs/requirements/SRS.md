@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) for Khojlo
 
-**Version 1.6 (working draft)**
+**Version 1.7 (working draft)**
 COMSATS University Islamabad, Abbottabad Campus
 Bachelor of Science in Software Engineering (2023–2027)
 
@@ -12,7 +12,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 
 **Supervisor:** Muhammad Tariq Baloch
 
-> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, in version 1.5 **(v1.5)**, and in version 1.6 **(v1.6)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
+> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, in version 1.5 **(v1.5)**, in version 1.6 **(v1.6)**, and in version 1.7 **(v1.7)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
 
 ## Revision History
 
@@ -26,6 +26,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Nouman Khan | 6 Dec 2026 | Module 7, the AI assistant "Kai" as built: CO-6 read plainly (facts about businesses come only from database rows the assistant looks up), CO-12 (language-model providers), FR-13 and UC-8 detail, owner Kai notes (FR-33), 30-day chat retention (BR-23), and what is sent to the AI providers (SEC-10). See [module7_kai_plan.md](../development_roadmap/module7_kai_plan.md). | 1.4 |
 | Nouman Khan | 8 Dec 2026 | Module 10, the personalised feed as built: FR-22 detail (a weighted, explainable score with a reason on each card, time of day, and a personal tie-break in search; no AI model), FR-21 (a personal trending notification), feed controls with "Why am I seeing this?" (FR-34), a fair share for new and less-known businesses (BR-24), and how feed activity is stored and protected (SEC-11). See [module10_personalization_plan.md](../development_roadmap/module10_personalization_plan.md). | 1.5 |
 | Nouman Khan | 10 Dec 2026 | Module 8 trust and safety, first part as built: trust-weighted ratings and fake-review groups (FR-36), brand look-alikes (FR-37), chat safety tips (FR-39), trust decides reach (BR-25), and the few cases where content is hidden before an admin looks (BR-26). FR-35, FR-38, BR-27 to BR-29, SEC-12, SEC-13, UC-19 and UC-20 are reserved for the second part. See [module8_trust_safety_plan.md](../development_roadmap/module8_trust_safety_plan.md). | 1.6 |
+| Nouman Khan | 11 Dec 2026 | Module 8 trust and safety, second part, stage 1 as built: check-ins as proof of a visit, with "Visited" reviews and details confirmed by visitors (FR-35, UC-20), limits on new reviews (BR-28), and how check-ins are stored (SEC-12). SEC-7, FR-6 and UC-7 point to them. FR-38, BR-27, BR-29, SEC-13 and UC-19 stay reserved. See [module8_r2_plan.md](../development_roadmap/module8_r2_plan.md). | 1.7 |
 
 ## Application Evaluation History
 
@@ -103,6 +104,7 @@ The requirements for the Khojlo system were identified using the Use Case Modeli
 - The Admin is connected to Login, as UC-1 lists the Admin as an actor.
 - The "User" actor is renamed **Customer**, matching the use case tables, and the "Googel Maps API" typo is fixed.
 - **(v1.2)** New use case **Report Content** (Customer and Business Owner), which feeds Manage Content. Manage Content, Manage Users and Monitor System now have tables (UC-16 to UC-18).
+- **(v1.7)** New use case **Check In at a Business** (Customer, UC-20).
 
 ### 3.1 Use Case Descriptions
 
@@ -216,8 +218,8 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 | Postconditions | Review stored. |
 | Normal Flow | 1. Open review<br>2. Enter rating/comment<br>3. Submit<br>4. Save |
 | Alternative Flows | Edit review |
-| Exceptions | Invalid review |
-| Business Rules | One review per business |
+| Exceptions | Invalid review **(v1.7:** a new account, or too many reviews today**)** |
+| Business Rules | One review per business **(v1.7:** BR-28**)** |
 | Assumptions | Customer visited |
 
 **Table 3.1.8**
@@ -398,6 +400,22 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 | Business Rules | BR-20 |
 | Assumptions | — |
 
+**Table 3.1.20 (v1.7)**
+
+| Use Case ID | UC-20 |
+|---|---|
+| Use Case Name | Check In at a Business |
+| Actors | Customer |
+| Description | Prove a visit, and say whether the business's page is right. |
+| Trigger | Tap "I'm here" on a business's page in the Android app. |
+| Preconditions | Logged in; the business has a map pin. |
+| Postconditions | The visit is recorded, without the customer's location. |
+| Normal Flow | 1. Tap "I'm here"<br>2. Allow location<br>3. The system checks the customer is at the pin<br>4. Say whether everything on the page was right |
+| Alternative Flows | Skip the question |
+| Exceptions | Too far away; location unclear or made up; own business; no map pin; ten visits already today; too far from the last visit for the time passed |
+| Business Rules | SEC-12 |
+| Assumptions | — |
+
 ## 4. Functional Requirements
 
 The functional requirements describe the services and functions that the Khojlo system shall provide to its users. These requirements are organized according to the major features of the system. Requirements added in version 1.1 keep new numbers (FR-16 onwards), so existing references to FR-1 to FR-15 stay valid.
@@ -542,7 +560,7 @@ Users can leave reviews, submit ratings, and save favorite businesses for quick 
 | Requirement | The user shall be able to submit ratings and reviews. |
 | Source | User |
 | Rationale | Support transparency and trust. |
-| Business Rule | BR-4 One review per business per user |
+| Business Rule | BR-4 One review per business per user **(v1.7:** BR-28**)** |
 | Dependencies | FR-2 |
 | Priority | High |
 
@@ -826,9 +844,23 @@ Administrative functions for verifying business profiles and moderating platform
 | Dependencies | FR-8, FR-27 |
 | Priority | High |
 
+**Table 4.6.10 (v1.7)**
+
+| Identifier | FR-35 |
+|---|---|
+| Title | Proof of Visit |
+| Requirement | In the Android app, a customer shall be able to check in at a business when their device is within 150 m of its map pin. A review written within 30 days after a check-in shall show "Visited" and count one and a half times in the rating (FR-36). After a check-in the customer may say whether the hours, prices and place on the map were right, or that it has closed for good. When at least two trusted visitors in 60 days agree, the page shall say "Confirmed by visitors" and when it was last confirmed open; if they say it has closed, the system shall flag the listing for an admin. A change by the owner to one of those details starts its count again. |
+| Source | Customer |
+| Rationale | Show which reviews come from a real visit, and which details can be relied on. |
+| Business Rule | SEC-12. A check-in makes a false visit harder, not impossible |
+| Dependencies | FR-6, FR-12, FR-27, FR-36 |
+| Priority | High |
+
 > **(v1.6) BR-25:** Trust decides reach. Only a business with the Verified badge and enough trust gets the spotlight for new places (BR-24) and may send push notifications (FR-21), including the one announcing a new business. Other listings still appear in search, on the map and in the feed.
 
 > **(v1.6) BR-26:** The exceptions to BR-13 and BR-18. Hidden at once, until an admin decides: hate over religion, blasphemy accusations, and a person's private details (a phone number or CNIC) in a review, a reply or a listing. Held off the app until an admin decides: a listing named like a well-known brand. The person affected is told, and can edit the text; content an admin clears comes back.
+
+> **(v1.7) BR-28:** Limits on new reviews. An account must be at least 24 hours old, may write up to 5 reviews in 24 hours, and can't be opened with a throwaway email address. The writer must confirm that nobody paid them or gave them a discount for the review. Editing a review isn't limited.
 
 ### 4.7 Chat and Messaging (v1.1)
 
@@ -928,11 +960,12 @@ The system shall protect user data and prevent unauthorized access.
 - **SEC-4:** The system shall use secure HTTPS communication (and secure WebSockets, WSS, for real-time features) for all client-server interactions. **(v1.1)**
 - **SEC-5 (v1.1):** A conversation's messages shall be accessible only to its participants, unless a participant reports the conversation for moderation. **(v1.2:** exception added.**)**
 - **SEC-6 (v1.2):** Suspended and banned accounts shall be refused at sign-in and on every request.
-- **SEC-7 (v1.2):** The system shall collect only the personal data a feature needs. The user's device location shall be used only for the request it was sent with and not stored against the user.
+- **SEC-7 (v1.2):** The system shall collect only the personal data a feature needs. The user's device location shall be used only for the request it was sent with and not stored against the user. **(v1.7:** a check-in stores that the user visited a business; see SEC-12.**)**
 - **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working.
 - **SEC-9 (v1.3):** The system shall limit failed sign-in attempts: after five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, and an address with many failures across emails shall be refused as well. Counting failed attempts shall not reveal whether an email has an account.
 - **SEC-10 (v1.4):** The chatbot shall send a language-model provider only the user's typed message and public business data (names, descriptions, prices, hours, offers and visible reviews). It shall never send the user's name, email, phone number, device location, private chats, interests or saved items. The device location is used on the server only to sort by distance. The privacy policy names the providers and says this.
 - **SEC-11 (v1.5):** Feed activity (cards shown, taps, time on a business page, calls, directions, shares and feed choices) shall be recorded only for signed-in users who have the personalised feed on, kept for 90 days and then deleted, and deleted at once when the account is deleted (SEC-8). It shall never be sent to a language-model provider (SEC-10). Business owners and admins see only counts (admins: cards shown and opened per feed row), never who did what. A user can clear it at any time (FR-34). The privacy policy says this.
+- **SEC-12 (v1.7):** A check-in shall store only the user, the business, the time and what the visitor said about the page. The device's coordinates are compared with the business's pin and discarded: never stored, logged or shown. Business owners never see who checked in. Check-ins are deleted after 90 days, and at once with the account (SEC-8).
 
 ### 5.5 Scalability
 
@@ -965,6 +998,6 @@ How the modules in the Feasibility Report map to the use cases and functional re
 | 5 | Reviews and Ratings | UC-7 | FR-6, FR-19 |
 | 6 | Maps and Location Integration | UC-9 | FR-12 |
 | 7 | AI Chatbot Assistance (RAG) | UC-8 | FR-13, FR-33 **(v1.4)** |
-| 8 | Admin and Moderation | UC-12, UC-16, UC-17, UC-18 | FR-14, FR-15, FR-19 (shared with Module 5), FR-26 to FR-30, FR-36, FR-37, FR-39 **(v1.6)** |
+| 8 | Admin and Moderation | UC-12, UC-16, UC-17, UC-18, UC-20 **(v1.7)** | FR-14, FR-15, FR-19 (shared with Module 5), FR-26 to FR-30, FR-36, FR-37, FR-39 **(v1.6)**, FR-35 **(v1.7)** |
 | 9 | Chat and Messaging | UC-13, UC-14 | FR-23, FR-24, FR-25 |
 | 10 | AI Personalization and Recommendation | UC-3 **(v1.5)** | FR-22, FR-34 **(v1.5)** |

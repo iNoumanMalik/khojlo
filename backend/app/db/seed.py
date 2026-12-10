@@ -28,7 +28,9 @@ save, or a business that isn't one of the demo owner's catalogue businesses. It:
   a fake "Khojlo support" chat reported by the owner, and a report about a listing;
 * adds Module 8's trust-and-safety demo, once: four accounts giving the same three
   businesses 5★, a review that leaks someone's phone number in Urdu (hidden at once), and
-  a "Kababjees Express" listing held as a brand look-alike.
+  a "Kababjees Express" listing held as a brand look-alike;
+* adds a few check-ins by the demo reviewers (Module 8 R2) while they have none, so some
+  reviews show "Visited" and their pages say "Confirmed by visitors".
 
 The catalogue is deliberately varied so Module 4 search, filters and comparison have
 something to work with: several Islamabad areas plus Abbottabad (the four tailors mirror
@@ -66,6 +68,7 @@ from app.models.chat import (
     ConversationReportReason,
     Message,
 )
+from app.models.check_in import CheckIn
 from app.models.campaign import Campaign, CampaignOffer, CampaignService, sync_links
 from app.models.activity import EventKind, UserEvent
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
@@ -81,7 +84,8 @@ from app.models.notification import DeviceToken, Notification, NotificationKind
 from app.models.review import ReportReason, Review, ReviewPhoto, ReviewReport, ReviewVote
 from app.models.search import SearchQuery
 from app.models.user import User, UserRole
-from app.services import hold_service, moderation_rules, moderation_service
+from app.services import check_in_service, hold_service, moderation_rules, moderation_service
+from app.services.hours import to_local
 from app.services.media_service import process_image
 from app.services.promotion_service import local_today
 from app.services.review_service import refresh_rating
@@ -573,6 +577,7 @@ class SeedReport:
     views_added: int = 0
     photos_added: int = 0
     activity_added: int = 0
+    visits_added: int = 0
 
     def __str__(self) -> str:
         return (
@@ -584,14 +589,14 @@ class SeedReport:
             f"{self.notifications_added} notifications, "
             f"{self.moderation_added} items for the admin panel, "
             f"{self.views_added} profile views, {self.photos_added} photos, "
-            f"{self.activity_added} feed activity events."
+            f"{self.activity_added} feed activity events, {self.visits_added} check-ins."
         )
 
 
 def reset(db: Session) -> None:
     """Delete every user, business and search. Never run this on a shared database."""
     for model in (
-        ModerationAction, ModerationFlag, BusinessReport,
+        ModerationAction, ModerationFlag, BusinessReport, CheckIn,
         Notification, DeviceToken, ConversationReport, Message, Conversation,
         SearchQuery, BusinessView, SavedBusiness, SavedList, ReviewReport, ReviewVote,
         ReviewPhoto, Review, CampaignService, CampaignOffer, Campaign, Offer, Service,
@@ -1136,6 +1141,35 @@ def _add_trust_demo(db: Session, users: dict[str, User], biz: dict[str, Business
     db.flush()
 
 
+# Where the demo reviewers have checked in, and what the last of them said was wrong.
+VISITED_BUSINESSES = {"Brew & Bloom": set(), "The Reading Room": set(),
+                      "Forno Italiano": {"prices"}}
+
+
+def _add_visit_demo(db: Session, reviewers: list[User], biz: dict[str, BusinessProfile],
+                    now: datetime, report: SeedReport) -> None:
+    """Module 8 R2: up to three reviewers visited each of these before reviewing it. Only
+    while none of them has a check-in."""
+    known = {u.id for u in reviewers if u.is_verified}
+    if db.scalar(select(CheckIn.id).where(CheckIn.user_id.in_(known)).limit(1)) is not None:
+        return
+    for name, wrong in VISITED_BUSINESSES.items():
+        b = biz[name]
+        visitors = [r for r in db.scalars(
+            select(Review).where(Review.business_id == b.id, Review.user_id.in_(known),
+                                 Review.deleted_at.is_(None)).order_by(Review.user_id))][:3]
+        for i, review in enumerate(visitors):
+            at = now - timedelta(days=2 + 3 * i, hours=3)
+            row = CheckIn(user_id=review.user_id, business_id=b.id, day=to_local(at).date(),
+                          created_at=at)
+            db.add(row)
+            check_in_service.answer(db, row, b, wrong if i == 0 and len(visitors) > 2 else set(),
+                                    now=at + timedelta(minutes=2))
+            review.visited = True
+            report.visits_added += 1
+    db.flush()
+
+
 def seed(db: Session, *, now: datetime | None = None) -> SeedReport:
     """Add and refresh the demo data in one transaction (see the module docstring)."""
     now = now or datetime.now(timezone.utc)
@@ -1151,6 +1185,7 @@ def seed(db: Session, *, now: datetime | None = None) -> SeedReport:
     _add_moderation_demo(db, users, reviewers, biz, now, report)
     _add_trust_demo(db, users, biz, cats, now, report)
     _add_view_history(db, biz, now, report)
+    _add_visit_demo(db, reviewers, biz, now, report)
     _refresh_ratings(db)
     _add_saved_lists(db, users[CUSTOMER_EMAIL], biz)
     _add_persona_history(db, users, biz, now, report)

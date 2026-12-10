@@ -36,8 +36,9 @@ Future<bool> explainLocationUse() async {
           Text('Use your location?', style: AppType.serif(size: 22)),
           const SizedBox(height: 6),
           Text(
-            'Khojlo uses it to show places near you and how far away they are. It’s only '
-            'sent while you search or use the map, and never saved to your account.',
+            'Khojlo uses it to show places near you, how far away they are, and to check '
+            'you’re at a shop when you tap “I’m here”. It’s only sent while you use those, '
+            'and never saved to your account.',
             style: AppType.sans(size: 13, height: 1.5, color: AppColors.inkA(0.6)),
           ),
           const SizedBox(height: 6),

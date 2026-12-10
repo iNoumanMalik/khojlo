@@ -10,6 +10,7 @@ import '../../../core/widgets/widgets.dart';
 import '../reviews_providers.dart';
 import 'review_flows.dart';
 import 'review_sheets.dart';
+import 'widgets/review_wait_note.dart';
 import 'widgets/rating_summary.dart';
 import 'widgets/review_card.dart';
 
@@ -129,7 +130,9 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                       icon: Icons.rate_review_outlined,
                       onTap: () => openWriteReview(context,
                           businessId: widget.businessId, businessName: _name),
-                    ),
+                    )
+                  else if (state.reviewWait != null)
+                    ReviewWaitNote(state.reviewWait!),
                   if (state.mine != null) ...[
                     const SizedBox(height: 18),
                     Text('YOUR REVIEW', style: AppType.label()),

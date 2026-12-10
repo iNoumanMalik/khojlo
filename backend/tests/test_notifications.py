@@ -105,7 +105,7 @@ def test_device_registration_is_validated(client, ali):
 def test_owner_is_notified_about_a_new_review(client, business, owner, ali, pushes):
     add_device(client, owner, "owner-phone-token")
     r = client.post(f"{P}/businesses/{business}/reviews", headers=ali,
-                    json={"rating": 5, "comment": "Best chai in F-7"})
+                    json={"pledge": True, "rating": 5, "comment": "Best chai in F-7"})
     assert r.status_code == 201, r.text
 
     [(tokens, message)] = pushes.sent
@@ -122,14 +122,14 @@ def test_owner_is_notified_about_a_new_review(client, business, owner, ali, push
 
 
 def test_a_rating_without_a_comment_still_reads_well(client, business, owner, ali):
-    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"rating": 3})
+    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"pledge": True, "rating": 3})
     assert inbox(client, owner)["items"][0]["body"] == "Ali R. rated you ★★★"
 
 
 def test_reviewer_is_notified_once_about_the_owners_reply(client, business, owner, ali, pushes):
     add_device(client, ali, "ali-phone-token")
     review_id = client.post(f"{P}/businesses/{business}/reviews", headers=ali,
-                            json={"rating": 4, "comment": "Nice"}).json()["id"]
+                            json={"pledge": True, "rating": 4, "comment": "Nice"}).json()["id"]
     client.put(f"{P}/reviews/{review_id}/reply", headers=owner, json={"text": "Thank you, Ali!"})
     client.put(f"{P}/reviews/{review_id}/reply", headers=owner, json={"text": "Thanks, Ali!"})
 
@@ -190,7 +190,7 @@ def test_dead_tokens_are_forgotten_after_a_push(client, business, owner, ali, pu
     add_device(client, owner, "owner-old-phone")
     add_device(client, owner, "owner-new-phone")
     pushes.invalid = {"owner-old-phone"}
-    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"rating": 5})
+    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"pledge": True, "rating": 5})
     assert device_owners() == {"owner-new-phone": "owner@khojlo.app"}
 
 
@@ -202,7 +202,7 @@ def test_settings_default_on_and_turned_off_types_are_skipped(client, business, 
     r = client.put(f"{P}/notifications/preferences", headers=owner, json={"reviews": False})
     assert r.json()["reviews"] is False and r.json()["offers"] is True
 
-    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"rating": 5})
+    client.post(f"{P}/businesses/{business}/reviews", headers=ali, json={"pledge": True, "rating": 5})
     assert pushes.sent == [] and inbox(client, owner)["items"] == []
 
 
@@ -210,7 +210,7 @@ def test_settings_default_on_and_turned_off_types_are_skipped(client, business, 
 def test_list_unread_count_and_marking_read(client, business, owner, ali):
     for name in ("bob", "cara", "dan"):
         reviewer = make_user(client, f"{name}@khojlo.app", name=name.title())
-        client.post(f"{P}/businesses/{business}/reviews", headers=reviewer, json={"rating": 4})
+        client.post(f"{P}/businesses/{business}/reviews", headers=reviewer, json={"pledge": True, "rating": 4})
     page = inbox(client, owner)
     assert (page["total"], page["unread"]) == (3, 3)
     assert [i["body"] for i in page["items"]][0] == "Dan rated you ★★★★"  # newest first
