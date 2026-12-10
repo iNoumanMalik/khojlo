@@ -55,8 +55,8 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
 - **Personalization (Module 10):** record in `docs/development_roadmap/module10_personalization_plan.md`;
   SRS v1.5 (FR-22, FR-34, BR-24, SEC-11). Core built 8 Dec 2026 in `backend/app/services/recs/`: a
   weighted, explainable score plus co-visitation; no ML training, no embeddings, no LLM (SEC-10). Weights
-  live in `scorer.WEIGHTS`; after changing one, run `python -m evals.recs.run` (offline, simulated users,
-  about 10 s) and keep its three checks passing. `user_events` (signed-in only, 90 days, purge:
+  live in `scorer.WEIGHTS`; after changing one, run `python -m evals.recs.run` (offline, about 2 min)
+  and keep its four checks passing; quote only its 20-run averages (better recall, slightly lower nDCG). `user_events` (signed-in only, 90 days, purge:
   `python -m app.jobs.activity_purge`), "not interested" sheet, Account › Your feed (switch and clear),
   1 in 4 "For you" slots for new or less-seen businesses. Extras built 9 Dec: "Why am I seeing this?"
   (`/feed/why/{id}`), time of day (`recs/daypart.py`), a taste tie-break in search, the trending push

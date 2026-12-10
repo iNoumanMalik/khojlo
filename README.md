@@ -121,7 +121,7 @@ card for **Why am I seeing this?** (every part of the score as bars), **Not inte
 fewer**, each with Undo. Scroll down for the endless **More for you** list. **Account → Your feed**
 turns personalisation off or clears the activity it learned from. As the admin, the overview's
 **Home feed** card shows how often each row is opened. The ranking is a weighted, explainable score
-(no AI model); its offline test is `python -m evals.recs.run` (simulated users, about 10 seconds, no
+(no AI model); its offline test is `python -m evals.recs.run` (simulated users, about 2 minutes, no
 keys). Details: `docs/development_roadmap/module10_personalization_plan.md`.
 
 Module 7 demo (Kai): with at least one AI provider key in `backend/.env` (see
