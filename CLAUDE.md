@@ -31,7 +31,7 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
 - **Shared database:** `backend/.env` points at the team's Supabase DB, which can be ahead of `dev`.
   Before adding an alembic migration or SRS IDs, check the DB's `alembic_version` and teammates'
   remote branches, then chain after them.
-- **Few queries:** that DB is in Tokyo, about 0.2 s per query. Load in bulk, never per business;
+- **Few queries:** that DB is in Singapore (moved from Tokyo 11 Dec 2026), about 0.13 s per query. Load in bulk, never per business;
   `tests/test_feed_speed.py` caps Home's count. Numbers shared by everyone can use `core/ttl_cache.py`
   (60 s, plain values only, never one user's data).
 - **Config:** when an `.env` key or config file is added or changed, update `backend/.env.example`

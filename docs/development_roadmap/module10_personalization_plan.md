@@ -352,7 +352,7 @@ push), `test_admin.py` (`/admin/feed` is admin-only); app `personalization_test.
 
 ## Built: a faster Home (11 Dec 2026)
 
-The shared database is in Tokyo, about 0.2 s away, and Home ran 38 queries one after another.
+The shared database was in Tokyo, about 0.2 s away (Singapore since 11 Dec 2026), and Home ran 38 queries one after another.
 It now reads with about 10, and the ranking is unchanged (compared with the old code, per user).
 
 - Each user's signals load in three queries (`profile.load_signals`), co-visits in one, business
