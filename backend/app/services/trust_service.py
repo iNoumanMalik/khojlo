@@ -11,10 +11,11 @@ needed from what's already stored, so there is nothing to keep in step.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.business import BusinessProfile
@@ -64,22 +65,27 @@ ALERT_DAYS = 30
 
 def account_trust(db: Session, user_ids: Iterable[int], now: datetime | None = None
                   ) -> dict[int, float]:
-    """{user id: trust}, in three queries however many accounts there are."""
+    """{user id: trust}, in two queries however many accounts there are."""
     now = now or now_utc()
     ids = set(user_ids)
     if not ids:
         return {}
-    lasted = dict(db.execute(select(Review.user_id, func.count()).where(
-        Review.user_id.in_(ids), Review.deleted_at.is_(None), Review.is_approved.is_(True),
-        Review.created_at <= now - HISTORY_AFTER).group_by(Review.user_id)).all())
-    removed = dict(db.execute(select(Review.user_id, func.count()).where(
-        Review.user_id.in_(ids), Review.is_approved.is_(False), Review.held_at.is_(None),
-    ).group_by(Review.user_id)).all())
-    warned = dict(db.execute(select(ModerationAction.subject_user_id, func.count()).where(
-        ModerationAction.subject_user_id.in_(ids),
-        ModerationAction.action == ActionKind.warn_user,
-        ModerationAction.created_at >= now - WARNING_LASTS,
-    ).group_by(ModerationAction.subject_user_id)).all())
+    history: dict[str, dict[int, int]] = {"lasted": {}, "removed": {}, "warned": {}}
+    for kind, user_id, count in db.execute(union_all(
+        select(literal_column("'lasted'"), Review.user_id, func.count()).where(
+            Review.user_id.in_(ids), Review.deleted_at.is_(None), Review.is_approved.is_(True),
+            Review.created_at <= now - HISTORY_AFTER).group_by(Review.user_id),
+        select(literal_column("'removed'"), Review.user_id, func.count()).where(
+            Review.user_id.in_(ids), Review.is_approved.is_(False), Review.held_at.is_(None),
+        ).group_by(Review.user_id),
+        select(literal_column("'warned'"), ModerationAction.subject_user_id, func.count()).where(
+            ModerationAction.subject_user_id.in_(ids),
+            ModerationAction.action == ActionKind.warn_user,
+            ModerationAction.created_at >= now - WARNING_LASTS,
+        ).group_by(ModerationAction.subject_user_id),
+    )):
+        history[kind][user_id] = count
+    lasted, removed, warned = history["lasted"], history["removed"], history["warned"]
     w = ACCOUNT_WEIGHTS
     out = {}
     for user in db.scalars(select(User).where(User.id.in_(ids))):
@@ -105,34 +111,46 @@ def business_trust(db: Session, businesses: Iterable[BusinessProfile],
     ids = [b.id for b in businesses]
     if not ids:
         return {}
-    reports = db.execute(select(
-        BusinessReport.business_id, BusinessReport.reporter_id, BusinessReport.status,
-    ).where(BusinessReport.business_id.in_(ids), BusinessReport.status.in_(
-        [BusinessReportStatus.open, BusinessReportStatus.actioned]))).all()
-    authors = db.execute(select(Review.business_id, Review.user_id).where(
-        Review.business_id.in_(ids), Review.deleted_at.is_(None),
-        Review.is_approved.is_(True))).all()
-    flagged = set(db.scalars(select(ModerationFlag.business_id).where(
-        ModerationFlag.business_id.in_(ids), ModerationFlag.status == FlagStatus.open,
-        ModerationFlag.target_type.in_([FlagTarget.business, FlagTarget.offer,
-                                        FlagTarget.campaign]))))
-    people = account_trust(db, {b.owner_id for b in businesses}
-                           | {r.reporter_id for r in reports} | {a.user_id for a in authors},
-                           now)
+    # {business id: user ids} for each kind of row, in one query.
+    found: dict[str, dict[int, list[int]]] = {
+        kind: defaultdict(list) for kind in ("author", "open", "upheld", "flag")}
+    for kind, business_id, user_id in db.execute(union_all(
+        select(literal_column("'author'"), Review.business_id, Review.user_id).where(
+            Review.business_id.in_(ids), Review.deleted_at.is_(None),
+            Review.is_approved.is_(True)),
+        select(literal_column("'open'"), BusinessReport.business_id,
+               BusinessReport.reporter_id).where(
+            BusinessReport.business_id.in_(ids),
+            BusinessReport.status == BusinessReportStatus.open),
+        select(literal_column("'upheld'"), BusinessReport.business_id,
+               BusinessReport.reporter_id).where(
+            BusinessReport.business_id.in_(ids),
+            BusinessReport.status == BusinessReportStatus.actioned),
+        select(literal_column("'flag'"), ModerationFlag.business_id,
+               literal_column("0")).where(
+            ModerationFlag.business_id.in_(ids), ModerationFlag.status == FlagStatus.open,
+            ModerationFlag.target_type.in_([FlagTarget.business, FlagTarget.offer,
+                                            FlagTarget.campaign])),
+    )):
+        found[kind][business_id].append(user_id)
+    people = account_trust(db, {b.owner_id for b in businesses}.union(
+        *(users for kind in ("author", "open") for users in found[kind].values())), now)
+
+    def total(kind: str, business_id: int) -> float:
+        return sum(people.get(u, 0.0) for u in found[kind].get(business_id, ()))
+
     w = BUSINESS_WEIGHTS
     out = {}
     for b in businesses:
         trust = w["start"] + w["owner"] * people.get(b.owner_id, 0.0)
         if b.is_verified:
             trust += w["verified"]
-        if sum(people.get(a.user_id, 0.0) for a in authors if a.business_id == b.id) >= 1:
+        if total("author", b.id) >= 1:
             trust += w["reviews"]
-        mine = [r for r in reports if r.business_id == b.id]
-        trust += w["report"] * sum(people.get(r.reporter_id, 0.0) for r in mine
-                                   if r.status == BusinessReportStatus.open)
-        if any(r.status == BusinessReportStatus.actioned for r in mine):
+        trust += w["report"] * total("open", b.id)
+        if b.id in found["upheld"]:
             trust += w["upheld"]
-        if b.id in flagged:
+        if b.id in found["flag"]:
             trust += w["flag"]
         out[b.id] = round(max(0.0, min(1.0, trust)), 3)
     return out

@@ -67,6 +67,21 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 4. App: `cd frontend && flutter pub get && flutter run --dart-define-from-file=dart_defines.json`.
 5. Sign in with a demo account (`customer@khojlo.app` / `owner@khojlo.app`, password `password123`).
 
+## Demo on a local copy of the database
+
+Much faster than the remote database (Home in about 0.02 s instead of 1.6 s), and no internet is
+needed for the data. `.env` stays as it is. From `backend/`, with PostgreSQL installed:
+
+1. Start PostgreSQL: `brew services start postgresql@14`.
+2. Copy the team's database: `python -m app.jobs.local_db`. It only reads the team's database, and
+   rebuilds the local `khojlo_ai` from scratch, so changes made on the copy are lost. Run it
+   again for fresh data.
+3. Start the API on the copy:
+   `DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_ai uvicorn app.main:app`.
+
+To go back, start the API as usual. Sign-in emails, push, Google sign-in, Kai and map tiles still
+need the internet.
+
 ## If something leaks
 
 | What leaked | Do this |

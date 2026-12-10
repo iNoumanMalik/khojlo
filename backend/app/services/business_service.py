@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload, noload, selectinload
+from sqlalchemy.orm import Session, joinedload, lazyload, noload, selectinload
 
 from app.core.config import settings
 from app.models.business import BusinessProfile
@@ -37,11 +37,13 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def card_load_options() -> tuple:
     """Eager-load everything `to_card` touches, avoiding one query per business."""
     return (
-        selectinload(BusinessProfile.category),
+        joinedload(BusinessProfile.category),
         selectinload(BusinessProfile.hours),
         selectinload(BusinessProfile.offers),
-        # Campaigns and their linked offers, for the "Active promotion" badge.
-        selectinload(BusinessProfile.campaigns).selectinload(Campaign.offer_links),
+        # Campaigns and their linked offers, for the "Active promotion" badge. Cards don't
+        # show a campaign's services, so those load only if something asks for them.
+        selectinload(BusinessProfile.campaigns).options(
+            joinedload(Campaign.offer_links), lazyload(Campaign.service_links)),
         selectinload(BusinessProfile.photos),  # media rows join in; their bytes stay deferred
     )
 

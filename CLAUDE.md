@@ -24,6 +24,8 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   zero issues), `flutter test`, `flutter run --dart-define-from-file=dart_defines.json`.
 - Use `material_ui` and `cupertino_ui`, not `package:flutter/material.dart`.
 - Keep both test suites passing. Add tests with every change.
+- Demo: `python -m app.jobs.local_db` copies the shared DB to a local `khojlo_ai` (steps in
+  `docs/team_setup.md`).
 - Don't use the shared Supabase database for manual testing. Use a throwaway SQLite file.
 
 ## Conventions
@@ -31,6 +33,9 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
 - **Shared database:** `backend/.env` points at the team's Supabase DB, which can be ahead of `dev`.
   Before adding an alembic migration or SRS IDs, check the DB's `alembic_version` and teammates'
   remote branches, then chain after them.
+- **Few queries:** that DB is in Singapore (moved from Tokyo 11 Dec 2026), about 0.13 s per query. Load in bulk, never per business;
+  `tests/test_feed_speed.py` caps Home's count. Numbers shared by everyone can use `core/ttl_cache.py`
+  (60 s, plain values only, never one user's data).
 - **Config:** when an `.env` key or config file is added or changed, update `backend/.env.example`
   (same layout as `.env`, placeholders only) and `docs/team_setup.md` in the same change.
 - **Docs:** `docs/requirements/SRS.md` is the editable SRS; mark changes with a version tag such as

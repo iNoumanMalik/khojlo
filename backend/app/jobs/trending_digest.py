@@ -144,12 +144,12 @@ def main(argv: list[str]) -> None:
     db = SessionLocal()
     try:
         picks = run(db, dry_run=dry_run)
+        verb = "Would notify" if dry_run else "Notified"
+        for user, b in picks:
+            print(f"{verb} {user.email}: {b.name} ({b.category.name})")
+        print(f"{verb} {len(picks)} user{'' if len(picks) == 1 else 's'}.")
     finally:
         db.close()
-    verb = "Would notify" if dry_run else "Notified"
-    for user, b in picks:
-        print(f"{verb} {user.email}: {b.name} ({b.category.name})")
-    print(f"{verb} {len(picks)} user{'' if len(picks) == 1 else 's'}.")
 
 
 if __name__ == "__main__":

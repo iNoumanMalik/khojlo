@@ -4,6 +4,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core import ttl_cache
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.privacy import PRIVACY_POLICY_VERSION
@@ -34,6 +35,13 @@ def _schema():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def _no_ttl_cache(monkeypatch):
+    """Home remembers shared numbers for a minute; tests want every change to show at once."""
+    monkeypatch.setattr("app.core.ttl_cache.TTL_SECONDS", 0)
+    ttl_cache.clear()
 
 
 @pytest.fixture(autouse=True)

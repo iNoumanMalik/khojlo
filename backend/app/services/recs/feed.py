@@ -57,6 +57,7 @@ class PersonalFeed:
     reasons: dict[int, str] = field(default_factory=dict)
     feed_id: str = ""
     businesses: list[BusinessProfile] = field(default_factory=list)
+    categories: list[Category] = field(default_factory=list)
 
     @property
     def personalized(self) -> bool:
@@ -201,7 +202,8 @@ def build(db: Session, user: User | None, *, now: datetime,
     reasons.update({s.id: reason(s, profile, names, now) for s in more})
     reasons.update(row_reasons)
     return PersonalFeed(rows=rows, more=more, profile=profile, reasons=reasons,
-                        feed_id=secrets.token_hex(6), businesses=businesses)
+                        feed_id=secrets.token_hex(6), businesses=businesses,
+                        categories=categories)
 
 
 def impressions(feed: PersonalFeed) -> list[tuple[str, int, int]]:

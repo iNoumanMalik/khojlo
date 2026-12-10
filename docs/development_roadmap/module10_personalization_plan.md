@@ -349,3 +349,16 @@ lunchtime; its weight is the smallest in the score for that reason.
 show fewer as a minus, signed out, search tie-break, admin stats), `test_notifications.py` (scorer-based trending
 push), `test_admin.py` (`/admin/feed` is admin-only); app `personalization_test.dart` (the why sheet),
 `moderation_test.dart` (the admin feed card).
+
+## Built: a faster Home (11 Dec 2026)
+
+The shared database was in Tokyo, about 0.2 s away (Singapore since 11 Dec 2026), and Home ran 38 queries one after another.
+It now reads with about 10, and the ranking is unchanged (compared with the old code, per user).
+
+- Each user's signals load in three queries (`profile.load_signals`), co-visits in one, business
+  and account trust in one each. Category counts and campaign banners come from the businesses
+  Home has already loaded.
+- `app/core/ttl_cache.py` remembers popularity and trust scores for 60 seconds, in memory (one
+  worker), and checks for due offer notices at most once a minute. A lost badge, a hold or a
+  suspension still counts at once.
+- `tests/test_feed_speed.py` fails if Home's query count creeps back up.

@@ -1,17 +1,18 @@
 import random
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.categories import categories_with_counts
 from app.api.deps import get_optional_user
+from app.core import ttl_cache
 from app.core.database import get_db
 from app.models.business import BusinessProfile
 from app.models.user import User
 from app.api.promotions import feed_banners
-from app.schemas.business import BusinessCard
+from app.schemas.business import BusinessCard, CategoryOut
 from app.schemas.feed import FeedResponse, FeedSection, WhyFactor, WhyResponse
 from app.services import promotion_service as ps
 from app.services.business_service import card_load_options, to_card
@@ -74,7 +75,7 @@ def get_feed(
     # Scheduled offers and campaigns that have started owe their "it's live" notification.
     # There's no scheduler, so Home (the most visited screen) sends them; the
     # `app.jobs.promotions` job does the same from cron.
-    jobs = ps.due_notices(db, now)
+    jobs = ps.due_notices(db, now) if ttl_cache.due("due_notices") else []
     if jobs:
         db.commit()
         for job in jobs:
@@ -84,7 +85,12 @@ def get_feed(
     feed = recs.build(db, user, now=now, origin=origin, seed=seed)
 
     # Home's chips: only categories with published businesses, so none leads nowhere.
-    categories = [c for c in categories_with_counts(db) if c.business_count]
+    # Counted from what the feed already loaded, as are the campaigns below.
+    counts = Counter(b.category_id for b in feed.businesses)
+    categories = [CategoryOut.model_validate(c).model_copy(update={"business_count": counts[c.id]})
+                  for c in sorted(feed.categories, key=lambda c: (c.sort_order, c.name))
+                  if counts[c.id]]
+    campaigns = [c for b in feed.businesses for c in b.campaigns]
     sections = [
         FeedSection(key=row.key, title=row.title, layout=row.layout,
                     businesses=_cards(feed, row.items, origin, reasons=row.personal))
@@ -100,7 +106,7 @@ def get_feed(
         headline=headline,
         categories=categories,
         sections=sections,
-        campaigns=feed_banners(db, now, rng=random.Random(seed)),
+        campaigns=feed_banners(campaigns, now, rng=random.Random(seed)),
         feed_id=feed.feed_id,
         personalized=feed.personalized,
         has_more=len(feed.more) > recs.MORE_PAGE,
