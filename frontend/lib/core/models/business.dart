@@ -100,6 +100,7 @@ class BusinessCard {
     this.todayHours,
     this.hasOffer = false,
     this.isNew = false,
+    this.isNewBranch = false,
     this.cover,
     this.categoryLabel,
     this.latitude,
@@ -139,6 +140,9 @@ class BusinessCard {
   /// Joined Khojlo recently (backend `NEW_BUSINESS_DAYS`).
   final bool isNew;
 
+  /// A new branch of an older business: "New branch" instead of "New" (Module 8 R2).
+  final bool isNewBranch;
+
   /// The main photo, shown on every card. null → the tone gradient.
   final Photo? cover;
 
@@ -164,6 +168,9 @@ class BusinessCard {
     final p = GeoPoint(latitude!, longitude!);
     return p.isValid ? p : null;
   }
+
+  /// The badge for a new place, or empty.
+  String get newLabel => isNew ? 'New' : isNewBranch ? 'New branch' : '';
 
   String? get typeLabel => categoryLabel ?? categoryName;
 
@@ -210,6 +217,7 @@ class BusinessCard {
         todayHours: j['today_hours'] as String?,
         hasOffer: j['has_offer'] as bool? ?? false,
         isNew: j['is_new'] as bool? ?? false,
+        isNewBranch: j['is_new_branch'] as bool? ?? false,
         cover: Photo.maybe(j['cover']),
         categoryLabel: j['category_label'] as String?,
         latitude: (j['latitude'] as num?)?.toDouble(),
@@ -448,6 +456,7 @@ class BusinessDetail extends BusinessCard {
     super.todayHours,
     super.hasOffer,
     super.isNew,
+    super.isNewBranch,
     super.cover,
     super.categoryLabel,
     super.latitude,
@@ -470,9 +479,20 @@ class BusinessDetail extends BusinessCard {
     this.confirmedByVisitors = const [],
     this.lastConfirmedOpen,
     this.myCheckIn,
+    this.openedOn,
+    this.isBranch = false,
+    this.ownerClaims = const [],
   });
 
   final String description;
+
+  // ── Module 8 R2: honest listings ──
+  /// When it opened, if its owner said.
+  final DateTime? openedOn;
+  final bool isBranch;
+
+  /// "Halal certified": what the listing says about itself that Khojlo hasn't checked.
+  final List<String> ownerClaims;
 
   /// The owner's short public notes (delivery, payments, packages). Kai reads them too.
   final String kaiNotes;
@@ -544,6 +564,7 @@ class BusinessDetail extends BusinessCard {
       todayHours: card.todayHours,
       hasOffer: card.hasOffer,
       isNew: card.isNew,
+      isNewBranch: card.isNewBranch,
       cover: card.cover,
       categoryLabel: card.categoryLabel,
       latitude: card.latitude,
@@ -574,6 +595,9 @@ class BusinessDetail extends BusinessCard {
       confirmedByVisitors: (j['confirmed_by_visitors'] as List?)?.cast<String>() ?? const [],
       lastConfirmedOpen: DateTime.tryParse(j['last_confirmed_open'] as String? ?? ''),
       myCheckIn: CheckIn.maybe(j['my_check_in']),
+      openedOn: DateTime.tryParse(j['opened_on'] as String? ?? ''),
+      isBranch: j['is_branch'] as bool? ?? false,
+      ownerClaims: (j['owner_claims'] as List?)?.cast<String>() ?? const [],
       hours: (j['hours'] as List?)
               ?.map((e) => OpeningHours.fromJson(e as Map<String, dynamic>))
               .toList() ??

@@ -11,6 +11,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../maps/presentation/location_picker_screen.dart';
+import '../../../promotions/presentation/widgets/editor_parts.dart' show DateField, SwitchRow;
 import '../../business_providers.dart';
 import '../../data/business_repository.dart';
 
@@ -43,6 +44,64 @@ class PriceTierSelector extends StatelessWidget {
                       size: 14, color: value == p ? Colors.white : AppColors.ink)),
             ),
           ),
+      ],
+    );
+  }
+}
+
+// ─────────────── honest "New" (Module 8 R2) ───────────────
+
+/// When the place opened and whether it's a branch. Both optional: they only decide
+/// whether it may show "New".
+class OpeningFields extends StatelessWidget {
+  const OpeningFields({
+    super.key,
+    required this.openedOn,
+    required this.isBranch,
+    required this.onOpenedOn,
+    required this.onBranch,
+  });
+  final DateTime? openedOn;
+  final bool isBranch;
+  final ValueChanged<DateTime?> onOpenedOn;
+  final ValueChanged<bool> onBranch;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('WHEN DID YOU OPEN? · OPTIONAL', style: AppType.label()),
+        const SizedBox(height: 4),
+        Text('Places that opened in the last 30 days are shown as New.',
+            style: AppType.sans(size: 12.5, color: AppColors.inkA(0.5))),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: DateField(
+              key: const Key('opened-on'),
+              label: 'Opened on',
+              value: openedOn,
+              first: DateTime(1900),
+              last: DateTime(today.year, today.month, today.day),
+              onPicked: onOpenedOn,
+            ),
+          ),
+          if (openedOn != null)
+            IconButton(
+              tooltip: 'Clear the date',
+              icon: Icon(Icons.close_rounded, size: 18, color: AppColors.inkA(0.5)),
+              onPressed: () => onOpenedOn(null),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        SwitchRow(
+          key: const Key('is-branch'),
+          title: 'This is a branch of an existing business',
+          value: isBranch,
+          onChanged: onBranch,
+        ),
       ],
     );
   }

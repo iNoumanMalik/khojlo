@@ -60,7 +60,7 @@ class GuidelinesScreen extends StatelessWidget {
                         text: 'Reported content stays up until Khojlo’s team decides. The '
                             'exceptions are hidden while we look: hate over religion, '
                             'someone’s personal details, and a listing named like a '
-                            'well-known brand. A moderator can read a conversation only '
+                            'well-known brand or like one we took down. A moderator can read a conversation only '
                             'after someone in it reports it.'),
                     const _Step(
                         n: '3',
@@ -87,6 +87,23 @@ class GuidelinesScreen extends StatelessWidget {
                         '“Visited” means the reviewer tapped “I’m here” at the shop. To keep '
                         'fakes out, a new account waits a day before its first review, and '
                         'nobody may be paid or given a discount for one.',
+                        style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
+                    const SizedBox(height: 14),
+                    Text('“NEW” PLACES', style: AppType.label()),
+                    const SizedBox(height: 10),
+                    Text(
+                        '“New” is for businesses that opened in the last 30 days. A branch of '
+                        'an older business shows “New branch”, and deleting a listing to add '
+                        'it again doesn’t make it new. If one isn’t, report it.',
+                        style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
+                    const SizedBox(height: 14),
+                    Text('MESSAGES FROM KHOJLO', style: AppType.label()),
+                    const SizedBox(height: 10),
+                    Text(
+                        'Official notices come in your notifications or by email, never in a '
+                        'chat. Khojlo never asks for your code, and never charges for the '
+                        'Verified badge. Nobody else may use Khojlo’s name, or call themselves '
+                        '“official” or “verified”.',
                         style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
                     const SizedBox(height: 14),
                     Text('THE VERIFIED BADGE', style: AppType.label()),

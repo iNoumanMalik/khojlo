@@ -89,6 +89,18 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
         'It’s on Khojlo now. The owner has been told.');
   }
 
+  /// Module 8 R2: whether it may show "New".
+  Future<void> _setNew(bool allowed) async {
+    final note = await showNoteSheet(context,
+        title: allowed ? 'Give “New” back' : 'Take “New” away',
+        hint: allowed ? 'Why? (optional)' : 'How do you know it isn’t new? (optional)',
+        confirmLabel: allowed ? 'Give it back' : 'Take it away',
+        required: false);
+    if (note == null) return;
+    await _run(() => _repo.setNew(widget.businessId, allowed: allowed, note: note),
+        'Done. The owner has been told.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(adminBusinessProvider(widget.businessId));
@@ -154,6 +166,13 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
                   StatusPill(label: 'by ${d.verifiedBy}', color: AppColors.inkA(0.55)),
                 StatusPill(
                     label: b.isPublished ? 'Listed' : 'Not listed', color: AppColors.inkA(0.55)),
+                if (d.isNew) const StatusPill(label: 'New', color: AppColors.gold),
+                if (d.newRevokedAt != null)
+                  StatusPill(label: '“New” taken away', color: AppColors.inkA(0.55)),
+                if (d.isBranch) StatusPill(label: 'A branch', color: AppColors.inkA(0.55)),
+                if (d.openedOn != null)
+                  StatusPill(
+                      label: 'Opened ${shortDate(d.openedOn!)}', color: AppColors.inkA(0.55)),
                 if (b.reviewCount > 0)
                   StatusPill(
                       label: '${b.rating.toStringAsFixed(1)} ★ · ${b.reviewCount} reviews',
@@ -317,6 +336,19 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
             expand: false,
             tone: AppColors.plum,
             onTap: _busy ? null : () => _decide('revoke')),
+      if (d.isNew)
+        GhostButton(
+            label: 'Take “New” away',
+            small: true,
+            expand: false,
+            tone: AppColors.plum,
+            onTap: _busy ? null : () => _setNew(false)),
+      if (d.newRevokedAt != null)
+        GhostButton(
+            label: 'Give “New” back',
+            small: true,
+            expand: false,
+            onTap: _busy ? null : () => _setNew(true)),
       d.brief.isSuspended
           ? PrimaryButton(
               label: 'Reinstate',

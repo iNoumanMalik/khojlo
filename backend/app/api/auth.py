@@ -37,6 +37,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import UserOut
 from app.services import otp_service, verification_service
+from app.services.reserved_names import person_name_problem, safe_person_name
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -63,6 +64,8 @@ def register(
             status_code=422,
             detail="Please use your own email address. Temporary ones can’t be used here.",
         )
+    if why := person_name_problem(payload.full_name):  # BR-26
+        raise HTTPException(status_code=422, detail=why)
     require_current_privacy_policy(payload.privacy_policy_version)
     user = User(
         email=payload.email,
@@ -155,7 +158,7 @@ def google_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)) -> T
         else:
             user = User(
                 email=email,
-                full_name=claims.get("name") or email.split("@")[0],
+                full_name=safe_person_name(claims.get("name") or email.split("@")[0]),
                 hashed_password=None,
                 google_id=google_id,
                 role=UserRole.customer,

@@ -48,6 +48,7 @@ from app.models.review import (
     ReviewVote,
 )
 from app.models.search import SearchQuery
+from app.models.tombstone import Tombstone, TombstoneReason
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -101,4 +102,6 @@ __all__ = [
     "ActionKind",
     "ModerationReason",
     "VerificationStatus",
+    "Tombstone",
+    "TombstoneReason",
 ]

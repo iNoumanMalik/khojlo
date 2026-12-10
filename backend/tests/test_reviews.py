@@ -157,7 +157,7 @@ def test_deleting_is_soft_and_frees_the_slot(client, business, ali):
 def test_verified_reviewers_come_first_by_default(client, business):
     plain = make_user(client, "plain@khojlo.app", name="Plain Person")
     write(client, plain, business, rating=5, comment="Plain but helpful")
-    verified = make_user(client, "v@khojlo.app", verified=True, name="Vera Verified")
+    verified = make_user(client, "v@khojlo.app", verified=True, name="Vera Visitor")
     write(client, verified, business, rating=3, comment="Verified opinion")
 
     items = page(client, business)["items"]

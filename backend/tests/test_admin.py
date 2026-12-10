@@ -248,7 +248,7 @@ def test_banning_hides_reviews_and_suspends_businesses_and_can_be_lifted(client,
 
 
 def test_admins_cannot_be_acted_on(client, admin):
-    other = make_admin(client, "second-admin@khojlo.app", "Bilal Admin")
+    other = make_admin(client, "second-admin@khojlo.app", "Bilal Noor")
     for target in (user_id(client, admin), user_id(client, other)):
         r = client.post(f"{P}/admin/users/{target}/action", headers=admin,
                         json={"action": "suspend"})
@@ -299,7 +299,7 @@ def test_overview_and_activity(client, admin, owner, business, ali):
                 json={"decision": "uphold", "reason": "spam"})
     log = client.get(f"{P}/admin/actions", headers=admin).json()
     assert log["items"][0]["label"] == "Removed a review"
-    assert log["items"][0]["by"] == "Asma Admin"
+    assert log["items"][0]["by"] == "Asma Noor"
     assert log["items"][0]["target_title"] == "Review of Brew & Bloom"
     assert client.get(f"{P}/admin/overview", headers=admin).json()["recent"][0]["id"] == \
         log["items"][0]["id"]

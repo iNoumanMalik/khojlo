@@ -101,14 +101,29 @@ def campaign_ref(b: BusinessProfile, now: datetime | None = None) -> CampaignRef
     return CampaignRef(id=c.id, name=c.name) if c is not None else None
 
 
-def is_new_business(b: BusinessProfile, now: datetime | None = None) -> bool:
+def _is_recent(b: BusinessProfile, now: datetime | None) -> bool:
+    """It joined Khojlo lately, opened lately (if its owner said when), and nobody took
+    "New" away."""
     created = b.created_at
-    if created is None:
+    if created is None or b.new_revoked_at is not None:
         return False
     if created.tzinfo is None:  # SQLite returns naive datetimes
         created = created.replace(tzinfo=timezone.utc)
     now = now or datetime.now(timezone.utc)
-    return now - created <= timedelta(days=settings.NEW_BUSINESS_DAYS)
+    span = timedelta(days=settings.NEW_BUSINESS_DAYS)
+    return now - created <= span and (
+        b.opened_on is None or local_today(now) - b.opened_on <= span)
+
+
+def is_new_business(b: BusinessProfile, now: datetime | None = None) -> bool:
+    """Whether it's "New" (Module 8 R2, BR-24). The one rule, used by the badge, Home,
+    search, Kai and the "New on Khojlo" push. Each condition can only take "New" away."""
+    return _is_recent(b, now) and not b.is_branch
+
+
+def is_new_branch(b: BusinessProfile, now: datetime | None = None) -> bool:
+    """New, except that it's a branch of something older."""
+    return bool(b.is_branch) and _is_recent(b, now)
 
 
 def to_card(
@@ -141,6 +156,7 @@ def to_card(
         has_offer=has_active_offer(b, now),
         active_campaign=campaign_ref(b, now),
         is_new=is_new_business(b, now),
+        is_new_branch=is_new_branch(b, now),
         cover=photo_out(b.cover),
         category_label=b.category_label,
         latitude=b.latitude,

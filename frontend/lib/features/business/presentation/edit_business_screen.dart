@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../discovery/discovery_providers.dart';
+import '../../promotions/data/promotions_repository.dart' show apiDate;
 import '../business_providers.dart';
 import '../data/business_repository.dart';
 import 'widgets/business_form_fields.dart';
@@ -64,6 +65,8 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
   late String _tier = widget.business.priceLevel;
   late double? _latitude = widget.business.latitude;
   late double? _longitude = widget.business.longitude;
+  late DateTime? _openedOn = widget.business.openedOn;
+  late bool _isBranch = widget.business.isBranch;
   bool _saving = false;
   String? _error;
 
@@ -123,6 +126,8 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
         'price_max': PriceRangeFields.parse(_priceMax),
         'latitude': _latitude,
         'longitude': _longitude,
+        'opened_on': _openedOn == null ? null : apiDate(_openedOn!),
+        'is_branch': _isBranch,
       });
       ref.invalidate(ownerBusinessDetailProvider(id));
       ref.invalidate(businessDetailProvider(id));
@@ -227,6 +232,13 @@ class _EditBusinessFormState extends ConsumerState<_EditBusinessForm> {
                 maxController: _priceMax,
                 onChanged: () => setState(() {}),
                 error: _priceError,
+              ),
+              const SizedBox(height: 24),
+              OpeningFields(
+                openedOn: _openedOn,
+                isBranch: _isBranch,
+                onOpenedOn: (d) => setState(() => _openedOn = d),
+                onBranch: (v) => setState(() => _isBranch = v),
               ),
             ],
           ),

@@ -69,6 +69,11 @@ class AdminRepository {
       AdminBusinessDetail.fromJson(
           _map(await _dio.post('/admin/businesses/$id/release', data: {'note': note})));
 
+  /// Module 8 R2: takes "New" away from a listing that isn't, or gives it back.
+  Future<AdminBusinessDetail> setNew(int id, {required bool allowed, String note = ''}) async =>
+      AdminBusinessDetail.fromJson(_map(await _dio
+          .post('/admin/businesses/$id/new', data: {'allowed': allowed, 'note': note})));
+
   // ── reports (FR-15, FR-19, Algorithm 10) ──
   Future<Paged<ReportItem>> reports(
       {String kind = 'all', String status = 'open', int limit = 50, int offset = 0}) async {

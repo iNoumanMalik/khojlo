@@ -168,7 +168,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
 
   /// Module 8: report the listing. It stays up until an admin decides (BR-13).
   Future<void> _report(BusinessDetail b) async {
-    final result = await showReportBusinessSheet(context, b.name);
+    final result = await showReportBusinessSheet(context, b.name, isNew: b.isNew);
     if (result == null || !mounted) return;
     try {
       await ref.read(discoveryRepositoryProvider).report(b.id, result.$1, note: result.$2);
@@ -297,9 +297,14 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                     children: [
                       Row(
                         children: [
-                          if (b.typeLabel != null)
-                            KhojloBadge(label: b.typeLabel!, tone: BadgeTone.emerald),
-                          const Spacer(),
+                          Expanded(
+                            child: Wrap(spacing: 6, runSpacing: 6, children: [
+                              if (b.typeLabel != null)
+                                KhojloBadge(label: b.typeLabel!, tone: BadgeTone.emerald),
+                              if (b.newLabel.isNotEmpty)
+                                KhojloBadge(label: b.newLabel, tone: BadgeTone.gold),
+                            ]),
+                          ),
                           if (b.isVerified)
                             KhojloBadge(
                                 label: 'Verified', tone: BadgeTone.gold),
@@ -414,7 +419,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 b.description.isEmpty
-                    ? 'A fresh find on Khojlo — one of the newest spots worth your time.'
+                    ? '${b.name} hasn’t written its story yet.'
                     : b.description,
                 style: AppType.sans(
                     size: 14, height: 1.6, color: AppColors.inkA(0.7)),
@@ -431,6 +436,17 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                 ),
               ),
             ],
+            // Module 8 R2 (FR-37): what it says about itself that Khojlo can't check.
+            if (b.ownerClaims.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Text(
+                  'Owner’s claim, not checked by Khojlo: ${b.ownerClaims.join(', ')}',
+                  key: const Key('owner-claims'),
+                  style: AppType.sans(size: 12, height: 1.4, color: AppColors.inkA(0.5))
+                      .copyWith(fontStyle: FontStyle.italic),
+                ),
+              ),
             if (b.services.isNotEmpty) ...[
               _sectionTitle('Services'),
               Padding(

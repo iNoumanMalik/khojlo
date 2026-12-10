@@ -5,7 +5,7 @@
 /// `backend/app/core/privacy.py` together: everyone is then asked to agree again.
 library;
 
-const kPrivacyPolicyVersion = '2026-12-11';
+const kPrivacyPolicyVersion = '2026-12-11b';
 const kPrivacyPolicyEffective = '11 December 2026';
 const kPrivacyContactEmail = 'privacy@khojlo.app';
 
@@ -80,7 +80,8 @@ const kPrivacyPolicy = <PolicySection>[
         'moderator looks. Private chats are never checked this way.',
     'To keep ratings honest: how old your account is, whether your email is verified and '
         'how your earlier reviews held up decide how much your review counts. The score is '
-        'never shown to anyone.',
+        'never shown to anyone. How your past reports turned out decides how much a new one '
+        'counts.',
     'Chat safety tips are worked out on your phone; your messages aren’t sent to us for '
         'this.',
     'We do not sell your data and we do not show advertising.',
@@ -111,10 +112,14 @@ const kPrivacyPolicy = <PolicySection>[
     'Feed activity (taps, time on a page, Call, Directions and Share taps, and what the feed '
         'showed) is kept for 90 days, then deleted. So are check-ins; a review you wrote '
         'after one keeps its “Visited” mark.',
+    'When a business is deleted or suspended we keep a short record for a year, so that a bad '
+        'listing can’t be added again as new: its name, rating and review count, a rough map '
+        'position, and a scrambled form of its phone number. It doesn’t say who owned it.',
     'When you delete your account we permanently remove your profile, photos, businesses, '
         'reviews, votes, saved lists, conversations and messages (for both sides), '
-        'notifications, devices, search history, check-ins and feed activity. Business view counts stay, without any '
-        'link to you. This cannot be undone.',
+        'notifications, devices, search history, check-ins and feed activity. Business view counts and the '
+        'record of a removed business above stay, without any link to you. This cannot be '
+        'undone.',
   ]),
   PolicySection('Your choices', [
     'See and edit your profile from Account › Edit profile.',

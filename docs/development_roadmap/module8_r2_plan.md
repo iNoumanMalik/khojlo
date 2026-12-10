@@ -1,6 +1,6 @@
 # Module 8, R2: the rest of trust and safety — Plan
 
-Status: **stage 1 built 11 Dec 2026** ([what was built](#built-stage-1-11-dec-2026)); stages 2 to 4 not yet. Branch: `feature/module8-trust-safety-r2`.
+Status: **stages 1 and 2 built 11 Dec 2026** ([stage 1](#built-stage-1-11-dec-2026), [stage 2](#built-stage-2-11-dec-2026)); stages 3 and 4 not yet. Branch: `feature/module8-trust-safety-r2`.
 
 R1 (13 features) is built; see [module8_trust_safety_plan.md](module8_trust_safety_plan.md), which also holds the
 decisions (D1 to D11), the threat model and the reasons behind each feature. This file says how the **19 R2 features**
@@ -107,7 +107,7 @@ name gets "Khojlo user" instead of an error. Admin accounts are exempt.
 
 **10. Remember deleted listings** (`tombstones`, 1 year)
 - Written when a listing is deleted (by its owner, or with the account) or suspended: the phone as a keyed hash, name,
-  rough pin (about 150 m), rating, review count, reason.
+  rough pin (about 100 m), rating, review count, reason.
 - A new listing matches on the phone, or on a similar name within 200 m. Match with a **suspended** one: held for an
   admin (added to `HOLD_RULES`). Match with a **deleted** one: not "New", and the admin sees the old rating.
 - Reinstating removes the record. A daily job removes expired ones.
@@ -183,7 +183,7 @@ first.
 | Stage | Adds |
 |---|---|
 | 1 (built) | `check_ins`; `reviews.visited`, `reviews.pledged_at` |
-| 2 | `businesses.opened_on`, `is_branch`, `new_revoked_at`; `tombstones` |
+| 2 (built) | `businesses.opened_on`, `is_branch`, `new_revoked_at`; `tombstones` |
 | 3 | `device_links`; `blocked_identifiers`; `offers.held_at`; `businesses.reviews_paused_until` |
 | 4 | `strikes`; `appeals`; `businesses.reach_blocked_until` |
 
@@ -242,3 +242,29 @@ first.
   the Android app only, never in the browser.
 - **Daily job:** `app.jobs.activity_purge` now deletes old check-ins too.
 - **Tests:** `backend/tests/test_check_ins.py`, `frontend/test/visits_test.dart`.
+
+## Built: stage 2 (11 Dec 2026)
+
+| Feature | Where |
+|---|---|
+| Honest "New" (3) | `business_service.is_new_business`, `is_new_branch`, used by cards, Home's boost and headline, "Why am I seeing this?" and search's newest order; app: `OpeningFields` in `business_form_fields.dart` |
+| Reviews that say it's old (3) | `moderation_rules.LONG_AGO`, the `not_new` flag on the listing |
+| Reserved names (4) | `app/services/reserved_names.py`, checked in `api/auth.py`, `api/users.py`, `api/businesses.py` |
+| Scam warnings (5) | `core/widgets/scam_warning.dart` on the verification and code screens; two Guidelines sections |
+| Remembering removed listings (10) | `app/models/tombstone.py`, `app/services/tombstone_service.py`, the `removed_before` (held) and `listed_before` (not New) flags |
+| Reports (25) | `trust_service.standings`; new reasons; the admin's queue puts reliable reports first |
+| Unchecked claims (26) | `app/services/owner_claims.py`; a line on the business page |
+
+- **Migration:** `a2d5f8c1e6b4`, after `f1b6d3e8a2c7`. It only adds. Run on `khojlo_r2` only.
+- **API:** `POST /admin/businesses/{id}/new` takes "New" away or gives it back. A report of "Not actually new", and the
+  two flags about it, take "New" away when upheld; they never suspend the business.
+- **New key:** `TRUST_HASH_KEY`, optional. Changing it (or `SECRET_KEY`, when it's empty) makes old phone records stop
+  matching.
+- **Doesn't count:** a listing deleted within 24 hours with no reviews (someone fixing a mistake;
+  unless it was held, suspended or not New), and listings that
+  were already there when another one was removed (an owner's other branches).
+- **A review saying "for years" costs nothing by itself:** the badge, the trust score and the reach stay until an admin
+  decides. Otherwise a rival could write one.
+- **Limits:** a cheat with a new phone number, a new name and a new pin isn't matched. Records are only made from now on.
+- **Daily job:** `app.jobs.activity_purge` now deletes expired records too.
+- **Tests:** `backend/tests/test_honest_listings.py`, `frontend/test/honest_listings_test.dart`.

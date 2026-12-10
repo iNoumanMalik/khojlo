@@ -27,6 +27,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Nouman Khan | 8 Dec 2026 | Module 10, the personalised feed as built: FR-22 detail (a weighted, explainable score with a reason on each card, time of day, and a personal tie-break in search; no AI model), FR-21 (a personal trending notification), feed controls with "Why am I seeing this?" (FR-34), a fair share for new and less-known businesses (BR-24), and how feed activity is stored and protected (SEC-11). See [module10_personalization_plan.md](../development_roadmap/module10_personalization_plan.md). | 1.5 |
 | Nouman Khan | 10 Dec 2026 | Module 8 trust and safety, first part as built: trust-weighted ratings and fake-review groups (FR-36), brand look-alikes (FR-37), chat safety tips (FR-39), trust decides reach (BR-25), and the few cases where content is hidden before an admin looks (BR-26). FR-35, FR-38, BR-27 to BR-29, SEC-12, SEC-13, UC-19 and UC-20 are reserved for the second part. See [module8_trust_safety_plan.md](../development_roadmap/module8_trust_safety_plan.md). | 1.6 |
 | Nouman Khan | 11 Dec 2026 | Module 8 trust and safety, second part, stage 1 as built: check-ins as proof of a visit, with "Visited" reviews and details confirmed by visitors (FR-35, UC-20), limits on new reviews (BR-28), and how check-ins are stored (SEC-12). SEC-7, FR-6 and UC-7 point to them. FR-38, BR-27, BR-29, SEC-13 and UC-19 stay reserved. See [module8_r2_plan.md](../development_roadmap/module8_r2_plan.md). | 1.7 |
+| Nouman Khan | 11 Dec 2026 | Module 8 trust and safety, second part, stage 2 as built: what counts as "New", reserved names, unchecked claims and listings that were removed before (FR-37), new report reasons and how much each report counts (FR-19), and records kept after a listing is deleted (SEC-13). BR-24, BR-26, FR-27 and SEC-8 point to them. FR-38, BR-27, BR-29 and UC-19 stay reserved. See [module8_r2_plan.md](../development_roadmap/module8_r2_plan.md). | 1.7 |
 
 ## Application Evaluation History
 
@@ -581,7 +582,7 @@ Users can leave reviews, submit ratings, and save favorite businesses for quick 
 | Identifier | FR-19 |
 |---|---|
 | Title | Report Content |
-| Requirement | The user shall be able to report a review, a conversation they take part in, or a business, giving a reason, for review by an admin. **(v1.2:** was reviews only.**)** |
+| Requirement | The user shall be able to report a review, a conversation they take part in, or a business, giving a reason, for review by an admin. **(v1.2:** was reviews only.**)** **(v1.7:** The reasons include "Not actually new" for a place shown as new, "Pretending to be another business or Khojlo" for a business, and "Threatened a bad review" for a conversation. A report counts for more when the reporter is trusted and their earlier reports were upheld, and for less when they were dismissed; nobody is shown this.**)** |
 | Source | User |
 | Rationale | Give the admin moderation workflow (FR-15, SDD Algorithm 10) its "reported content". |
 | Business Rule | BR-13 Each user can report an item once; reported content stays visible until an admin decides **(v1.6:** except as BR-26 says**)** |
@@ -718,7 +719,7 @@ Core system features including the discovery feed, notifications, personalizatio
 | Dependencies | FR-22 |
 | Priority | Medium |
 
-> **(v1.5) BR-24:** At least one in every four "For you" places goes to a new or less-known business outside the user's two favourite categories, and no more than two places in a row of six share a category. A new business gets a "new" boost for its first 30 days; while it has open reports, the boost is halved. **(v1.6:** the boost and the spotlight follow BR-25 instead.**)**
+> **(v1.5) BR-24:** At least one in every four "For you" places goes to a new or less-known business outside the user's two favourite categories, and no more than two places in a row of six share a category. A new business gets a "new" boost for its first 30 days; while it has open reports, the boost is halved. **(v1.6:** the boost and the spotlight follow BR-25 instead.**)** **(v1.7:** "new" is as FR-37 says.**)**
 
 **Table 4.5.6 (v1.4)**
 
@@ -777,7 +778,7 @@ Administrative functions for verifying business profiles and moderating platform
 | Identifier | FR-27 |
 |---|---|
 | Title | Automatic Flagging |
-| Requirement | The system shall flag likely spam, scams, adult or prohibited content, fake reviews and duplicate listings for an admin to review. **(v1.6:** The checks read English, Roman Urdu and Urdu script, see through dodged spellings, and also cover hate, shared personal details, false claims, brand look-alikes and owners' replies.**)** |
+| Requirement | The system shall flag likely spam, scams, adult or prohibited content, fake reviews and duplicate listings for an admin to review. **(v1.6:** The checks read English, Roman Urdu and Urdu script, see through dodged spellings, and also cover hate, shared personal details, false claims, brand look-alikes and owners' replies.**)** **(v1.7:** also new listings that may not be new, or that were removed before, FR-37.**)** |
 | Source | System |
 | Rationale | Catch problems before anyone reports them (the design's "Spam" section). |
 | Business Rule | BR-18 A flag never hides or changes content by itself **(v1.6:** except as BR-26 says**)**, and private message text is never scanned |
@@ -836,8 +837,8 @@ Administrative functions for verifying business profiles and moderating platform
 
 | Identifier | FR-37 |
 |---|---|
-| Title | Impersonation Check |
-| Requirement | The system shall compare a listing's name with a list of well-known brands, and hold a look-alike off the app until an admin decides. The owner is told why. |
+| Title | Impersonation Check **(v1.7:** Honest Listings and Impersonation Check**)** |
+| Requirement | The system shall compare a listing's name with a list of well-known brands, and hold a look-alike off the app until an admin decides. The owner is told why. **(v1.7:** A business shall be shown as "New" only if it joined Khojlo within 30 days, any opening date its owner gave is within 30 days too, it isn't a branch of an existing business (which shows "New branch" instead) and an admin hasn't taken "New" away. A review saying that a new place has been open for years shall flag it. No name may contain "Khojlo"; a business's may not contain "official" or "verified", nor a person's those or "support" or "admin" (admin accounts excepted). A listing that looks like one deleted in the past year, by its phone number or by a similar name close by, shall not be shown as new, and one that looks like a suspended listing shall be held as well (SEC-13). Claims such as "halal certified" shall be labelled on the business page as the owner's claim, not checked by Khojlo.**)** |
 | Source | System |
 | Rationale | Stop a fake branch of a known brand from cheating customers. |
 | Business Rule | BR-26 |
@@ -858,7 +859,7 @@ Administrative functions for verifying business profiles and moderating platform
 
 > **(v1.6) BR-25:** Trust decides reach. Only a business with the Verified badge and enough trust gets the spotlight for new places (BR-24) and may send push notifications (FR-21), including the one announcing a new business. Other listings still appear in search, on the map and in the feed.
 
-> **(v1.6) BR-26:** The exceptions to BR-13 and BR-18. Hidden at once, until an admin decides: hate over religion, blasphemy accusations, and a person's private details (a phone number or CNIC) in a review, a reply or a listing. Held off the app until an admin decides: a listing named like a well-known brand. The person affected is told, and can edit the text; content an admin clears comes back.
+> **(v1.6) BR-26:** The exceptions to BR-13 and BR-18. Hidden at once, until an admin decides: hate over religion, blasphemy accusations, and a person's private details (a phone number or CNIC) in a review, a reply or a listing. Held off the app until an admin decides: a listing named like a well-known brand **(v1.7:** or one that looks like a listing Khojlo suspended in the past year**)**. The person affected is told, and can edit the text; content an admin clears comes back.
 
 > **(v1.7) BR-28:** Limits on new reviews. An account must be at least 24 hours old, may write up to 5 reviews in 24 hours, and can't be opened with a throwaway email address. The writer must confirm that nobody paid them or gave them a discount for the review. Editing a review isn't limited.
 
@@ -961,11 +962,12 @@ The system shall protect user data and prevent unauthorized access.
 - **SEC-5 (v1.1):** A conversation's messages shall be accessible only to its participants, unless a participant reports the conversation for moderation. **(v1.2:** exception added.**)**
 - **SEC-6 (v1.2):** Suspended and banned accounts shall be refused at sign-in and on every request.
 - **SEC-7 (v1.2):** The system shall collect only the personal data a feature needs. The user's device location shall be used only for the request it was sent with and not stored against the user. **(v1.7:** a check-in stores that the user visited a business; see SEC-12.**)**
-- **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working.
+- **SEC-8 (v1.2):** Deleting an account shall remove the user's personal data from the database immediately, and their existing sessions shall stop working. **(v1.7:** a record of a removed business, with nothing that names its owner, stays for a year; see SEC-13.**)**
 - **SEC-9 (v1.3):** The system shall limit failed sign-in attempts: after five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, and an address with many failures across emails shall be refused as well. Counting failed attempts shall not reveal whether an email has an account.
 - **SEC-10 (v1.4):** The chatbot shall send a language-model provider only the user's typed message and public business data (names, descriptions, prices, hours, offers and visible reviews). It shall never send the user's name, email, phone number, device location, private chats, interests or saved items. The device location is used on the server only to sort by distance. The privacy policy names the providers and says this.
 - **SEC-11 (v1.5):** Feed activity (cards shown, taps, time on a business page, calls, directions, shares and feed choices) shall be recorded only for signed-in users who have the personalised feed on, kept for 90 days and then deleted, and deleted at once when the account is deleted (SEC-8). It shall never be sent to a language-model provider (SEC-10). Business owners and admins see only counts (admins: cards shown and opened per feed row), never who did what. A user can clear it at any time (FR-34). The privacy policy says this.
 - **SEC-12 (v1.7):** A check-in shall store only the user, the business, the time and what the visitor said about the page. The device's coordinates are compared with the business's pin and discarded: never stored, logged or shown. Business owners never see who checked in. Check-ins are deleted after 90 days, and at once with the account (SEC-8).
+- **SEC-13 (v1.7):** When a business is deleted or suspended, the system shall keep only its name, its phone number as a keyed hash, its map pin rounded to about 100 m, its rating and review count, and why and when it was removed, so that adding it again doesn't wipe its history (FR-37). A business deleted within 24 hours of being added, with no reviews and nothing decided against it, leaves no record. The record names no owner, is shown only to admins and only when a new listing matches it, is deleted after a year, and at once if an admin reinstates the business.
 
 ### 5.5 Scalability
 

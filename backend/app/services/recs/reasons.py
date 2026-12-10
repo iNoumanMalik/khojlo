@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 
 from app.core.config import settings
+from app.services.business_service import is_new_business
 from app.services.recs import daypart
 from app.services.recs.profile import TasteProfile, as_utc
 from app.services.recs.scorer import FRESH_FULL_DAYS, Scored
@@ -108,8 +109,12 @@ def _detail(feature: str, s: Scored, profile: TasteProfile, names: Mapping[int, 
         created = as_utc(b.created_at)
         days = max(0, (now - created).days) if created is not None else 0
         if created is None or days >= settings.NEW_BUSINESS_DAYS:
-            return "Opened more than 30 days ago"
-        text = "Opened today" if days == 0 else f"Opened {days} day{'s' if days != 1 else ''} ago"
+            return f"Joined Khojlo more than {settings.NEW_BUSINESS_DAYS} days ago"
+        if not is_new_business(b, now):
+            return ("A new branch, not a new business" if b.is_branch
+                    else "It isn't a new business")
+        text = ("Joined Khojlo today" if days == 0
+                else f"Joined Khojlo {days} day{'s' if days != 1 else ''} ago")
         return text + (" · the new boost waits for the Verified badge" if trust < 1 else "")
     if feature == "near":
         return f"{s.distance_km:.1f} km away" if s.distance_km is not None \

@@ -101,7 +101,7 @@ def test_an_open_report_refers_the_business_to_an_admin(client, sent_emails):
                     json={"decision": "approve"})
     assert r.status_code == 200, r.text
     detail = r.json()
-    assert detail["verification_status"] == "verified" and detail["verified_by"] == "Asma Admin"
+    assert detail["verification_status"] == "verified" and detail["verified_by"] == "Asma Noor"
     assert actions(b["id"]) == [ActionKind.refer, ActionKind.approve]
 
 

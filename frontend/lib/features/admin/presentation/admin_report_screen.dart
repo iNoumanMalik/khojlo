@@ -36,7 +36,7 @@ class _AdminReportScreenState extends ConsumerState<AdminReportScreen> {
     final result = await showResolutionSheet(
       context,
       title: 'Decide on this ${widget.kind.label.toLowerCase()}',
-      upholdLabel: widget.kind.upholdLabel,
+      upholdLabel: d.upholdLabel,
       accounts: accountChoices(d.accounts),
     );
     if (result == null || !mounted) return;

@@ -18,7 +18,7 @@ def make_user(client, email, *, name="Test User", role="customer") -> dict:
     return auth(login(client, email))
 
 
-def make_admin(client, email="admin@khojlo.app", name="Asma Admin") -> dict:
+def make_admin(client, email="admin@khojlo.app", name="Asma Noor") -> dict:
     """Admins can't sign up (SEC-3): promote a registered account in the database."""
     register(client, email, full_name=name)
     db = TestingSessionLocal()

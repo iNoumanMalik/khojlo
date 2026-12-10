@@ -6,7 +6,8 @@ duplicate listings, the same message sent to many businesses). A match raises a
 `ModerationFlag` for an admin, and editing the content so it no longer matches clears it.
 
 A flag by itself hides nothing (BR-18). The exceptions (BR-26) are `HIDE_RULES` (hate and
-leaked personal details) and `HOLD_RULES` (a brand look-alike): `hold_service.py` takes
+leaked personal details) and `HOLD_RULES` (also a brand look-alike, or a listing like one
+that was suspended): `hold_service.py` takes
 that content down until an admin decides.
 
 Private chat text is never scanned (SEC-5). Chat is only checked for mass messaging, and
@@ -35,8 +36,9 @@ from app.models.campaign import Campaign
 from app.models.chat import Message
 from app.models.moderation import FlagLabel, FlagStatus, FlagTarget, ModerationFlag
 from app.models.review import Review
+from app.models.tombstone import TombstoneReason
 from app.models.user import User
-from app.services import brands
+from app.services import brands, tombstone_service
 from app.services import text_normalize as tn
 
 log = logging.getLogger("uvicorn.error")
@@ -234,6 +236,15 @@ THREAT = re.compile(tn.clean(
     r"(?:one|1|bad)\W{0,2}(?:stars?|reviews?)\b"
     r"|\breview\s+(?:hata|mita|delete)\w*[^.\n]{0,15}\b(?:warna|nahi\s+to)\b|\btumhare\s+ghar\s+a+\w*|\bter[iy]\s+a+u?ka+t\b"
     r"|ریویو\s+ہٹا\w*\s+ورنہ|ورنہ\s+پچھتا\w*|اوقات\s+نہیں"), re.IGNORECASE)
+# A customer who has known a "New" place for years. "For years" about anything else is fine:
+# it only asks an admin to look.
+LONG_AGO = re.compile(tn.clean(
+    r"\b(?:for|since|over)\s+(?:so\s+|the\s+)?(?:many\s+|several\s+|last\s+|past\s+|\d+\+?\s+"
+    r"|two\s+|three\s+|four\s+|five\s+|ten\s+)*(?:years|decades|ages)\b"
+    r"|\byears\s+ago\b|\bsince\s+(?:my\s+|our\s+)?(?:childhood|school|college|university)\b"
+    r"|\bsince\s+(?:19\d\d|20[01]\d)\b|\b(?:saa?lo?n?|saalon|barson|arsay?|muddat)\s+se\b"
+    r"|\b(?:kai|kayi|\d+)\s+saa?l\b|\bbach?pan\s+se\b|\bpurana\s+customer\b"
+    r"|سالوں\s+سے|برسوں\s+سے|بچپن\s+سے|عرصے\s+سے|کئی\s+سال"), re.IGNORECASE)
 # Account numbers in public text: an IBAN, a Raast ID or a bank account.
 ACCOUNT = re.compile(
     r"\bPK\s?\d{2}\s?[A-Z]{4}(?:\s?\d){16}\b|\braast\s+id\b|"
@@ -288,7 +299,9 @@ REVIEW_ONLY_RULES = ("link_in_review", "phone_in_review", "whatsapp_in_review",
 # Hidden at once, until an admin decides (BR-26).
 HIDE_RULES = ("hate_speech", "doxxing")
 # Keep a listing off Khojlo until an admin decides (BR-26).
-HOLD_RULES = ("brand_lookalike", *HIDE_RULES)
+HOLD_RULES = ("brand_lookalike", "removed_before", *HIDE_RULES)
+# Only a hint for an admin: one review shouldn't cost a business its badge or its reach.
+HINT_RULES = ("not_new",)
 TEXT_RULES = (*REVIEW_ONLY_RULES, *HIDE_RULES, "advance_payment", "prize_scam",
               "vulgar_language", "adult_services", "prohibited_items", "black_magic",
               "false_cure", "visa_job_fee", "counterfeit", "paid_reviews", "posing_as_khojlo",
@@ -473,9 +486,25 @@ def check_review(db: Session, review: Review, *, now: datetime | None = None
         rules_checked=TEXT_RULES, business_id=review.business_id, user_id=review.user_id,
         now=now,
     )
+    opened += _check_not_new(db, review, now)
     if review.rating == 5:
         opened += _check_review_burst(db, review.business, now)
     return opened
+
+
+def _check_not_new(db: Session, review: Review, now: datetime) -> list[ModerationFlag]:
+    """A review of a "New" place that has known it for years. The flag is on the listing:
+    there's nothing wrong with the review."""
+    from app.services.business_service import is_new_business  # avoid an import cycle
+
+    b = review.business
+    if not is_new_business(b, now) or not (found := _Views(review.comment).find(LONG_AGO)):
+        return []
+    hit = Hit("not_new", FlagLabel.false_claim,
+              "Marked New, but a review says it has been open for years", found[1])
+    # Editing the listing doesn't clear it.
+    return sync_flags(db, target_type=FlagTarget.business, target_id=b.id, hits=[hit],
+                      rules_checked=[], business_id=b.id, user_id=b.owner_id, now=now)
 
 
 def _check_review_burst(db: Session, business: BusinessProfile, now: datetime
@@ -518,13 +547,40 @@ def business_text(b: BusinessProfile) -> str:
 @never_fail
 def check_business(db: Session, b: BusinessProfile, *, now: datetime | None = None
                    ) -> list[ModerationFlag]:
-    hits = scan_text(business_text(b)) + _duplicates(db, b) + _brand_lookalike(b)
-    return sync_flags(
+    now = now or _now()
+    hits = (scan_text(business_text(b)) + _duplicates(db, b) + _brand_lookalike(b)
+            + _removed_before(db, b, now))
+    # REMOVED_RULES aren't among the rules checked, so an edit can't clear them.
+    opened = sync_flags(
         db, target_type=FlagTarget.business, target_id=b.id, hits=hits,
         rules_checked=(*TEXT_RULES, "duplicate_phone", "duplicate_listing",
                        "brand_lookalike"),
         business_id=b.id, user_id=b.owner_id, now=now,
     )
+    # Once, so it stays given back if an admin gives it back.
+    if any(f.rule in REMOVED_RULES for f in opened) and b.new_revoked_at is None:
+        b.new_revoked_at = now
+    return opened
+
+
+REMOVED_RULES = ("removed_before", "listed_before")
+
+
+def _removed_before(db: Session, b: BusinessProfile, now: datetime) -> list[Hit]:
+    """It looks like a listing that was suspended (held, BR-26) or deleted (not New)."""
+    old = tombstone_service.match(db, b, now=now)
+    if old is None:
+        return []
+    day = f"{_aware(old.created_at):%d %b %Y}"
+    excerpt = f"{b.name} · {b.phone or 'no phone'}"
+    if old.reason == TombstoneReason.suspended:
+        return [Hit("removed_before", FlagLabel.relisted,
+                    f"Looks like “{old.name}”, which was suspended on {day}", excerpt)]
+    count = old.review_count
+    rating = (f"rated {old.rating:.1f}★ from {count} review{'s' if count != 1 else ''}"
+              if count else "with no reviews")
+    return [Hit("listed_before", FlagLabel.relisted,
+                f"Looks like “{old.name}”, deleted on {day}, {rating}", excerpt)]
 
 
 def _brand_lookalike(b: BusinessProfile) -> list[Hit]:

@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/scam_warning.dart';
 import '../auth_controller.dart';
 import '../data/auth_repository.dart';
 
@@ -159,7 +160,9 @@ class _EmailVerificationSheetState extends ConsumerState<_EmailVerificationSheet
                     : 'Enter the 6-digit code we sent to $email',
                 style: AppType.sans(size: 13, height: 1.5, color: AppColors.inkA(0.53)),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
+              const ScamWarning('Khojlo never asks you for this code. Don’t share it with anyone.'),
+              const SizedBox(height: 18),
               if (_sending)
                 const Center(
                   child: Padding(

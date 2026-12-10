@@ -74,10 +74,13 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
 - **Module 8, R2:** record in `docs/development_roadmap/module8_r2_plan.md`; SRS v1.7. On branch
   `feature/module8-trust-safety-r2`. **Run it on the `khojlo_r2` database, never `khojlo_ai`** (the demo's, which `.env`
   points at): put `DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_r2` before each command. Merge into `dev` before 15 Dec
-  only if everything passes on 13 Dec. Stage 1 built 11 Dec (FR-35, BR-28, SEC-12, UC-20): "I'm here" check-ins on
+  only if everything passes on 13 Dec. Stage 2 built 11 Dec (FR-37, FR-19, SEC-13):
+  one rule for "New" (`business_service.is_new_business`; every condition only takes it away), reserved names
+  (`reserved_names.py`), records of removed listings (`tombstone_service.py`, 1 year), report weight, unchecked claims
+  (`owner_claims.py`). Stage 1 built 11 Dec (FR-35, BR-28, SEC-12, UC-20): "I'm here" check-ins on
   Android (`check_in_service.py`, `frontend/lib/features/visits/`; the coordinates are never stored), "Visited" reviews
   (1.5 times), visitors confirming details, review limits (`REVIEW_MIN_ACCOUNT_HOURS`, 0 for a live demo). Left:
-  stage 2 (honest "New"), 3 (catch cheats), 4 (strikes, appeals); reserved IDs FR-38, BR-27, BR-29, SEC-13, UC-19.
+  stages 3 (catch cheats) and 4 (strikes, appeals); reserved IDs FR-38, BR-27, BR-29, UC-19.
   Tests on PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_r2_test pytest`.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).

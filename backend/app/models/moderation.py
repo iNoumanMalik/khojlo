@@ -74,6 +74,8 @@ class BusinessReportReason(str, enum.Enum):
     scam = "scam"
     prohibited = "prohibited"  # adult content or prohibited items for sale
     fake = "fake"  # not a real business
+    not_new = "not_new"  # it isn't really new
+    impersonation = "impersonation"  # pretending to be another business, or Khojlo
     wrong_info = "wrong_info"
     offensive = "offensive"
     other = "other"
@@ -138,6 +140,7 @@ class FlagLabel(str, enum.Enum):
     closed = "closed"  # visitors say it shut for good
     doxxing = "doxxing"  # someone's CNIC or private phone number
     false_claim = "false_claim"
+    relisted = "relisted"  # looks like a listing that was deleted or suspended
 
 
 class FlagStatus(str, enum.Enum):
@@ -219,6 +222,8 @@ class ActionKind(str, enum.Enum):
     release_business = "release_business"
     remove_ring = "remove_ring"
     dismiss_ring = "dismiss_ring"
+    revoke_new = "revoke_new"  # "New" taken away from a listing that isn't
+    restore_new = "restore_new"
     # accounts
     warn_user = "warn_user"
     suspend_user = "suspend_user"

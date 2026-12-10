@@ -11,17 +11,20 @@ needed from what's already stored, so there is nothing to keep in step.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, literal_column, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.business import BusinessProfile
+from app.models.chat import ConversationReport, ConversationReportStatus
 from app.models.moderation import (
     ActionKind,
     BusinessReport,
+    BusinessReportReason,
     BusinessReportStatus,
     FlagStatus,
     FlagTarget,
@@ -29,9 +32,10 @@ from app.models.moderation import (
     ModerationFlag,
 )
 from app.models.notification import NotificationKind
-from app.models.review import Review
+from app.models.review import ReportStatus, Review, ReviewReport
 from app.models.user import User
 from app.services import notification_service as ns
+from app.services.moderation_rules import HINT_RULES
 from app.services.moderation_service import Job, account_status, aware, now_utc
 
 # How an account earns trust. Adds up to 1.
@@ -55,22 +59,59 @@ BUSINESS_WEIGHTS = {
     "verified": 0.4,
     "owner": 0.2,  # times the owner's account trust
     "reviews": 0.1,  # at least 1.0 worth of trusted reviews
-    "report": -0.15,  # per open report, times the reporter's account trust
+    "report": -0.15,  # per open report, times its weight (`report_weight`)
     "flag": -0.2,  # an open automatic flag on the listing
     "upheld": -0.3,  # a report about it that an admin upheld
 }
+# How much someone's past reports bore out (FR-19): times their trust, that's a report's
+# weight. It starts in the middle and moves as admins decide on their reports.
+RECORD_START = 0.5
+RECORD_BEST = 1.0
+RECORD_WORST = 0.25
 REACH_TRUST = 0.6  # needed, with the badge, for the spotlight and pushes
 ALERT_DAYS = 30
+
+
+@dataclass(frozen=True)
+class Standing:
+    """How far an account can be relied on."""
+
+    trust: float = 0.0
+    record: float = RECORD_START  # of its reports
+
+    @property
+    def report_weight(self) -> float:
+        return self.trust * self.record
+
+
+def _record(upheld: int, dismissed: int) -> float:
+    share = (upheld + 1) / (upheld + dismissed + 2)  # 0.5 with nothing decided yet
+    room = RECORD_BEST - RECORD_START if share >= 0.5 else RECORD_START - RECORD_WORST
+    return RECORD_START + (share - 0.5) * 2 * room
 
 
 def account_trust(db: Session, user_ids: Iterable[int], now: datetime | None = None
                   ) -> dict[int, float]:
     """{user id: trust}, in two queries however many accounts there are."""
+    return {user_id: s.trust for user_id, s in standings(db, user_ids, now).items()}
+
+
+# Reports count for or against whoever made them, by how an admin decided.
+_DECIDED = (
+    (ReviewReport, ReportStatus.removed, ReportStatus.dismissed),
+    (ConversationReport, ConversationReportStatus.removed, ConversationReportStatus.dismissed),
+    (BusinessReport, BusinessReportStatus.actioned, BusinessReportStatus.dismissed),
+)
+
+
+def standings(db: Session, user_ids: Iterable[int], now: datetime | None = None
+              ) -> dict[int, Standing]:
+    """{user id: standing}, in two queries however many accounts there are."""
     now = now or now_utc()
     ids = set(user_ids)
     if not ids:
         return {}
-    history: dict[str, dict[int, int]] = {"lasted": {}, "removed": {}, "warned": {}}
+    history: dict[str, Counter] = defaultdict(Counter)
     for kind, user_id, count in db.execute(union_all(
         select(literal_column("'lasted'"), Review.user_id, func.count()).where(
             Review.user_id.in_(ids), Review.deleted_at.is_(None), Review.is_approved.is_(True),
@@ -83,14 +124,18 @@ def account_trust(db: Session, user_ids: Iterable[int], now: datetime | None = N
             ModerationAction.action == ActionKind.warn_user,
             ModerationAction.created_at >= now - WARNING_LASTS,
         ).group_by(ModerationAction.subject_user_id),
+        *(select(literal_column(f"'{kind}'"), report.reporter_id, func.count()).where(
+            report.reporter_id.in_(ids), report.status == decided).group_by(report.reporter_id)
+          for report, upheld, dismissed in _DECIDED
+          for kind, decided in (("upheld", upheld), ("dismissed", dismissed))),
     )):
-        history[kind][user_id] = count
+        history[kind][user_id] += count
     lasted, removed, warned = history["lasted"], history["removed"], history["warned"]
     w = ACCOUNT_WEIGHTS
     out = {}
     for user in db.scalars(select(User).where(User.id.in_(ids))):
         if account_status(user, now) != "active":
-            out[user.id] = 0.0
+            out[user.id] = Standing()
             continue
         age = now - (aware(user.created_at) or now)
         trust = w["start"] + w["age"] * min(1.0, max(0.0, age / timedelta(days=AGE_FULL_DAYS)))
@@ -99,7 +144,9 @@ def account_trust(db: Session, user_ids: Iterable[int], now: datetime | None = N
         trust += w["history"] * min(1.0, lasted.get(user.id, 0) / HISTORY_FULL)
         trust *= REMOVED_REVIEW ** removed.get(user.id, 0)
         trust *= WARNING ** warned.get(user.id, 0)
-        out[user.id] = round(min(1.0, trust), 3)
+        out[user.id] = Standing(round(min(1.0, trust), 3),
+                                _record(history["upheld"][user.id],
+                                        history["dismissed"][user.id]))
     return out
 
 
@@ -125,29 +172,33 @@ def business_trust(db: Session, businesses: Iterable[BusinessProfile],
         select(literal_column("'upheld'"), BusinessReport.business_id,
                BusinessReport.reporter_id).where(
             BusinessReport.business_id.in_(ids),
-            BusinessReport.status == BusinessReportStatus.actioned),
+            BusinessReport.status == BusinessReportStatus.actioned,
+            # "Not actually new" only costs it "New".
+            BusinessReport.reason != BusinessReportReason.not_new),
         select(literal_column("'flag'"), ModerationFlag.business_id,
                literal_column("0")).where(
             ModerationFlag.business_id.in_(ids), ModerationFlag.status == FlagStatus.open,
+            ModerationFlag.rule.not_in(HINT_RULES),
             ModerationFlag.target_type.in_([FlagTarget.business, FlagTarget.offer,
                                             FlagTarget.campaign])),
     )):
         found[kind][business_id].append(user_id)
-    people = account_trust(db, {b.owner_id for b in businesses}.union(
+    nobody = Standing()
+    people = standings(db, {b.owner_id for b in businesses}.union(
         *(users for kind in ("author", "open") for users in found[kind].values())), now)
 
-    def total(kind: str, business_id: int) -> float:
-        return sum(people.get(u, 0.0) for u in found[kind].get(business_id, ()))
+    def everyone(kind: str, business_id: int) -> list[Standing]:
+        return [people.get(u, nobody) for u in found[kind].get(business_id, ())]
 
     w = BUSINESS_WEIGHTS
     out = {}
     for b in businesses:
-        trust = w["start"] + w["owner"] * people.get(b.owner_id, 0.0)
+        trust = w["start"] + w["owner"] * people.get(b.owner_id, nobody).trust
         if b.is_verified:
             trust += w["verified"]
-        if total("author", b.id) >= 1:
+        if sum(p.trust for p in everyone("author", b.id)) >= 1:
             trust += w["reviews"]
-        trust += w["report"] * total("open", b.id)
+        trust += w["report"] * sum(p.report_weight for p in everyone("open", b.id))
         if b.id in found["upheld"]:
             trust += w["upheld"]
         if b.id in found["flag"]:

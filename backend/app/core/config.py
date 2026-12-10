@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     REVIEW_MIN_ACCOUNT_HOURS: int = 24
     REVIEW_DAILY_LIMIT: int = 5
 
+    # ── Trust and safety (Module 8 R2, SEC-13) ──
+    # Keys the hashes of phone numbers kept after a listing is removed. SECRET_KEY when empty.
+    TRUST_HASH_KEY: str | None = None
+
     # ── Maps & location (Module 6) ──
     # Address lookup provider: "osm" (default, free: Photon search + Nominatim reverse,
     # OpenStreetMap data) or "google" (needs GOOGLE_MAPS_SERVER_KEY).

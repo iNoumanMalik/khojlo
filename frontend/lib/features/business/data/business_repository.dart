@@ -6,6 +6,7 @@ import '../../../core/models/business.dart';
 import '../../../core/models/moderation.dart';
 import '../../../core/models/photo.dart';
 import '../../../core/providers.dart';
+import '../../promotions/data/promotions_repository.dart' show apiDate;
 
 final businessRepositoryProvider = Provider<BusinessRepository>((ref) {
   return BusinessRepository(ref.watch(dioProvider));
@@ -45,6 +46,10 @@ class BusinessDraft {
   /// Uploaded photos in display order; the first is the cover.
   List<Photo> photos = [];
 
+  /// Module 8 R2, both optional: when it opened, and whether it's a branch.
+  DateTime? openedOn;
+  bool isBranch = false;
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'category_id': categoryId,
@@ -68,6 +73,8 @@ class BusinessDraft {
               'price_amount': s.amount,
             }
         ],
+        'opened_on': openedOn == null ? null : apiDate(openedOn!),
+        'is_branch': isBranch,
         'hours': includeHours ? [for (final h in hours) h.toJson()] : [],
       };
 }

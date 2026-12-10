@@ -68,6 +68,7 @@ from app.schemas.admin import (
     FeedStatsOut,
     FlagOut,
     FlagPage,
+    NewIn,
     NoteIn,
     OverviewOut,
     ReportDetail,
@@ -90,9 +91,10 @@ from app.services import hold_service as hold
 from app.services import moderation_service as ms
 from app.services import ring_service, trust_metrics
 from app.services import verification_service as vs
-from app.services.business_service import photo_out
+from app.services import trust_service as ts
+from app.services.business_service import is_new_business, photo_out
 from app.services.hours import to_local
-from app.services.moderation_rules import HIDE_RULES, HOLD_RULES
+from app.services.moderation_rules import HIDE_RULES, HOLD_RULES, REMOVED_RULES
 from app.services.review_service import display_name
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
@@ -127,6 +129,8 @@ ACTION_LABELS = {
     ActionKind.release_business: "Let a held listing through",
     ActionKind.remove_ring: "Removed a group of fake reviews",
     ActionKind.dismiss_ring: "Decided a group of reviewers is fine",
+    ActionKind.revoke_new: "Took “New” away",
+    ActionKind.restore_new: "Gave “New” back",
     ActionKind.warn_user: "Warned an account",
     ActionKind.suspend_user: "Suspended an account",
     ActionKind.ban_user: "Banned an account",
@@ -142,6 +146,7 @@ REVIEW_REASON_LABELS = {
 CONVERSATION_REASON_LABELS = {
     ConversationReportReason.spam: "Spam or advertising",
     ConversationReportReason.harassment: "Harassment or abuse",
+    ConversationReportReason.review_threat: "Threatened a bad review",
     ConversationReportReason.scam: "A scam or fraud",
     ConversationReportReason.other: "Something else",
 }
@@ -149,10 +154,17 @@ BUSINESS_REASON_LABELS = {
     BusinessReportReason.scam: "A scam or fraud",
     BusinessReportReason.prohibited: "Adult content or prohibited items",
     BusinessReportReason.fake: "Not a real business",
+    BusinessReportReason.not_new: "Not actually new",
+    BusinessReportReason.impersonation: "Pretending to be another business or Khojlo",
     BusinessReportReason.wrong_info: "Wrong information",
     BusinessReportReason.offensive: "Offensive content",
     BusinessReportReason.other: "Something else",
 }
+
+
+# Flags that only question "New": upholding one takes that away, and the listing stays up.
+NEW_RULES = ("not_new", "listed_before")
+TAKE_NEW_AWAY = "Take “New” away"
 
 
 def _now() -> datetime:
@@ -311,6 +323,7 @@ def flag_out(flag: ModerationFlag, titles: _Titles) -> FlagOut:
         label=flag.label, detail=flag.detail, excerpt=flag.excerpt or "", status=flag.status,
         taken_down=flag.status == FlagStatus.open and flag.rule in (
             HOLD_RULES if flag.target_type == FlagTarget.business else HIDE_RULES),
+        uphold_label=TAKE_NEW_AWAY if flag.rule in NEW_RULES else "",
         created_at=flag.created_at, resolved_at=flag.resolved_at,
     )
 
@@ -553,6 +566,8 @@ def business_detail(db: Session, b: BusinessProfile) -> AdminBusinessDetail:
         checks=[CheckOut(key=c.key, label=c.label, passed=c.passed, hint=c.hint)
                 for c in vs.checks(db, b)],
         owner=person_out(b.owner),
+        is_new=is_new_business(b), opened_on=b.opened_on, is_branch=b.is_branch,
+        new_revoked_at=b.new_revoked_at,
         flags=_business_flags(db, b, titles),
         reports=_business_reports(db, b),
         history=_history(db, "business", b.id, titles),
@@ -647,12 +662,38 @@ def release_business(
         ms.log_action(db, admin=admin, action=ActionKind.dismiss_flag, target_type="flag",
                       target_id=flag.id, subject_user_id=flag.user_id,
                       note=f"{flag.detail}. {payload.note}".strip(), now=now)
+        _undo_revoke(b, flag)
     db.flush()
     jobs = hold.sync_business(db, b, now=now) + vs.refresh(db, b, now=now)
     db.commit()
     db.refresh(b)
     _run(background_tasks, jobs)
     return business_detail(db, b)
+
+
+@router.post("/businesses/{business_id}/new", response_model=AdminBusinessDetail,
+             summary="Take “New” away, or give it back (BR-24)")
+def set_new(
+    business_id: int,
+    payload: NewIn,
+    background_tasks: BackgroundTasks,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBusinessDetail:
+    b = _business(db, business_id)
+    jobs = ms.set_new(db, admin, b, allowed=payload.allowed, note=payload.note)
+    db.commit()
+    db.refresh(b)
+    _run(background_tasks, jobs)
+    return business_detail(db, b)
+
+
+def _undo_revoke(b: BusinessProfile, flag: ModerationFlag) -> None:
+    """It isn't the removed listing it looked like, so it gets back what this flag took.
+    An admin's own decision to take "New" away has its own time, and stays."""
+    if (flag.rule in REMOVED_RULES and b.new_revoked_at is not None
+            and ms.aware(b.new_revoked_at) == ms.aware(flag.created_at)):
+        b.new_revoked_at = None
 
 
 # ─────────────── reports (FR-15, FR-19, Algorithm 10) ───────────────
@@ -722,9 +763,11 @@ def list_reports(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> ReportPage:
-    """Open items come most-reported first, then oldest first; resolved ones newest first."""
+    """Open items come most-reported first, counting each report by how far its maker can be
+    relied on (FR-19), then oldest first; resolved ones newest first."""
     kinds: list[ReportKind] = ["review", "conversation", "business"] if kind == "all" else [kind]
     items: list[ReportItem] = []
+    makers: dict[tuple[str, int], set[int]] = {}
     for k in kinds:
         grouped: dict[int, list] = defaultdict(list)
         for r in _report_rows(db, k, status_filter):
@@ -732,8 +775,13 @@ def list_reports(
         for target_id, reports in grouped.items():
             if (item := _report_item(db, k, target_id, reports)) is not None:
                 items.append(item)
+                makers[k, target_id] = {r.reporter_id for r in reports}
     if status_filter == "open":
-        items.sort(key=lambda i: (-i.report_count, i.first_at))
+        people = ts.standings(db, set().union(*makers.values()))
+        weight = {key: sum(people[u].report_weight for u in users if u in people)
+                  for key, users in makers.items()}
+        items.sort(key=lambda i: (-round(weight[i.kind, i.target_id], 3), -i.report_count,
+                                  i.first_at))
     else:
         items.sort(key=lambda i: i.latest_at, reverse=True)
     return ReportPage(items=items[offset:offset + limit], total=len(items))
@@ -755,6 +803,12 @@ def _entry(db: Session, kind: ReportKind, r) -> ReportEntry:
                        note=r.note or "", reporter_id=r.reporter_id,
                        reporter_name=reporter.full_name if reporter else "",
                        status=r.status.value, created_at=r.created_at)
+
+
+def _only_not_new(reports: list[BusinessReport]) -> bool:
+    """Every open report says it isn't new, so that's all upholding them changes."""
+    pending = [r for r in reports if r.status == BusinessReportStatus.open]
+    return bool(pending) and all(r.reason == BusinessReportReason.not_new for r in pending)
 
 
 def report_detail(db: Session, kind: ReportKind, target_id: int) -> ReportDetail:
@@ -801,6 +855,7 @@ def report_detail(db: Session, kind: ReportKind, target_id: int) -> ReportDetail
     else:
         b = db.get(BusinessProfile, target_id)
         detail.business = business_brief(b)
+        detail.uphold_label = TAKE_NEW_AWAY if _only_not_new(reports) else ""
         detail.accounts = [person_out(b.owner)]
         detail.flags = _business_flags(db, b, titles)
         detail.history = _history(db, "business", b.id, titles)
@@ -873,6 +928,7 @@ def resolve_report(
     uphold = payload.decision == "uphold"
     jobs: list = []
     business: BusinessProfile | None = None
+    removed = uphold
     try:
         if kind == "review":
             review = db.get(Review, target_id)
@@ -891,7 +947,11 @@ def resolve_report(
         else:
             business = db.get(BusinessProfile, target_id)
             what, default, allowed = "business", business.owner, [business.owner]
-            if uphold:
+            if uphold and _only_not_new(pending):
+                jobs += ms.set_new(db, admin, business, allowed=False, note=payload.note,
+                                   now=now)
+                removed = False
+            elif uphold:
                 jobs += ms.suspend_business(db, admin, business, payload.reason, payload.note,
                                             now=now)
             new_status = (BusinessReportStatus.actioned if uphold
@@ -901,7 +961,7 @@ def resolve_report(
         raise _refused(exc) from None
     for r in pending:
         r.status, r.resolved_at, r.resolved_by_id = new_status, now, admin.id
-    if uphold and kind in ("review", "business"):
+    if removed and kind in ("review", "business"):
         _settle_flags(db, admin, FlagTarget(kind), target_id, now)
     if not uphold:
         ms.log_action(db, admin=admin, action=ActionKind.dismiss_report, target_type=kind,
@@ -978,6 +1038,9 @@ def resolve_flag(
                     c := db.get(Campaign, flag.target_id)):
                 jobs += ms.unpublish_campaign(db, admin, c, payload.reason, payload.note,
                                               now=now)
+            elif flag.rule in NEW_RULES and business is not None:
+                jobs += ms.set_new(db, admin, business, allowed=False, note=payload.note,
+                                   now=now)
             elif flag.target_type == FlagTarget.business and business is not None:
                 jobs += ms.suspend_business(db, admin, business, payload.reason, payload.note,
                                             now=now)
@@ -990,7 +1053,7 @@ def resolve_flag(
     flag.resolved_at, flag.resolved_by_id = now, admin.id
     db.flush()
     if uphold and flag.target_type in (FlagTarget.review, FlagTarget.reply,
-                                       FlagTarget.business):
+                                       FlagTarget.business) and flag.rule not in NEW_RULES:
         _settle_flags(db, admin, flag.target_type, flag.target_id, now, except_id=flag.id)
     if not uphold:
         ms.log_action(db, admin=admin, action=ActionKind.dismiss_flag, target_type="flag",
@@ -1001,6 +1064,7 @@ def resolve_flag(
         elif flag.target_type == FlagTarget.reply and (r := db.get(Review, flag.target_id)):
             jobs += hold.sync_reply(db, r, now=now)
         if business is not None:
+            _undo_revoke(business, flag)
             jobs += hold.sync_business(db, business, now=now)
             jobs += vs.refresh(db, business, now=now)
     db.commit()

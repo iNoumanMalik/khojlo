@@ -107,7 +107,12 @@ def rank(businesses: Sequence[BusinessProfile], ctx: SearchContext) -> list[Busi
             -(b.price_max if b.price_max is not None else (b.price_min or 0)),
             fold(b.name),
         ),
-        SortOption.newest: lambda b: (-_timestamp(b.created_at), fold(b.name)),
+        # Places that are really new first, so an old one can't win by joining today.
+        SortOption.newest: lambda b: (
+            0 if is_new_business(b, ctx.now) else 1,
+            -_timestamp(b.created_at),
+            fold(b.name),
+        ),
         SortOption.popular: lambda b: (
             -(b.save_count or 0),
             -(b.view_count or 0),

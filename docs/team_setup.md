@@ -35,6 +35,7 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | `GOOGLE_MAPS_SERVER_KEY` | Only with `GEOCODING_PROVIDER=google` | Address lookup uses free OpenStreetMap services by default and needs no key. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | No: the default path is already right | Points to the Firebase key file below. |
 | `REVIEW_MIN_ACCOUNT_HOURS`, `REVIEW_DAILY_LIMIT` | No | Review limits (Module 8): 24 hours and 5 a day. Set the first to 0 to sign up and review at once in a demo. |
+| `TRUST_HASH_KEY` | **Yes**, if they use the shared Supabase database | The key for hashing phone numbers of removed listings (Module 8). Empty uses `SECRET_KEY`; people on the same database need the same one, or the numbers won't match. |
 | Everything else | No | Safe defaults are already in the template. |
 
 ## `backend/secrets/firebase-service-account.json`

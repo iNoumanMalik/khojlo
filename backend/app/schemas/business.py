@@ -54,6 +54,12 @@ def normalize_optional_text(value: str | None) -> str | None:
     return value or None
 
 
+def check_opened_on(value: date | None) -> date | None:
+    if value is not None and not 1900 <= value.year <= 2100:
+        raise ValueError("Pick the date it opened")
+    return value
+
+
 def check_photo_keys(keys: list[str]) -> list[str]:
     if len(keys) > MAX_BUSINESS_PHOTOS:
         raise ValueError(f"A business can have up to {MAX_BUSINESS_PHOTOS} photos")
@@ -139,10 +145,14 @@ class BusinessBase(BaseModel):
     category_id: int | None = None
     # Required when the category is "Other" (checked against the category in the endpoint).
     custom_category: str | None = Field(default=None, max_length=60)
+    # Both optional, and they can only take "New" away (Module 8 R2).
+    opened_on: date | None = None
+    is_branch: bool = False
 
     _phone = field_validator("phone")(normalize_phone)
     _custom = field_validator("custom_category")(normalize_optional_text)
     _notes = field_validator("kai_notes")(clean_notes)
+    _opened = field_validator("opened_on")(check_opened_on)
 
     @model_validator(mode="after")
     def _consistent(self) -> "BusinessBase":
@@ -184,10 +194,14 @@ class BusinessUpdate(BaseModel):
     category_id: int | None = None
     custom_category: str | None = Field(default=None, max_length=60)
     is_published: bool | None = None
+    # null clears it.
+    opened_on: date | None = None
+    is_branch: bool | None = None
 
     _phone = field_validator("phone")(normalize_phone)
     _custom = field_validator("custom_category")(normalize_optional_text)
     _notes = field_validator("kai_notes")(clean_notes)
+    _opened = field_validator("opened_on")(check_opened_on)
 
 
 class PhotosReplace(BaseModel):
@@ -312,6 +326,8 @@ class BusinessCard(BaseModel):
     today_hours: str | None = None
     has_offer: bool = False
     is_new: bool = False
+    # A new branch of an older business: "New branch" instead of "New" (Module 8 R2).
+    is_new_branch: bool = False
     # ── photos & categories ──
     # None: no photos yet, so clients draw the tone gradient.
     cover: PhotoOut | None = None
@@ -356,6 +372,11 @@ class BusinessDetail(BusinessCard):
     my_check_in: CheckInOut | None = None
     # Why the listing is held, for its owner only.
     held_reason: str = ""
+    opened_on: date | None = None
+    is_branch: bool = False
+    # "Halal certified", "PTA approved": what the listing says about itself that Khojlo
+    # hasn't checked (FR-37).
+    owner_claims: list[str] = Field(default_factory=list)
 
 
 # ─────────────── analytics ───────────────

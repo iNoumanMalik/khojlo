@@ -20,6 +20,7 @@ from app.services.account_service import delete_account
 from app.services.business_service import to_card
 from app.services.media_service import UnknownPhotos, delete_if_unused, resolve_keys
 from app.services.realtime import manager
+from app.services.reserved_names import person_name_problem
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -36,7 +37,10 @@ def update_me(
     db: Session = Depends(get_db),
 ) -> User:
     changes = payload.model_dump(exclude_unset=True)
-    if changes.get("full_name") is not None:
+    name = changes.get("full_name")
+    if name is not None and name != user.full_name:
+        if user.role != UserRole.admin and (why := person_name_problem(name)):  # BR-26
+            raise HTTPException(status_code=422, detail=why)
         user.full_name = changes["full_name"]
     if changes.get("avatar_tone") is not None:
         user.avatar_tone = changes["avatar_tone"]

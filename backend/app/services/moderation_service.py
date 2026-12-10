@@ -29,8 +29,9 @@ from app.models.moderation import (
 )
 from app.models.notification import NotificationKind
 from app.models.review import Review
+from app.models.tombstone import TombstoneReason
 from app.models.user import User, UserRole
-from app.services import email_service
+from app.services import email_service, tombstone_service
 from app.services import notification_service as ns
 from app.services import review_service as rs
 from app.services.hours import to_local
@@ -237,6 +238,7 @@ def suspend_business(db: Session, admin: User | None, b: BusinessProfile,
     b.held_at, b.held_reason = None, ""
     log_action(db, admin=admin, action=ActionKind.suspend_business, target_type="business",
                target_id=b.id, subject_user_id=b.owner_id, reason=reason, note=note, now=now)
+    tombstone_service.record(db, b, TombstoneReason.suspended, now=now)
     return _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} has been suspended",
         f"Khojlo’s moderators took {b.name} off Khojlo: {reason_label(reason).lower()}. "
@@ -248,12 +250,34 @@ def reinstate_business(db: Session, admin: User, b: BusinessProfile, note: str =
     if b.suspended_at is None:
         return []
     b.suspended_at, b.suspension_reason, b.is_published = None, None, True
+    tombstone_service.forget(db, b.id)
     log_action(db, admin=admin, action=ActionKind.reinstate_business, target_type="business",
                target_id=b.id, subject_user_id=b.owner_id, note=note, now=now)
     return _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} is back on Khojlo",
         f"Khojlo’s moderators reinstated {b.name}. Customers can find it again.",
         "/business", now=now))
+
+
+def set_new(db: Session, admin: User, b: BusinessProfile, *, allowed: bool, note: str = "",
+            now: datetime | None = None) -> list[Job]:
+    """Take "New" away from a listing that isn't (BR-24), or give it back. Giving it back
+    doesn't make an old listing New: the other rules still decide."""
+    if allowed == (b.new_revoked_at is None):
+        return []
+    now = now or now_utc()
+    b.new_revoked_at = None if allowed else now
+    log_action(db, admin=admin, target_type="business", target_id=b.id,
+               action=ActionKind.restore_new if allowed else ActionKind.revoke_new,
+               subject_user_id=b.owner_id, note=note, now=now)
+    if allowed:
+        return _jobs(notice(
+            db, b.owner, NotificationKind.account, f"{b.name} can show “New” again",
+            "Khojlo’s team looked again and gave it back.", ns.business_route(b), now=now))
+    return _jobs(notice(
+        db, b.owner, NotificationKind.account, f"{b.name} no longer shows “New”",
+        "“New” is for businesses that opened in the last 30 days. Your listing stays on "
+        "Khojlo, and nothing else about it changes.", ns.business_route(b), now=now))
 
 
 # ─────────────── accounts ───────────────

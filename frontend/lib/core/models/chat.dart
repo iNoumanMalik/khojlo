@@ -17,6 +17,7 @@ enum ChatSide {
 enum ConversationReportReason {
   spam('spam', 'Spam or advertising'),
   harassment('harassment', 'Harassment or abuse'),
+  reviewThreat('review_threat', 'Threatened a bad review'),
   scam('scam', 'A scam or fraud'),
   other('other', 'Something else');
 

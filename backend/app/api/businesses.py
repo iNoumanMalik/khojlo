@@ -13,8 +13,9 @@ from app.models.business import (
     Service,
 )
 from app.models.engagement import SavedBusiness, SavedList
-from app.models.moderation import BusinessReport, VerificationStatus
-from app.models.user import User
+from app.models.moderation import BusinessReport, BusinessReportReason, VerificationStatus
+from app.models.tombstone import TombstoneReason
+from app.models.user import User, UserRole
 from app.schemas.business import (
     BusinessAnalytics,
     BusinessCard,
@@ -36,6 +37,7 @@ from app.services.business_service import (
     build_analytics,
     card_load_options,
     detail_load_options,
+    is_new_business,
     is_saved_by,
     photo_out,
     record_view_later,
@@ -45,11 +47,13 @@ from app.services.business_service import (
 from app.services import check_in_service as visits
 from app.services import hold_service as hold
 from app.services import moderation_rules as rules
+from app.services import owner_claims, tombstone_service
 from app.services import trust_service as ts
 from app.services import verification_service as vs
 from app.services.media_service import UnknownPhotos, delete_if_unused, resolve_keys
 from app.services.moderation_service import ModerationError, reason_label
 from app.services.promotion_service import live_offers, local_today, offer_out
+from app.services.reserved_names import business_name_problem
 
 UNPROCESSABLE = 422
 
@@ -77,6 +81,15 @@ def _moderate(db: Session, b: BusinessProfile) -> list:
     verification, then the "New on Khojlo" push if it's due (BR-25)."""
     rules.check_business(db, b)
     return [*hold.sync_business(db, b), *vs.refresh(db, b), ts.announce(db, b)]
+
+
+def _check_honest(b: BusinessProfile, owner: User, *, name: bool, opened: bool) -> None:
+    """BR-26: no name that poses as Khojlo or its badge, and no opening date to come."""
+    if name and owner.role != UserRole.admin and (why := business_name_problem(b.name)):
+        raise HTTPException(status_code=UNPROCESSABLE, detail=why)
+    if opened and b.opened_on is not None and b.opened_on > local_today():
+        raise HTTPException(status_code=UNPROCESSABLE,
+                            detail="The opening date can’t be in the future.")
 
 
 def _check_category(db: Session, b: BusinessProfile) -> None:
@@ -132,6 +145,7 @@ def create_business(
         owner_id=owner.id,
         **payload.model_dump(exclude={"services", "hours", "photos"}),
     )
+    _check_honest(b, owner, name=True, opened=True)
     _check_category(db, b)
     for s in payload.services:
         b.services.append(Service(**s.model_dump()))
@@ -176,8 +190,12 @@ def update_business(
         changes.pop("is_published")
     before = {f: getattr(b, f)
               for f in (*IDENTITY_FIELDS, *(f for fs in CONFIRMED_FIELDS.values() for f in fs))}
+    if changes.get("is_branch", False) is None:
+        changes.pop("is_branch")
+    opened_before = b.opened_on
     for field, value in changes.items():
         setattr(b, field, value)
+    _check_honest(b, owner, name=b.name != before["name"], opened=b.opened_on != opened_before)
     # Cross-field rules are checked on the merged record, since a patch may send one side.
     if b.price_min is not None and b.price_max is not None and b.price_min > b.price_max:
         raise HTTPException(
@@ -260,6 +278,7 @@ def delete_business(
 ) -> None:
     b = _get_owned(db, business_id, owner)
     photo_ids = {p.media_id for p in b.photos} | ({b.storefront_media_id} - {None})
+    tombstone_service.record(db, b, TombstoneReason.deleted)
     db.delete(b)
     db.flush()
     delete_if_unused(db, photo_ids)
@@ -311,6 +330,9 @@ def _detail(db: Session, b: BusinessProfile, viewer: User | None) -> BusinessDet
         last_confirmed_open=seen.last_open,
         my_check_in=check_in_out(seen.today) if seen.today else None,
         held_reason=b.held_reason if viewer is not None and b.owner_id == viewer.id else "",
+        opened_on=b.opened_on,
+        is_branch=b.is_branch,
+        owner_claims=owner_claims.find(b),
     )
 
 
@@ -417,6 +439,9 @@ def report_business(
     if b.owner_id == user.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="You can’t report your own business.")
+    if payload.reason == BusinessReportReason.not_new and not is_new_business(b):
+        raise HTTPException(status_code=UNPROCESSABLE,
+                            detail=f"{b.name} isn’t marked New. Pick another reason.")
     db.add(BusinessReport(business_id=b.id, reporter_id=user.id, reason=payload.reason,
                           note=payload.note.strip()))
     try:

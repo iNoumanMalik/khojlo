@@ -3,8 +3,8 @@ person looks, because leaving the content up could get someone hurt or cheated.
 
 * Hidden at once: a review or an owner's reply with faith hate, a blasphemy accusation, or
   someone's personal details (`HIDE_RULES`). Decided by the user on 10 Dec 2026.
-* Held off Khojlo: a listing with any of those, or named like a well-known brand
-  (`HOLD_RULES`).
+* Held off Khojlo: a listing with any of those, named like a well-known brand, or like one
+  that was suspended (`HOLD_RULES`).
 
 Each function looks at the content's open flags and puts it in the state they call for, so
 it's safe to call after anything changes: when the author fixes the text or an admin
@@ -102,10 +102,12 @@ def sync_business(db: Session, b: BusinessProfile, *, now: datetime | None = Non
     flags = _open_flags(db, FlagTarget.business, b.id, HOLD_RULES)
     if flags and b.held_at is None and b.is_published:
         b.held_at, b.is_published = now, False
-        brand = any(f.rule == "brand_lookalike" for f in flags)
+        rules = {f.rule for f in flags}
         b.held_reason = (
             "The name looks like a well-known brand. If you run one of its branches, Khojlo’s "
-            "team will confirm it and put your listing up." if brand else
+            "team will confirm it and put your listing up." if "brand_lookalike" in rules else
+            "It looks like a listing that was taken off Khojlo, so Khojlo’s team will look at "
+            "it first." if "removed_before" in rules else
             "Something in the listing may share personal details or attack someone’s faith.")
         log_action(db, admin=None, action=ActionKind.hold_business, target_type="business",
                    target_id=b.id, subject_user_id=b.owner_id, note=flags[0].detail, now=now)

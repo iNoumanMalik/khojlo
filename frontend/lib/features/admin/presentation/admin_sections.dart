@@ -364,7 +364,7 @@ class _ReportsSectionState extends ConsumerState<ReportsSection> {
     final value = ref.watch(adminReportsProvider(query));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Heading('Reports',
-          'What people reported, most-reported first. Content stays up until you decide.'),
+          'What people reported, the most trusted reports first. Content stays up until you decide.'),
       _Filters(
         options: const [
           ('all', 'Everything'),
