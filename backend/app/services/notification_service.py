@@ -121,10 +121,12 @@ def notify(
 def users_who_saved(db: Session, business: BusinessProfile) -> list[User]:
     """People who saved the business, except its owner (new-offer alerts)."""
     return list(db.scalars(
-        select(User).join(SavedList, SavedList.user_id == User.id)
-        .join(SavedBusiness, SavedBusiness.list_id == SavedList.id)
-        .where(SavedBusiness.business_id == business.id, User.id != business.owner_id)
-        .distinct()
+        # Not a join with DISTINCT: PostgreSQL can't compare the users' JSON columns.
+        select(User).where(
+            User.id != business.owner_id,
+            User.id.in_(select(SavedList.user_id)
+                        .join(SavedBusiness, SavedBusiness.list_id == SavedList.id)
+                        .where(SavedBusiness.business_id == business.id)))
     ))
 
 
