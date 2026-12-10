@@ -23,9 +23,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select, union_all
 from sqlalchemy.orm import Session
 
+from app.core import ttl_cache
 from app.core.config import settings
 from app.models.business import BusinessProfile
 from app.models.engagement import BusinessView, SavedBusiness
@@ -107,22 +108,25 @@ def percentiles(values: Mapping[int, float], ids: Iterable[int]) -> dict[int, fl
     return out
 
 
+def _recent_points(db: Session, since: datetime) -> dict[int, float]:
+    """A point per view and three per save since then. One query, for a remote database."""
+    points: dict[int, float] = {}
+    for business_id, count, worth in db.execute(union_all(
+        select(BusinessView.business_id, func.count(BusinessView.id), literal_column("1"))
+        .where(BusinessView.created_at >= since).group_by(BusinessView.business_id),
+        select(SavedBusiness.business_id, func.count(SavedBusiness.id), literal_column("3"))
+        .where(SavedBusiness.created_at >= since).group_by(SavedBusiness.business_id),
+    )):
+        points[business_id] = points.get(business_id, 0.0) + float(worth * count)
+    return points
+
+
 def popularity(db: Session, businesses: list[BusinessProfile], now: datetime
                ) -> tuple[dict[int, float], dict[int, float]]:
     """(trending percentile over the last 7 days, small-business score)."""
     ids = [b.id for b in businesses]
-    since = now - TRENDING_WINDOW
-    recent: dict[int, float] = {}
-    for business_id, count in db.execute(
-        select(BusinessView.business_id, func.count(BusinessView.id))
-        .where(BusinessView.created_at >= since).group_by(BusinessView.business_id)
-    ):
-        recent[business_id] = float(count)
-    for business_id, count in db.execute(
-        select(SavedBusiness.business_id, func.count(SavedBusiness.id))
-        .where(SavedBusiness.created_at >= since).group_by(SavedBusiness.business_id)
-    ):
-        recent[business_id] = recent.get(business_id, 0.0) + 3.0 * count
+    recent = ttl_cache.remember(("popularity", id(db.get_bind())),
+                                lambda: _recent_points(db, now - TRENDING_WINDOW))
     all_time = {b.id: float((b.view_count or 0) + 3 * (b.save_count or 0)) for b in businesses}
     known = percentiles(all_time, ids)
     return percentiles(recent, ids), {i: 1.0 - known[i] for i in ids}
@@ -131,8 +135,13 @@ def popularity(db: Session, businesses: list[BusinessProfile], now: datetime
 def load_context(db: Session, businesses: list[BusinessProfile], now: datetime,
                  origin: tuple[float, float] | None, similar: Similarity) -> Context:
     trending, small = popularity(db, businesses, now)
+    # Remembered for a minute. A lost badge, a hold or a suspension still counts at once:
+    # `reach` checks those on the business itself.
+    ids = tuple(sorted(b.id for b in businesses))
+    trust = ttl_cache.remember(("trust", id(db.get_bind()), ids),
+                               lambda: business_trust(db, businesses, now))
     return Context(now=now, origin=origin, trending=trending, small=small,
-                   trust=business_trust(db, businesses, now), similar=similar)
+                   trust=trust, similar=similar)
 
 
 def trust_factor(b: BusinessProfile, ctx: Context) -> float:

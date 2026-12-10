@@ -12,8 +12,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import and_, func, literal_column, or_, select, union_all
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.activity import EventKind, UserEvent
 from app.models.business import BusinessProfile, Category
@@ -180,51 +180,85 @@ def build_profile(actions: Iterable[Action], catalogue: Mapping[int, BusinessPro
     return p
 
 
-def load_actions(db: Session, user: User, now: datetime,
-                 categories: Iterable[Category]) -> list[Action]:
-    """Every stored signal for one user, as actions."""
-    since = now - LOOKBACK
-    actions: list[Action] = []
-    for business_id, at in db.execute(
-        select(SavedBusiness.business_id, SavedBusiness.created_at)
+@dataclass
+class Signals:
+    """Everything stored about one user that the feed uses."""
+
+    actions: list[Action] = field(default_factory=list)
+    hidden: set[int] = field(default_factory=set)  # "not interested", or reported
+    impressions: Counter = field(default_factory=Counter)  # cards shown in the last week
+    touched_recently: set[int] = field(default_factory=set)  # tapped or opened since
+
+
+def load_signals(db: Session, user: User, now: datetime,
+                 categories: Iterable[Category]) -> Signals:
+    """Every stored signal for one user, in three queries: the database is remote, so each
+    one costs a network round trip."""
+    since, week = now - LOOKBACK, now - IMPRESSION_WINDOW
+    out = Signals()
+    none = literal_column("0")  # the last column: a review's stars, or how many cards shown
+    for kind, business_id, at, number, _ in db.execute(union_all(
+        select(literal_column("'save'"), SavedBusiness.business_id, SavedBusiness.created_at,
+               none, SavedBusiness.id)
         .join(SavedList, SavedList.id == SavedBusiness.list_id)
-        .where(SavedList.user_id == user.id)
-    ):
-        actions.append(Action("save", at, business_id))
-    for business_id, rating, at in db.execute(
-        select(Review.business_id, Review.rating, Review.created_at)
-        .where(Review.user_id == user.id)
-    ):
-        kind = "review_good" if rating >= 4 else "review_bad" if rating <= 2 else None
+        .where(SavedList.user_id == user.id),
+        select(literal_column("'review'"), Review.business_id, Review.created_at, Review.rating,
+               Review.id)
+        .where(Review.user_id == user.id),
+        select(literal_column("'chat'"), Conversation.business_id, Conversation.created_at,
+               none, Conversation.id)
+        .where(Conversation.customer_id == user.id),
+        select(literal_column("'view'"), BusinessView.business_id, BusinessView.created_at,
+               none, BusinessView.id)
+        .where(BusinessView.viewer_id == user.id, BusinessView.created_at >= since),
+        select(literal_column("'report'"), BusinessReport.business_id,
+               BusinessReport.created_at, none, BusinessReport.id)
+        .where(BusinessReport.reporter_id == user.id),
+        # Counted here: there are dozens per visit, too many to fetch one by one.
+        select(literal_column("'impression'"), UserEvent.business_id,
+               func.max(UserEvent.created_at), func.count(), none)
+        .where(UserEvent.user_id == user.id, UserEvent.kind == EventKind.impression,
+               UserEvent.created_at >= week)
+        .group_by(UserEvent.business_id),
+    ).order_by(literal_column("5"))):  # oldest first, so ties always fall the same way
+        if kind == "impression":
+            out.impressions[business_id] = number
+            continue
+        if kind == "report":
+            out.hidden.add(business_id)
+            continue
+        if kind == "review":
+            kind = "review_good" if number >= 4 else "review_bad" if number <= 2 else None
+        elif kind == "view" and as_utc(at) >= week:
+            out.touched_recently.add(business_id)
         if kind:
-            actions.append(Action(kind, at, business_id))
-    for business_id, at in db.execute(
-        select(Conversation.business_id, Conversation.created_at)
-        .where(Conversation.customer_id == user.id)
-    ):
-        actions.append(Action("chat", at, business_id))
-    for business_id, at in db.execute(
-        select(BusinessView.business_id, BusinessView.created_at)
-        .where(BusinessView.viewer_id == user.id, BusinessView.created_at >= since)
-    ):
-        actions.append(Action("view", at, business_id))
+            out.actions.append(Action(kind, at, business_id))
+
     categories = list(categories)
     for query, filters, at in db.execute(
         select(SearchQuery.query, SearchQuery.filters, SearchQuery.created_at)
         .where(SearchQuery.user_id == user.id, SearchQuery.created_at >= since)
     ):
         for slug in search_categories(query, filters, categories):
-            actions.append(Action("search", at, category=slug))
-    for e in db.scalars(
-        select(UserEvent).where(
-            UserEvent.user_id == user.id, UserEvent.created_at >= since,
-            UserEvent.kind.in_([EventKind.call, EventKind.directions, EventKind.share,
-                                EventKind.dwell, EventKind.less_category]))
+            out.actions.append(Action("search", at, category=slug))
+
+    for kind, business_id, slug, value, at in db.execute(
+        select(UserEvent.kind, UserEvent.business_id, UserEvent.category_slug,
+               UserEvent.value, UserEvent.created_at)
+        .where(UserEvent.user_id == user.id, or_(
+            UserEvent.kind == EventKind.hide,  # however long ago
+            and_(UserEvent.created_at >= week, UserEvent.kind == EventKind.tap),
+            and_(UserEvent.created_at >= since,
+                 UserEvent.kind.in_([EventKind.call, EventKind.directions, EventKind.share,
+                                     EventKind.dwell, EventKind.less_category]))))
     ):
-        if e.kind == EventKind.dwell and (e.value or 0) < DWELL_MIN_SECONDS:
-            continue
-        actions.append(Action(e.kind.value, e.created_at, e.business_id, e.category_slug))
-    return actions
+        if kind == EventKind.hide:
+            out.hidden.add(business_id)
+        elif kind == EventKind.tap:
+            out.touched_recently.add(business_id)
+        elif kind != EventKind.dwell or (value or 0) >= DWELL_MIN_SECONDS:
+            out.actions.append(Action(kind.value, at, business_id, slug))
+    return out
 
 
 def load_profile(db: Session, user: User | None, now: datetime,
@@ -235,34 +269,24 @@ def load_profile(db: Session, user: User | None, now: datetime,
     if user is None:
         return TasteProfile()
     if user.personalized_feed:
-        profile = build_profile(load_actions(db, user, now, categories), catalogue, now,
+        signals = load_signals(db, user, now, categories)
+        profile = build_profile(signals.actions, catalogue, now,
                                 user_id=user.id, interests=user.interests or [])
+        profile.hidden |= signals.hidden
+        profile.impressions = signals.impressions
+        profile.touched_recently |= signals.touched_recently
     else:
         profile = TasteProfile(user_id=user.id)
         for slug in db.scalars(select(UserEvent.category_slug).where(
                 UserEvent.user_id == user.id, UserEvent.kind == EventKind.less_category)):
             profile.fewer.add(slug)
             profile.category[slug] = profile.category.get(slug, 0) + POINTS["less_category"][1]
+        profile.hidden |= set(db.scalars(select(UserEvent.business_id).where(
+            UserEvent.user_id == user.id, UserEvent.kind == EventKind.hide)))
+        profile.hidden |= set(db.scalars(select(BusinessReport.business_id).where(
+            BusinessReport.reporter_id == user.id)))
 
     profile.yours |= {b.id for b in catalogue.values() if b.owner_id == user.id}
-    profile.hidden |= set(db.scalars(select(UserEvent.business_id).where(
-        UserEvent.user_id == user.id, UserEvent.kind == EventKind.hide)))
-    profile.hidden |= set(db.scalars(select(BusinessReport.business_id).where(
-        BusinessReport.reporter_id == user.id)))
-
-    if user.personalized_feed:
-        week = now - IMPRESSION_WINDOW
-        for kind, business_id in db.execute(
-            select(UserEvent.kind, UserEvent.business_id).where(
-                UserEvent.user_id == user.id, UserEvent.created_at >= week,
-                UserEvent.kind.in_([EventKind.impression, EventKind.tap]))
-        ):
-            if kind == EventKind.impression:
-                profile.impressions[business_id] += 1
-            else:
-                profile.touched_recently.add(business_id)
-        profile.touched_recently |= set(db.scalars(select(BusinessView.business_id).where(
-            BusinessView.viewer_id == user.id, BusinessView.created_at >= week)))
     return profile
 
 
@@ -273,10 +297,10 @@ def category_taste(db: Session, user: User | None, now: datetime) -> dict[str, f
     if user is None or not user.personalized_feed:
         return {}
     catalogue = {b.id: b for b in db.scalars(
-        select(BusinessProfile).options(selectinload(BusinessProfile.category))
+        select(BusinessProfile).options(joinedload(BusinessProfile.category))
         .where(BusinessProfile.is_published.is_(True)))}
     categories = list(db.scalars(select(Category)))
-    profile = build_profile(load_actions(db, user, now, categories), catalogue, now,
+    profile = build_profile(load_signals(db, user, now, categories).actions, catalogue, now,
                             user_id=user.id, interests=user.interests or [])
     top = max((v for v in profile.category.values() if v > 0), default=0.0)
     if top <= 0:

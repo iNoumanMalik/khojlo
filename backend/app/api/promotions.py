@@ -180,12 +180,12 @@ def campaign_banner(c: Campaign, today) -> CampaignBanner:
     )
 
 
-def feed_banners(db: Session, now: datetime, *, limit: int = 8,
+def feed_banners(campaigns: list[Campaign], now: datetime, *, limit: int = 8,
                  rng: random.Random | None = None) -> list[CampaignBanner]:
-    """Live campaigns for Home. New businesses first (SRS BR-6), then the soonest ending,
+    """The live ones of these campaigns, for Home. New businesses first (SRS BR-6), then the soonest ending,
     or in `rng`'s order within each group so refreshing Home rotates them."""
     today = ps.local_today(now)
-    campaigns = ps.campaigns_for_feed(db, today)
+    campaigns = [c for c in campaigns if ps.campaign_is_visible(c, today)]
     if rng is None:
         campaigns.sort(key=lambda c: (not is_new_business(c.business, now), c.end_date, c.id))
     else:

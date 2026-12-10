@@ -173,20 +173,6 @@ def publish_problem(db: Session, c: Campaign, today: date) -> tuple[int, str] | 
     return None
 
 
-def campaigns_for_feed(db: Session, today: date) -> list[Campaign]:
-    candidates = db.scalars(
-        select(Campaign)
-        .options(selectinload(Campaign.business).selectinload(BusinessProfile.category))
-        .where(
-            Campaign.is_published.is_(True),
-            Campaign.deleted_at.is_(None),
-            Campaign.start_date <= today,
-            Campaign.end_date >= today,
-        )
-    )
-    return [c for c in candidates if campaign_is_visible(c, today)]
-
-
 # ─────────────── notifications (one per offer / campaign, when it goes live) ───────────────
 def campaign_route(c: Campaign) -> str:
     return f"/campaign/{c.id}"

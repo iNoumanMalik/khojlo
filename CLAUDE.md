@@ -31,6 +31,9 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
 - **Shared database:** `backend/.env` points at the team's Supabase DB, which can be ahead of `dev`.
   Before adding an alembic migration or SRS IDs, check the DB's `alembic_version` and teammates'
   remote branches, then chain after them.
+- **Few queries:** that DB is in Tokyo, about 0.2 s per query. Load in bulk, never per business;
+  `tests/test_feed_speed.py` caps Home's count. Numbers shared by everyone can use `core/ttl_cache.py`
+  (60 s, plain values only, never one user's data).
 - **Config:** when an `.env` key or config file is added or changed, update `backend/.env.example`
   (same layout as `.env`, placeholders only) and `docs/team_setup.md` in the same change.
 - **Docs:** `docs/requirements/SRS.md` is the editable SRS; mark changes with a version tag such as

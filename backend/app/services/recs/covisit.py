@@ -12,10 +12,10 @@ import math
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.activity import EventKind, UserEvent
@@ -61,24 +61,27 @@ def load_interactions(db: Session, now: datetime) -> dict[int, dict[int, float]]
     since = now - LOOKBACK
     out: dict[int, dict[int, float]] = defaultdict(lambda: defaultdict(float))
 
-    def add(rows: Iterable[tuple[int | None, int | None]], kind: str) -> None:
-        for user_id, business_id in rows:
-            if user_id is not None and business_id is not None:
-                out[user_id][business_id] += STRENGTH[kind]
+    def rows(kind: str, user_id, business_id):
+        return select(literal_column(f"'{kind}'"), user_id, business_id)
 
-    add(db.execute(select(SavedList.user_id, SavedBusiness.business_id)
-                   .join(SavedList, SavedList.id == SavedBusiness.list_id)), "save")
-    add(db.execute(select(Review.user_id, Review.business_id).where(Review.rating >= 4)),
-        "review_good")
-    add(db.execute(select(Conversation.customer_id, Conversation.business_id)), "chat")
-    add(db.execute(select(BusinessView.viewer_id, BusinessView.business_id)
-                   .where(BusinessView.created_at >= since)), "view")
-    for kind in (EventKind.call, EventKind.directions, EventKind.share):
-        add(db.execute(select(UserEvent.user_id, UserEvent.business_id).where(
-            UserEvent.kind == kind, UserEvent.created_at >= since)), kind.value)
-    add(db.execute(select(UserEvent.user_id, UserEvent.business_id).where(
-        UserEvent.kind == EventKind.dwell, UserEvent.value >= 15,
-        UserEvent.created_at >= since)), "dwell")
+    events = [rows(kind.value, UserEvent.user_id, UserEvent.business_id).where(
+        UserEvent.kind == kind, UserEvent.created_at >= since)
+        for kind in (EventKind.call, EventKind.directions, EventKind.share)]
+    # One query: the database is remote, so each one costs a network round trip.
+    for kind, user_id, business_id in db.execute(union_all(
+        rows("save", SavedList.user_id, SavedBusiness.business_id)
+        .join(SavedList, SavedList.id == SavedBusiness.list_id),
+        rows("review_good", Review.user_id, Review.business_id).where(Review.rating >= 4),
+        rows("chat", Conversation.customer_id, Conversation.business_id),
+        rows("view", BusinessView.viewer_id, BusinessView.business_id).where(
+            BusinessView.created_at >= since, BusinessView.viewer_id.is_not(None)),
+        *events,
+        rows("dwell", UserEvent.user_id, UserEvent.business_id).where(
+            UserEvent.kind == EventKind.dwell, UserEvent.value >= 15,
+            UserEvent.created_at >= since),
+    )):
+        if user_id is not None and business_id is not None:
+            out[user_id][business_id] += STRENGTH[kind]
     return out
 
 
