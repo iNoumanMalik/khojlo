@@ -29,6 +29,7 @@ from app.schemas.review import (
     ReviewSort,
     ReviewUpdate,
 )
+from app.services import hold_service as hold
 from app.services import moderation_rules as rules
 from app.services import notification_service as ns
 from app.services import review_service as rs
@@ -41,6 +42,12 @@ UNPROCESSABLE = 422
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _run(background_tasks: BackgroundTasks, jobs) -> None:
+    for job in jobs:
+        if job is not None:
+            background_tasks.add_task(job)
 
 
 def _business(db: Session, business_id: int) -> BusinessProfile:
@@ -214,9 +221,12 @@ def create_review(
                             detail=f"You've already reviewed {b.name}. Edit your review instead.") from None
     _set_photos(db, review, media)
     rs.refresh_rating(db, b)
-    rules.check_review(db, review)  # Module 8: flags for an admin, nothing hidden (BR-13)
+    # Module 8: flags for an admin. Only hate and personal details are hidden (BR-26).
+    rules.check_review(db, review)
+    jobs = hold.sync_review(db, review)
     stars = "★" * review.rating
-    job = ns.notify(
+    # A hidden review doesn't reach the owner's phone either.
+    job = None if review.held_at else ns.notify(
         db, [b.owner], NotificationKind.review,
         title=f"New {review.rating}★ review for {b.name}",
         body=f"{rs.display_name(user.full_name)}: {ns.snippet(review.comment)}"
@@ -225,8 +235,7 @@ def create_review(
     )
     db.commit()
     db.refresh(review)
-    if job is not None:
-        background_tasks.add_task(job)
+    _run(background_tasks, [job, *jobs])
     return _out(db, review, user)
 
 
@@ -234,6 +243,7 @@ def create_review(
 def update_review(
     review_id: int,
     payload: ReviewUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ReviewOut:
@@ -256,8 +266,10 @@ def update_review(
         review.updated_at = _now()
         rs.refresh_rating(db, review.business)
         rules.check_review(db, review)
+        jobs = hold.sync_review(db, review)
         db.commit()
         db.refresh(review)
+        _run(background_tasks, jobs)
     return _out(db, review, user)
 
 
@@ -305,8 +317,11 @@ def reply(
         is_new = review.owner_reply is None
         review.owner_reply = text
         review.owner_reply_at = _now()
+        db.flush()
+        rules.check_reply(db, review)
+        jobs = hold.sync_reply(db, review)
         job = None
-        if is_new:  # edits to a reply don't notify again
+        if is_new and review.reply_held_at is None:  # edits to a reply don't notify again
             job = ns.notify(
                 db, [review.author], NotificationKind.review_reply,
                 title=f"{review.business.name} replied to your review",
@@ -314,8 +329,7 @@ def reply(
             )
         db.commit()
         db.refresh(review)
-        if job is not None:
-            background_tasks.add_task(job)
+        _run(background_tasks, [job, *jobs])
     return _out(db, review, user)
 
 
@@ -329,6 +343,8 @@ def delete_reply(
     review = _owned_review(db, review_id, user)
     review.owner_reply = None
     review.owner_reply_at = None
+    review.reply_held_at = None
+    rules.check_reply(db, review)  # clears its flags
     db.commit()
     db.refresh(review)
     return _out(db, review, user)

@@ -240,6 +240,28 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
     );
   }
 
+  /// Module 8 at 100%: a neutral note from Khojlo about this page.
+  Widget _notice(String key, IconData icon, Color color, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+        child: Container(
+          key: Key(key),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.inkA(0.04),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.inkA(0.08)),
+          ),
+          child: Row(children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(text,
+                    style: AppType.sans(
+                        size: 12.5, height: 1.4, color: AppColors.inkA(0.75)))),
+          ]),
+        ),
+      );
+
   Widget _content(BusinessDetail b) {
     final saved = _savedOverride ?? b.isSaved;
     // The review summary is fresher than the detail after you write a review.
@@ -372,6 +394,12 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            if (b.heldReason.isNotEmpty)
+              _notice('held-notice', Icons.hourglass_top_rounded, AppColors.gold,
+                  'Only you can see this listing. ${b.heldReason}'),
+            if (b.reviewsRemoved)
+              _notice('reviews-removed', Icons.info_outline_rounded, AppColors.inkA(0.5),
+                  'We removed reviews on this page that broke our rules.'),
             if (b.activeCampaign != null) _campaignStrip(b),
             if (b.offers.isNotEmpty) _offers(b),
             // The cover is already the hero, so the gallery appears once there's more.

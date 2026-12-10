@@ -57,10 +57,16 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   (`/feed/why/{id}`), time of day (`recs/daypart.py`), a taste tie-break in search, the trending push
   via the scorer, and the admin "Home feed" card (`/admin/feed`). Demo personas: `maryam@khojlo.app` (cafés) and
   `danish@khojlo.app` (tailors). The "New" abuse rule plugs into `trust_factor()` only.
-- **Trust and safety (Module 8 at 100%):** planned 10 Dec 2026, not built. Plan and decisions in
-  `docs/development_roadmap/module8_trust_safety_plan.md` (the 60% build is in `module8_admin_moderation_plan.md`).
-  Any LLM use goes through Kai's free chain, after 15 Dec. The proposed SRS v1.6 IDs (FR-35, BR-25, SEC-12,
-  UC-19 onwards) are provisional: re-check before use.
+- **Trust and safety (Module 8 at 100%):** record in `docs/development_roadmap/module8_trust_safety_plan.md`
+  (the 60% build is in `module8_admin_moderation_plan.md`); SRS v1.6 (FR-36, FR-37, FR-39, BR-25, BR-26). R1 built
+  10 Dec 2026: text cleaner and word rules (`text_normalize.py`, `moderation_rules.py`), brand look-alikes held
+  (`brands.py`, `hold_service.py`), hidden trust scores and reach (`trust_service.py`), trust-weighted ratings
+  (`review_service.weighted_rating`), review rings (`ring_service.py`), admin trust card (`trust_metrics.py`), on-device
+  chat tip (`chat/safety_tip.dart`). After changing a rule run `python -m evals.moderation.run`: the number to quote is
+  the **fresh set (36%)**, never the tuned 100%; don't tune rules to `FRESH` or `BLIND`. Jobs:
+  `python -m app.jobs.rating_refresh` (daily). AI never removes content; private chats are never scanned (SEC-5). Next
+  (R2): honest "New", check-ins, strikes, appeals, review limits; reserved IDs FR-35, FR-38, BR-27 to BR-29, SEC-12,
+  SEC-13, UC-19, UC-20. Any LLM use goes through Kai's free chain, after 15 Dec.
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 

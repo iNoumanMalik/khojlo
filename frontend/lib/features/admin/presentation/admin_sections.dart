@@ -10,6 +10,7 @@ import '../../../core/widgets/widgets.dart';
 import '../admin_providers.dart';
 import '../data/admin_repository.dart';
 import 'admin_screen.dart';
+import 'admin_trust.dart';
 import 'widgets/admin_widgets.dart';
 
 /// The page each audit-log entry is about, if it has one.
@@ -145,7 +146,13 @@ class OverviewSection extends ConsumerWidget {
             AdminStat(
                 label: 'Automatic flags',
                 value: o.openFlags,
-                note: 'spam, scams, adult content',
+                note: 'scams, hate, fake brands',
+                alert: true,
+                onTap: () => onOpen(AdminSection.flags)),
+            AdminStat(
+                label: 'On hold',
+                value: o.heldBusinesses,
+                note: 'listings that wait for you',
                 alert: true,
                 onTap: () => onOpen(AdminSection.flags)),
             AdminStat(
@@ -165,6 +172,8 @@ class OverviewSection extends ConsumerWidget {
             AdminStat(label: 'Reviews', value: o.reviewsToday),
             AdminStat(label: 'Messages', value: o.messagesToday),
           ]),
+          const AdminSectionTitle('Trust · last 30 days'),
+          const TrustCard(),
           const AdminSectionTitle('Home feed · last 7 days'),
           const FeedStatsCard(),
           const AdminSectionTitle('Verification'),
@@ -439,7 +448,9 @@ class _FlagsSectionState extends ConsumerState<FlagsSection> {
     final value = ref.watch(adminFlagsProvider(_status));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Heading('Spam & flags',
-          'What the automatic rules noticed. Nothing is hidden until you decide.'),
+          'What the automatic rules noticed. Only hate, leaked personal details and brand '
+          'look-alikes are taken down before you decide.'),
+      if (_status == 'open') const RingsSection(),
       _Filters(
         options: const [('open', 'Open'), ('resolved', 'Resolved')],
         value: _status,
@@ -569,6 +580,7 @@ class _BusinessesSectionState extends ConsumerState<BusinessesSection> {
           ('all', 'All'),
           ('verified', 'Verified'),
           ('unverified', 'Not verified yet'),
+          ('held', 'On hold'),
           ('suspended', 'Suspended'),
         ],
         value: _status,

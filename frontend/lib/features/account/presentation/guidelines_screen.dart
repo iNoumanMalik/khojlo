@@ -57,9 +57,11 @@ class GuidelinesScreen extends StatelessWidget {
                             'Automatic checks also flag likely spam and scams.'),
                     const _Step(
                         n: '2',
-                        text: 'Reported content stays up until Khojlo’s team decides. A '
-                            'moderator can read a conversation only after someone in it '
-                            'reports it.'),
+                        text: 'Reported content stays up until Khojlo’s team decides. The '
+                            'exceptions are hidden while we look: hate over religion, '
+                            'someone’s personal details, and a listing named like a '
+                            'well-known brand. A moderator can read a conversation only '
+                            'after someone in it reports it.'),
                     const _Step(
                         n: '3',
                         text: 'If it breaks these rules, it’s removed and you’re told why. '
@@ -69,6 +71,17 @@ class GuidelinesScreen extends StatelessWidget {
                         n: '4',
                         text: 'Whoever reported it hears back too. Nobody is told who '
                             'reported them.'),
+                    const SizedBox(height: 14),
+                    Text('HONEST REVIEWS', style: AppType.label()),
+                    const SizedBox(height: 10),
+                    Text(
+                        'A bad review isn’t removed because it’s bad. Owners can reply to it, '
+                        'or report it if it breaks these rules. Reviews from accounts with a '
+                        'track record count for more in a rating, and a business can’t pay '
+                        'to change one. When we remove fake reviews, we say so on the page '
+                        'for 30 days. Anyone could have posted them, so that isn’t a mark '
+                        'against the business.',
+                        style: AppType.sans(size: 13.5, height: 1.55, color: AppColors.inkA(0.72))),
                     const SizedBox(height: 14),
                     Text('THE VERIFIED BADGE', style: AppType.label()),
                     const SizedBox(height: 10),

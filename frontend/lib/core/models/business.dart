@@ -450,6 +450,8 @@ class BusinessDetail extends BusinessCard {
     required this.isSaved,
     this.hours = const [],
     this.isOwner = false,
+    this.reviewsRemoved = false,
+    this.heldReason = '',
   });
 
   final String description;
@@ -472,6 +474,12 @@ class BusinessDetail extends BusinessCard {
 
   /// The viewer owns this business (Message becomes "View messages").
   final bool isOwner;
+
+  /// Fake reviews were removed from this page in the last 30 days (Module 8).
+  final bool reviewsRemoved;
+
+  /// Why the listing is on hold, for its owner only; empty when it isn't.
+  final String heldReason;
 
   factory BusinessDetail.fromJson(Map<String, dynamic> j) {
     final card = BusinessCard.fromJson(j);
@@ -520,6 +528,8 @@ class BusinessDetail extends BusinessCard {
           const [],
       isSaved: j['is_saved'] as bool? ?? false,
       isOwner: j['is_owner'] as bool? ?? false,
+      reviewsRemoved: j['reviews_removed'] as bool? ?? false,
+      heldReason: j['held_reason'] as String? ?? '',
       hours: (j['hours'] as List?)
               ?.map((e) => OpeningHours.fromJson(e as Map<String, dynamic>))
               .toList() ??

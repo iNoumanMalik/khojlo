@@ -22,6 +22,19 @@ class AdminRepository {
   Future<FeedStats> feedStats({int days = 7}) async =>
       FeedStats.fromJson(_map(await _dio.get('/admin/feed', queryParameters: {'days': days})));
 
+  // ── trust and safety (Module 8 at 100%) ──
+  Future<TrustMetrics> trustMetrics() async =>
+      TrustMetrics.fromJson(_map(await _dio.get('/admin/trust-metrics')));
+
+  Future<List<ReviewRing>> rings() async =>
+      ReviewRing.listFromJson(_map(await _dio.get('/admin/rings')));
+
+  /// Removes every review of the ring.
+  Future<void> removeRing(String id, {String note = ''}) =>
+      _dio.post('/admin/rings/$id/remove', data: {'note': note});
+
+  Future<void> dismissRing(String id) => _dio.post('/admin/rings/$id/dismiss');
+
   // ── businesses and verification (FR-14, UC-12) ──
   Future<Paged<AdminBusinessBrief>> businesses(
       {String status = 'all', String q = '', int limit = 30, int offset = 0}) async {
@@ -50,6 +63,11 @@ class AdminRepository {
   Future<AdminBusinessDetail> reinstateBusiness(int id, {String note = ''}) async =>
       AdminBusinessDetail.fromJson(
           _map(await _dio.post('/admin/businesses/$id/reinstate', data: {'note': note})));
+
+  /// Lets a held listing through (BR-26).
+  Future<AdminBusinessDetail> releaseBusiness(int id, {String note = ''}) async =>
+      AdminBusinessDetail.fromJson(
+          _map(await _dio.post('/admin/businesses/$id/release', data: {'note': note})));
 
   // ── reports (FR-15, FR-19, Algorithm 10) ──
   Future<Paged<ReportItem>> reports(

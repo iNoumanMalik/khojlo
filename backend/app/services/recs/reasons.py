@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 
+from app.core.config import settings
 from app.services.recs import daypart
 from app.services.recs.profile import TasteProfile, as_utc
 from app.services.recs.scorer import FRESH_FULL_DAYS, Scored
@@ -105,11 +106,11 @@ def _detail(feature: str, s: Scored, profile: TasteProfile, names: Mapping[int, 
         return "Nothing you engaged with is close to it yet"
     if feature == "fresh":
         created = as_utc(b.created_at)
-        if not f or created is None:
+        days = max(0, (now - created).days) if created is not None else 0
+        if created is None or days >= settings.NEW_BUSINESS_DAYS:
             return "Opened more than 30 days ago"
-        days = max(0, (now - created).days)
         text = "Opened today" if days == 0 else f"Opened {days} day{'s' if days != 1 else ''} ago"
-        return text + (" · boost halved while a report is open" if trust < 1 else "")
+        return text + (" · the new boost waits for the Verified badge" if trust < 1 else "")
     if feature == "near":
         return f"{s.distance_km:.1f} km away" if s.distance_km is not None \
             else "Your location wasn't shared, so it counts as average"

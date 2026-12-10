@@ -25,9 +25,10 @@ def test_seed_fills_an_empty_database():
 
     assert report.businesses_added == len(seed_module.BUSINESSES)
     assert report.businesses_refreshed == 0
-    assert count(db, BusinessProfile) == len(seed_module.BUSINESSES)
+    assert count(db, BusinessProfile) == len(seed_module.BUSINESSES) + 1  # the fake brand
     assert count(db, Category) == len(seed_module.CATEGORIES)
-    assert count(db, User) == len(seed_module.DEMO_USERS) + len(seed_module.REVIEWERS)
+    assert count(db, User) == (len(seed_module.DEMO_USERS) + len(seed_module.REVIEWERS)
+                               + len(seed_module.RING) + 1)
     assert count(db, OpeningHours) == 7 * len(seed_module.BUSINESSES)
     assert count(db, Review) == report.reviews_added
     assert count(db, SavedList) == 2 + len(seed_module.PERSONAS)
@@ -77,7 +78,8 @@ def test_seed_upgrades_old_placeholder_data_and_keeps_everything_else(client):
     assert report.businesses_refreshed == 1
     # customer + admin + the Module 8 demo spammer + the Module 10 personas + demo
     # reviewers; the owner already existed
-    assert report.users_added == 3 + len(seed_module.PERSONAS) + len(seed_module.REVIEWERS)
+    assert report.users_added == (3 + len(seed_module.PERSONAS) + len(seed_module.REVIEWERS)
+                                  + len(seed_module.RING) + 1)
     brew = db.scalar(select(BusinessProfile).where(BusinessProfile.name == "Brew & Bloom"))
     spec = CATALOGUE["Brew & Bloom"]
     assert (brew.price_min, brew.price_max, brew.address) == (spec["pmin"], spec["pmax"],
@@ -89,7 +91,8 @@ def test_seed_upgrades_old_placeholder_data_and_keeps_everything_else(client):
     # The made-up "4.8 from 214 reviews" is replaced by totals from real reviews.
     reviews = db.scalars(select(Review).where(Review.business_id == brew.id)).all()
     assert brew.review_count == len(reviews) != 214
-    assert brew.rating == round(sum(r.rating for r in reviews) / len(reviews), 2)
+    plain = sum(r.rating for r in reviews) / len(reviews)
+    assert abs(brew.rating - plain) < 0.5  # trust-weighted (BR-25)
 
     # Nobody else's data is touched, and existing accounts keep their passwords.
     assert db.scalar(select(BusinessProfile).where(BusinessProfile.name == "Real Café"))
@@ -124,13 +127,15 @@ def test_seeded_data_is_searchable(client):
 def test_seeded_reviews_are_real_and_follow_br4():
     db = TestingSessionLocal()
     seed_module.seed(db, now=FROZEN_NOW)
-    for b in db.scalars(select(BusinessProfile)):
-        reviews = db.scalars(select(Review).where(Review.business_id == b.id)).all()
+    for b in db.scalars(select(BusinessProfile).where(BusinessProfile.is_published)):
+        reviews = db.scalars(select(Review).where(
+            Review.business_id == b.id, Review.is_approved)).all()
         authors = [r.user_id for r in reviews]
         assert len(authors) == len(set(authors))  # BR-4: one review per business per user
         assert b.review_count == len(reviews) >= 3
         assert 1 <= min(r.rating for r in reviews) and max(r.rating for r in reviews) <= 5
-        assert abs(b.rating - sum(r.rating for r in reviews) / len(reviews)) < 0.01
+        # Trust-weighted (BR-25), so near the plain average, not equal to it.
+        assert abs(b.rating - sum(r.rating for r in reviews) / len(reviews)) < 0.8
     customer = db.scalar(select(User).where(User.email == seed_module.CUSTOMER_EMAIL))
     assert count(db, Review, Review.user_id == customer.id) == 1
     db.close()
@@ -144,7 +149,7 @@ def test_seed_adds_demo_photos_and_banners_once(monkeypatch):
     db = TestingSessionLocal()
     report = seed_module.seed(db, now=FROZEN_NOW)
     assert report.photos_added == 2 * len(seed_module.BUSINESSES) + len(seed_module.CAMPAIGNS)
-    for b in db.scalars(select(BusinessProfile)):
+    for b in db.scalars(select(BusinessProfile).where(BusinessProfile.is_published)):
         assert len(b.photos) == 2, b.name  # a cover and one more, from demo_photos/
     assert all(c.banner_media_id for c in db.scalars(select(Campaign)))
     again = seed_module.seed(db, now=FROZEN_NOW)

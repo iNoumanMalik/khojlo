@@ -61,7 +61,7 @@ def world():
     ids = {}
     for i, (name, slug, age) in enumerate(spec):
         b = BusinessProfile(
-            owner_id=owner.id, category_id=cats[slug].id, name=name,
+            owner_id=owner.id, category_id=cats[slug].id, name=name, is_verified=True,
             latitude=F7[0] + 0.01 * i, longitude=F7[1], rating=4.0 + (i % 5) / 10,
             review_count=3 + i, view_count=10 * (12 - i), save_count=12 - i,
             created_at=NOW - timedelta(days=age),
@@ -205,14 +205,19 @@ def test_every_feature_is_between_zero_and_one(world):
     assert by_name["Brew Two"].features["similar"] == 1
 
 
-def test_an_open_report_halves_the_new_boost(world):
+def test_only_verified_and_trusted_businesses_get_the_new_boost(world):
+    """BR-25 (Module 8): the spotlight needs the badge and enough business trust."""
     cat = _catalogue(world)
     new_id = world["Brew Three"]
-    plain = Context(now=NOW)
-    reported = Context(now=NOW, reported={new_id})
-    [a] = [s for s in score_all(cat.values(), TasteProfile(), plain) if s.id == new_id]
-    [b] = [s for s in score_all(cat.values(), TasteProfile(), reported) if s.id == new_id]
-    assert b.features["fresh"] == pytest.approx(a.features["fresh"] / 2)
+
+    def scored(trust):
+        ctx = Context(now=NOW, trust={new_id: trust})
+        return next(s for s in score_all(cat.values(), TasteProfile(), ctx) if s.id == new_id)
+
+    assert scored(0.8).features["fresh"] > 0 and scored(0.8).spotlight
+    assert scored(0.5).features["fresh"] == 0 and not scored(0.5).spotlight
+    cat[new_id].is_verified = False
+    assert scored(0.9).features["fresh"] == 0 and not scored(0.9).spotlight
 
 
 def test_fatigue_after_three_unclicked_impressions(world):

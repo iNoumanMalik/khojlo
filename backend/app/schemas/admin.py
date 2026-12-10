@@ -60,6 +60,9 @@ class AdminBusinessBrief(BaseModel):
     # Verified by the automatic checks rather than an admin (spot-check these).
     auto_verified: bool = False
     storefront: PhotoOut | None = None
+    # Kept off Khojlo by the automatic checks until an admin looks (BR-26), and why.
+    is_held: bool = False
+    held_reason: str = ""
 
 
 class AdminBusinessRow(AdminBusinessBrief):
@@ -111,6 +114,9 @@ class FlagOut(BaseModel):
     detail: str
     excerpt: str = ""
     status: FlagStatus
+    # Already off Khojlo while it waits for a decision (BR-26): hate, leaked details, or a
+    # listing held as a brand look-alike. Dismissing the flag puts it back.
+    taken_down: bool = False
     created_at: datetime
     resolved_at: datetime | None = None
 
@@ -296,6 +302,63 @@ class DayCount(BaseModel):
     flags: int = 0
 
 
+# ─────────────── trust and safety (Module 8 at 100%) ───────────────
+class RingReview(BaseModel):
+    id: int
+    author: str
+    business: str
+    rating: int
+    comment: str
+    created_at: datetime
+
+
+class RingOut(BaseModel):
+    """Accounts that review the same businesses together (ring_service.py)."""
+
+    id: str
+    # True: 4-5★ for all of them. False: 1-2★.
+    praise: bool
+    accounts: list[AdminPerson]
+    businesses: list[AdminBusinessBrief]
+    reviews: list[RingReview]
+
+
+class RingPage(BaseModel):
+    items: list[RingOut]
+
+
+class RuleTestOut(BaseModel):
+    """The red-team test: the rules at the 60% evaluation against today's. All 0..1."""
+
+    cases: int
+    caught_before: float
+    caught: float
+    false_alarms: float
+    # The fairer half: wordings the rules were never tuned to.
+    fresh_cases: int
+    fresh_caught_before: float
+    fresh_caught: float
+    fresh_false_alarms: float
+
+
+class TrustMetricsOut(BaseModel):
+    """trust_metrics.py says what each number means. Shares are 0..1, None without data."""
+
+    days: int
+    views: int
+    removed: int
+    prevalence: float | None = None
+    found_first: float | None = None
+    seen_before_removal: float | None = None
+    new_listings: int
+    honest_held: int
+    honest_held_share: float | None = None
+    held_now: int
+    hidden_now: int
+    rings_now: int
+    rule_test: RuleTestOut | None = None
+
+
 class FeedRowStats(BaseModel):
     key: str  # for_you, because_you_saved, new_near_you, trending, nearby, more_for_you, featured
     title: str
@@ -325,6 +388,7 @@ class OverviewOut(BaseModel):
     suspended_accounts: int
     banned_accounts: int
     suspended_businesses: int
+    held_businesses: int = 0
     users_total: int
     businesses_total: int
     verified_total: int

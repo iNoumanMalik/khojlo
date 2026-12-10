@@ -13,7 +13,6 @@ from app.models.business import (
 )
 from app.models.engagement import SavedBusiness, SavedList
 from app.models.moderation import BusinessReport, VerificationStatus
-from app.models.notification import NotificationKind
 from app.models.user import User
 from app.schemas.business import (
     BusinessAnalytics,
@@ -42,8 +41,9 @@ from app.services.business_service import (
     set_business_photos,
     to_card,
 )
+from app.services import hold_service as hold
 from app.services import moderation_rules as rules
-from app.services import notification_service as ns
+from app.services import trust_service as ts
 from app.services import verification_service as vs
 from app.services.media_service import UnknownPhotos, delete_if_unused, resolve_keys
 from app.services.moderation_service import ModerationError, reason_label
@@ -71,9 +71,10 @@ def _run(background_tasks: BackgroundTasks, jobs) -> None:
 
 
 def _moderate(db: Session, b: BusinessProfile) -> list:
-    """Module 8 after any owner change: the rules, then the automatic verification."""
+    """Module 8 after any owner change: the rules, then any hold (BR-26), then the automatic
+    verification, then the "New on Khojlo" push if it's due (BR-25)."""
     rules.check_business(db, b)
-    return vs.refresh(db, b)
+    return [*hold.sync_business(db, b), *vs.refresh(db, b), ts.announce(db, b)]
 
 
 def _check_category(db: Session, b: BusinessProfile) -> None:
@@ -139,18 +140,9 @@ def create_business(
     set_business_photos(db, b, photos)
     db.refresh(b)
     jobs = _moderate(db, b)
-    job = None
-    if b.is_published and b.category is not None:
-        category = b.category_label or b.category.name
-        job = ns.notify(
-            db, ns.users_interested_in(db, b), NotificationKind.new_business,
-            title=f"New on Khojlo: {b.name}",
-            body=ns.snippet(b.tagline) if b.tagline else f"A new place in {category}",
-            route=ns.business_route(b),
-        )
     db.commit()
     db.refresh(b)
-    _run(background_tasks, [job, *jobs])
+    _run(background_tasks, jobs)
     return _detail(db, b, owner)
 
 
@@ -174,6 +166,9 @@ def update_business(
             detail="Khojlo’s moderators suspended this business, so it can’t be published "
                    "until they reinstate it.",
         )
+    if changes.get("is_published") and b.held_at is not None:
+        # Fixing what was flagged releases it, so only the switch itself is ignored.
+        changes.pop("is_published")
     before = {f: getattr(b, f) for f in IDENTITY_FIELDS}
     for field, value in changes.items():
         setattr(b, field, value)
@@ -296,6 +291,8 @@ def _detail(db: Session, b: BusinessProfile, viewer: User | None) -> BusinessDet
         offers=[offer_out(o, today) for o in live_offers(b.offers, today)],
         is_saved=is_saved_by(db, b.id, viewer.id) if viewer else False,
         is_owner=viewer is not None and b.owner_id == viewer.id,
+        reviews_removed=ts.alert_is_on(b),
+        held_reason=b.held_reason if viewer is not None and b.owner_id == viewer.id else "",
     )
 
 
@@ -316,7 +313,8 @@ def business_detail(
     ).unique().scalar_one_or_none()
     is_owner = viewer is not None and b is not None and b.owner_id == viewer.id
     # A suspended listing is gone for everyone but its owner (Module 8).
-    if b is None or (b.suspended_at is not None and not is_owner):
+    # So is one that's held until an admin looks (BR-26).
+    if b is None or ((b.suspended_at or b.held_at) is not None and not is_owner):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
     out = _detail(db, b, viewer)
     if track:
@@ -432,6 +430,8 @@ def verification_out(db: Session, b: BusinessProfile) -> VerificationOut:
                                                      VerificationStatus.rejected),
         is_suspended=b.suspended_at is not None,
         suspension_reason=reason_label(b.suspension_reason) if b.suspended_at else None,
+        is_held=b.held_at is not None,
+        held_reason=b.held_reason or "",
     )
 
 

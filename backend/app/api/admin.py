@@ -10,6 +10,8 @@ the people affected are told.
 * **Reports**: what users reported (reviews, conversations, businesses), grouped per item;
   uphold (remove the content) or dismiss (keep it), optionally acting on the account.
 * **Flags**: what the automatic rules noticed; uphold or dismiss the same way.
+* **Trust** (Module 8 at 100%): review rings, removed whole; listings held before they go
+  live; and how well moderation is doing.
 * **Users**: find accounts; warn, suspend, ban or lift.
 * **Activity**: the audit log.
 """
@@ -20,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import func, literal, or_, select, union_all
+from sqlalchemy import case, func, literal, or_, select, union_all
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import get_current_admin
@@ -74,16 +76,23 @@ from app.schemas.admin import (
     ReportKind,
     ReportPage,
     ResolveIn,
+    RingOut,
+    RingPage,
+    RingReview,
     SuspendIn,
+    TrustMetricsOut,
     UserActionIn,
     UserPage,
     VerificationDecisionIn,
 )
 from app.schemas.moderation import CheckOut
+from app.services import hold_service as hold
 from app.services import moderation_service as ms
+from app.services import ring_service, trust_metrics
 from app.services import verification_service as vs
 from app.services.business_service import photo_out
 from app.services.hours import to_local
+from app.services.moderation_rules import HIDE_RULES, HOLD_RULES
 from app.services.review_service import display_name
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
@@ -109,6 +118,15 @@ ACTION_LABELS = {
     ActionKind.reinstate_business: "Reinstated a business",
     ActionKind.dismiss_report: "Dismissed a report",
     ActionKind.dismiss_flag: "Dismissed a flag",
+    ActionKind.hide_review: "Hid a review until it’s checked",
+    ActionKind.restore_review: "Put a review back",
+    ActionKind.hide_reply: "Hid an owner’s reply until it’s checked",
+    ActionKind.restore_reply: "Put an owner’s reply back",
+    ActionKind.remove_reply: "Removed an owner’s reply",
+    ActionKind.hold_business: "Held a listing until it’s checked",
+    ActionKind.release_business: "Let a held listing through",
+    ActionKind.remove_ring: "Removed a group of fake reviews",
+    ActionKind.dismiss_ring: "Decided a group of reviewers is fine",
     ActionKind.warn_user: "Warned an account",
     ActionKind.suspend_user: "Suspended an account",
     ActionKind.ban_user: "Banned an account",
@@ -179,7 +197,8 @@ def business_brief(b: BusinessProfile) -> AdminBusinessBrief:
         rating=b.rating or 0, review_count=b.review_count or 0, created_at=b.created_at,
         verified_at=b.verified_at,
         auto_verified=b.is_verified and b.verified_at is not None and b.verified_by_id is None,
-        storefront=photo_out(b.storefront),
+        storefront=photo_out(b.storefront), is_held=b.held_at is not None,
+        held_reason=b.held_reason or "",
     )
 
 
@@ -250,6 +269,9 @@ class _Titles:
         if target_type == "review":
             r = db.get(Review, target_id)
             return f"Review of {r.business.name}" if r else None
+        if target_type == "reply":
+            r = db.get(Review, target_id)
+            return f"{r.business.name}’s reply to a review" if r else None
         if target_type == "conversation":
             c = db.get(Conversation, target_id)
             return (f"Conversation between {display_name(c.customer.full_name)} and "
@@ -287,6 +309,8 @@ def flag_out(flag: ModerationFlag, titles: _Titles) -> FlagOut:
         target_title=title, business_id=flag.business_id, user_id=flag.user_id,
         user_name=titles("user", flag.user_id) if flag.user_id else None, rule=flag.rule,
         label=flag.label, detail=flag.detail, excerpt=flag.excerpt or "", status=flag.status,
+        taken_down=flag.status == FlagStatus.open and flag.rule in (
+            HOLD_RULES if flag.target_type == FlagTarget.business else HIDE_RULES),
         created_at=flag.created_at, resolved_at=flag.resolved_at,
     )
 
@@ -332,6 +356,7 @@ def overview(db: Session = Depends(get_db)) -> OverviewOut:
         "suspended_accounts": count(User, User.is_banned.is_(False), User.suspended_until > now),
         "banned_accounts": count(User, User.is_banned.is_(True)),
         "suspended_businesses": count(BusinessProfile, BusinessProfile.suspended_at.is_not(None)),
+        "held_businesses": count(BusinessProfile, BusinessProfile.held_at.is_not(None)),
         "users_total": count(User),
         "businesses_total": count(BusinessProfile),
         "verified_total": count(BusinessProfile, BusinessProfile.is_verified.is_(True)),
@@ -378,7 +403,8 @@ def overview(db: Session = Depends(get_db)) -> OverviewOut:
         ModerationAction.created_at.desc(), ModerationAction.id.desc()).limit(10))
     return OverviewOut(
         **{k: n[k] for k in ("pending_review", "needs_info", "open_flags", "suspended_accounts",
-                             "banned_accounts", "suspended_businesses", "users_total",
+                             "banned_accounts", "suspended_businesses", "held_businesses",
+                             "users_total",
                              "businesses_total", "verified_total", "new_users_today",
                              "new_businesses_today", "reviews_today", "messages_today",
                              "auto_verified_week")},
@@ -435,7 +461,7 @@ def feed_stats(days: int = Query(default=RECENT_DAYS, ge=1, le=90),
 
 # ─────────────── businesses and verification (FR-14, UC-12, Algorithm 9) ───────────────
 BusinessFilter = Literal["all", "pending_review", "needs_info", "rejected", "verified",
-                         "unverified", "suspended", "recently_verified"]
+                         "unverified", "suspended", "held", "recently_verified"]
 
 
 @router.get("/businesses", response_model=BusinessPage,
@@ -453,6 +479,9 @@ def list_businesses(
     order = [BusinessProfile.created_at.desc(), BusinessProfile.id.desc()]
     if status_filter == "suspended":
         query = query.where(BusinessProfile.suspended_at.is_not(None))
+    elif status_filter == "held":
+        query = query.where(BusinessProfile.held_at.is_not(None))
+        order = [BusinessProfile.held_at.asc(), BusinessProfile.id.asc()]
     elif status_filter == "recently_verified":
         query = query.where(BusinessProfile.is_verified.is_(True),
                             BusinessProfile.verified_at >= _now() - timedelta(days=RECENT_DAYS))
@@ -589,6 +618,37 @@ def reinstate_business(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="This business isn’t suspended.")
     jobs = ms.reinstate_business(db, admin, b, payload.note)
+    db.commit()
+    db.refresh(b)
+    _run(background_tasks, jobs)
+    return business_detail(db, b)
+
+
+@router.post("/businesses/{business_id}/release", response_model=AdminBusinessDetail,
+             summary="Let a held listing through (BR-26)")
+def release_business(
+    business_id: int,
+    payload: NoteIn,
+    background_tasks: BackgroundTasks,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBusinessDetail:
+    """An admin checked it: dismisses what holds it, so it isn't held again for that."""
+    b = _business(db, business_id)
+    if b.held_at is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This business isn’t on hold.")
+    now = _now()
+    for flag in db.scalars(select(ModerationFlag).where(
+            ModerationFlag.target_type == FlagTarget.business,
+            ModerationFlag.target_id == b.id, ModerationFlag.status == FlagStatus.open,
+            ModerationFlag.rule.in_(HOLD_RULES))):
+        flag.status, flag.resolved_at, flag.resolved_by_id = FlagStatus.dismissed, now, admin.id
+        ms.log_action(db, admin=admin, action=ActionKind.dismiss_flag, target_type="flag",
+                      target_id=flag.id, subject_user_id=flag.user_id,
+                      note=f"{flag.detail}. {payload.note}".strip(), now=now)
+    db.flush()
+    jobs = hold.sync_business(db, b, now=now) + vs.refresh(db, b, now=now)
     db.commit()
     db.refresh(b)
     _run(background_tasks, jobs)
@@ -872,8 +932,11 @@ def list_flags(
     if target_type is not None:
         query = query.where(ModerationFlag.target_type == target_type)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    rows = db.scalars(query.order_by(ModerationFlag.created_at.desc(), ModerationFlag.id.desc())
-                      .limit(limit).offset(offset))
+    # What's already been taken down comes first: someone may be wrongly hidden.
+    urgent = case((ModerationFlag.rule.in_(HOLD_RULES), 0), else_=1)
+    rows = db.scalars(query.order_by(
+        *([urgent] if status_filter == "open" else []), ModerationFlag.created_at.desc(),
+        ModerationFlag.id.desc()).limit(limit).offset(offset))
     titles = _Titles(db)
     return FlagPage(items=[flag_out(f, titles) for f in rows], total=total)
 
@@ -887,8 +950,9 @@ def resolve_flag(
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> FlagOut:
-    """Upholding removes a review, switches off an offer, unpublishes a campaign or
-    suspends a business. A flag on an account only records the decision; use the
+    """Upholding removes a review or a reply, switches off an offer, unpublishes a campaign
+    or suspends a business. Dismissing puts back what was hidden or held (BR-26). A flag on
+    an account only records the decision; use the
     account action to warn or suspend it."""
     flag = db.get(ModerationFlag, flag_id)
     if flag is None:
@@ -906,6 +970,8 @@ def resolve_flag(
             if flag.target_type == FlagTarget.review and (r := db.get(Review, flag.target_id)):
                 jobs += ms.hide_review(db, admin, r, payload.reason, payload.note, now=now)
                 jobs += _settle_reports(db, admin, "review", r.id, now)
+            elif flag.target_type == FlagTarget.reply and (r := db.get(Review, flag.target_id)):
+                jobs += ms.remove_reply(db, admin, r, payload.reason, payload.note, now=now)
             elif flag.target_type == FlagTarget.offer and (o := db.get(Offer, flag.target_id)):
                 jobs += ms.deactivate_offer(db, admin, o, payload.reason, payload.note, now=now)
             elif flag.target_type == FlagTarget.campaign and (
@@ -922,17 +988,94 @@ def resolve_flag(
         raise _refused(exc) from None
     flag.status = FlagStatus.actioned if uphold else FlagStatus.dismissed
     flag.resolved_at, flag.resolved_by_id = now, admin.id
-    if uphold and flag.target_type in (FlagTarget.review, FlagTarget.business):
+    db.flush()
+    if uphold and flag.target_type in (FlagTarget.review, FlagTarget.reply,
+                                       FlagTarget.business):
         _settle_flags(db, admin, flag.target_type, flag.target_id, now, except_id=flag.id)
     if not uphold:
         ms.log_action(db, admin=admin, action=ActionKind.dismiss_flag, target_type="flag",
                       target_id=flag.id, subject_user_id=flag.user_id, reason=payload.reason,
                       note=f"{flag.detail}. {payload.note}".strip(), now=now)
+        if flag.target_type == FlagTarget.review and (r := db.get(Review, flag.target_id)):
+            jobs += hold.sync_review(db, r, now=now)
+        elif flag.target_type == FlagTarget.reply and (r := db.get(Review, flag.target_id)):
+            jobs += hold.sync_reply(db, r, now=now)
         if business is not None:
+            jobs += hold.sync_business(db, business, now=now)
             jobs += vs.refresh(db, business, now=now)
     db.commit()
     _run(background_tasks, jobs)
     return flag_out(flag, _Titles(db))
+
+
+# ─────────────── trust and safety (Module 8 at 100%) ───────────────
+def ring_out(db: Session, ring: ring_service.Ring) -> RingOut:
+    reviews = list(db.scalars(select(Review).where(Review.id.in_(ring.reviews))
+                              .options(joinedload(Review.business))
+                              .order_by(Review.created_at.desc())))
+    return RingOut(
+        id=ring.id, praise=ring.praise,
+        accounts=[person_out(u) for u in db.scalars(
+            select(User).where(User.id.in_(ring.accounts)).order_by(User.id))],
+        businesses=[business_brief(b) for b in db.scalars(
+            select(BusinessProfile).options(*_admin_list_options())
+            .where(BusinessProfile.id.in_(ring.businesses))).unique()],
+        reviews=[RingReview(id=r.id, author=r.author.full_name, business=r.business.name,
+                            rating=r.rating, comment=r.comment, created_at=r.created_at)
+                 for r in reviews],
+    )
+
+
+def _ring_page(db: Session) -> RingPage:
+    return RingPage(items=[ring_out(db, r) for r in ring_service.rings(db)])
+
+
+def _ring(db: Session, ring_id: str) -> ring_service.Ring:
+    ring = ring_service.get(db, ring_id)
+    if ring is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This group has changed or was already dealt with.")
+    return ring
+
+
+@router.get("/rings", response_model=RingPage, summary="Groups of accounts reviewing together")
+def list_rings(db: Session = Depends(get_db)) -> RingPage:
+    return _ring_page(db)
+
+
+@router.post("/rings/{ring_id}/remove", response_model=RingPage,
+             summary="Remove every review of a ring")
+def remove_ring(
+    ring_id: str,
+    payload: NoteIn,
+    background_tasks: BackgroundTasks,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> RingPage:
+    """The businesses' pages say for 30 days that reviews were removed. Their owners
+    aren't punished, since a rival could have bought the reviews."""
+    jobs = ring_service.remove(db, admin, _ring(db, ring_id), note=payload.note)
+    db.commit()
+    _run(background_tasks, jobs)
+    return _ring_page(db)
+
+
+@router.post("/rings/{ring_id}/dismiss", response_model=RingPage, summary="It isn't a ring")
+def dismiss_ring(
+    ring_id: str,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> RingPage:
+    ring_service.dismiss(db, admin, _ring(db, ring_id))
+    db.commit()
+    return _ring_page(db)
+
+
+@router.get("/trust-metrics", response_model=TrustMetricsOut,
+            summary="How well moderation is doing")
+def trust_numbers(days: int = Query(default=trust_metrics.DAYS, ge=1, le=90),
+                  db: Session = Depends(get_db)) -> TrustMetricsOut:
+    return trust_metrics.build(db, days=days)
 
 
 # ─────────────── users ───────────────

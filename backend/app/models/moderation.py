@@ -2,9 +2,10 @@
 
 * `BusinessReport`: a user's report of a business listing. Reviews and conversations keep
   their own report tables (Modules 5 and 9).
-* `ModerationFlag`: something the automatic rules noticed, for an admin to check. A flag
-  never changes or hides content by itself: reported and flagged content stays visible
-  until an admin decides (BR-13).
+* `ModerationFlag`: something the automatic rules noticed, for an admin to check. Flagged
+  content stays visible until an admin decides (BR-18), with the exceptions in BR-26:
+  hate and leaked personal details are hidden at once, and a listing that looks like a
+  well-known brand is held before it goes live (`services/hold_service.py`).
 * `ModerationAction`: the audit log. Every verification decision, removal, warning and
   suspension is recorded, whether an admin or the automatic checks made it.
 """
@@ -121,6 +122,7 @@ class FlagTarget(str, enum.Enum):
     offer = "offer"
     campaign = "campaign"
     user = "user"
+    reply = "reply"  # an owner's reply; the target id is the review's
 
 
 class FlagLabel(str, enum.Enum):
@@ -131,6 +133,10 @@ class FlagLabel(str, enum.Enum):
     prohibited = "prohibited"
     fake_reviews = "fake_reviews"
     duplicate = "duplicate"
+    impersonation = "impersonation"  # posing as Khojlo or as a well-known brand
+    hate = "hate"  # faith or sect hate, blasphemy accusations
+    doxxing = "doxxing"  # someone's CNIC or private phone number
+    false_claim = "false_claim"
 
 
 class FlagStatus(str, enum.Enum):
@@ -202,6 +208,16 @@ class ActionKind(str, enum.Enum):
     reinstate_business = "reinstate_business"
     dismiss_report = "dismiss_report"
     dismiss_flag = "dismiss_flag"
+    # trust and safety (Module 8 at 100%)
+    hide_review = "hide_review"  # automatic, until an admin looks (BR-26)
+    restore_review = "restore_review"
+    hide_reply = "hide_reply"
+    restore_reply = "restore_reply"
+    remove_reply = "remove_reply"
+    hold_business = "hold_business"
+    release_business = "release_business"
+    remove_ring = "remove_ring"
+    dismiss_ring = "dismiss_ring"
     # accounts
     warn_user = "warn_user"
     suspend_user = "suspend_user"
@@ -222,8 +238,8 @@ class ModerationAction(Base):
     action: Mapped[ActionKind] = mapped_column(
         Enum(ActionKind, name="moderation_action_kind", native_enum=False, length=32), index=True
     )
-    # What was acted on: "business", "review", "conversation", "offer", "campaign",
-    # "user" or "flag".
+    # What was acted on: "business", "review", "reply", "conversation", "offer",
+    # "campaign", "user", "flag" or "ring".
     target_type: Mapped[str] = mapped_column(String(16))
     target_id: Mapped[int] = mapped_column(Integer)
     # The account the action affects (the author, the owner or the user acted on).

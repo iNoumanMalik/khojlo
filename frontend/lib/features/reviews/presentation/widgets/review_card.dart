@@ -97,7 +97,14 @@ class ReviewCard extends StatelessWidget {
               if (!compact) _menu(context),
             ],
           ),
-          if (!r.isVisible) ...[
+          if (r.underReview) ...[
+            const SizedBox(height: 10),
+            _Note(
+              icon: Icons.hourglass_top_rounded,
+              text: 'Hidden while Khojlo’s team checks it. Only you can see it.',
+              color: AppColors.plum,
+            ),
+          ] else if (!r.isVisible) ...[
             const SizedBox(height: 10),
             _Note(
               icon: Icons.visibility_off_outlined,
@@ -325,6 +332,14 @@ class _OwnerReplyBox extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
+          if (reply.underReview) ...[
+            const _Note(
+              icon: Icons.hourglass_top_rounded,
+              text: 'Hidden while Khojlo’s team checks it. Only you can see it.',
+              color: AppColors.plum,
+            ),
+            const SizedBox(height: 4),
+          ],
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Text(reply.text,

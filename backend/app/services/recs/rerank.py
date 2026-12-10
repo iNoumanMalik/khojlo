@@ -45,8 +45,9 @@ def diversify(ranked: Sequence[Scored], size: int | None = None) -> list[Scored]
 
 
 def is_explorable(s: Scored, profile: TasteProfile) -> bool:
-    """New, or in the less-known half, and outside the user's two favourite categories."""
-    if not (s.features["fresh"] > 0 or s.features["small"] >= 0.5):
+    """New, or in the less-known half, and outside the user's two favourite categories.
+    Only trusted places get the spotlight (BR-25)."""
+    if not s.spotlight or not (s.features["fresh"] > 0 or s.features["small"] >= 0.5):
         return False
     return s.category not in set(profile.top_categories(2))
 

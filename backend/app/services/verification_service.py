@@ -38,6 +38,7 @@ from app.models.moderation import (
 )
 from app.models.notification import NotificationKind
 from app.models.user import User
+from app.services import trust_service as ts
 from app.services.media_service import delete_if_unused
 from app.services.moderation_service import (
     Job,
@@ -143,7 +144,8 @@ def refresh(db: Session, b: BusinessProfile, *, now: datetime | None = None) -> 
     Only an unverified business moves. A verified one keeps its badge (admins revoke it),
     and the review statuses wait for an admin or the owner.
     """
-    if b.suspended_at is not None or b.verification_status != VerificationStatus.unverified:
+    if (b.suspended_at is not None or b.held_at is not None
+            or b.verification_status != VerificationStatus.unverified):
         return []
     now = now or now_utc()
     db.flush()
@@ -156,7 +158,7 @@ def refresh(db: Session, b: BusinessProfile, *, now: datetime | None = None) -> 
         job = notice(db, b.owner, NotificationKind.verification, f"{b.name} is verified",
                      "Your listing passed Khojlo’s checks and now shows the Verified badge.",
                      verification_route(b), now=now)
-        return [job] if job else []
+        return [j for j in (job, ts.announce(db, b, now=now)) if j is not None]
     if passed["email"] and passed["profile"] and passed["storefront"]:
         _set_status(b, VerificationStatus.pending_review, now=now)
         log_action(db, admin=None, action=ActionKind.refer, target_type="business",
@@ -227,6 +229,8 @@ def decide(db: Session, admin: User, b: BusinessProfile, decision: Decision, not
     """An admin's verification decision (Algorithm 9: Verified or Rejected, then notify)."""
     now = now or now_utc()
     note = (note or "").strip()
+    if decision == "approve" and b.held_at is not None:
+        raise ModerationError("This listing is on hold. Put it on Khojlo first, then verify it.")
     if decision in ("reject", "request_info", "revoke") and not note:
         raise ModerationError("Tell the owner why, so they know what to fix.")
     if decision == "approve":
@@ -253,4 +257,5 @@ def decide(db: Session, admin: User, b: BusinessProfile, decision: Decision, not
                subject_user_id=b.owner_id, note=note, now=now)
     job = notice(db, b.owner, NotificationKind.verification, title, body,
                  verification_route(b), now=now)
-    return [job] if job else []
+    news = ts.announce(db, b, now=now) if decision == "approve" else None
+    return [j for j in (job, news) if j is not None]

@@ -192,11 +192,19 @@ def campaign_route(c: Campaign) -> str:
     return f"/campaign/{c.id}"
 
 
+def _has_reach(db: Session, b: BusinessProfile, now: datetime) -> bool:
+    from app.services.trust_service import has_reach  # avoids an import cycle
+
+    return has_reach(db, b, now)
+
+
 def offer_notice(db: Session, o: Offer, today: date, now: datetime):
     """Tell people who saved the business about an offer the first time it's live."""
     b = o.business
     if o.notified_at is not None or not b.is_published or not offer_is_live(o, today):
         return None
+    if not _has_reach(db, b, now):
+        return None  # it may still go out later, once the business is trusted (BR-25)
     o.notified_at = now
     return ns.notify(
         db, ns.users_who_saved(db, b), NotificationKind.offer,
@@ -210,8 +218,10 @@ def campaign_notice(db: Session, c: Campaign, today: date, now: datetime):
     """If the owner opted in: tell savers once, when the campaign becomes visible."""
     if not c.notify_savers or c.notified_at is not None or not campaign_is_visible(c, today):
         return None
-    c.notified_at = now
     b = c.business
+    if not _has_reach(db, b, now):
+        return None
+    c.notified_at = now
     return ns.notify(
         db, ns.users_who_saved(db, b), NotificationKind.offer,
         title=f"{c.name} at {b.name}",

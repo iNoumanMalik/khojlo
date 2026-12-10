@@ -552,6 +552,22 @@ void main() {
       expect(find.text('conversation 1'), findsOneWidget);
     });
 
+    for (final withMessages in [true, false]) {
+      testWidgets(
+          'a chat opened from a business page shows at once '
+          '(${withMessages ? 'with messages' : 'a new one'})', (tester) async {
+        final chat = FakeChat(
+            messages: [if (withMessages) ChatMessage.fromJson(messageJson(1, body: 'Hi there'))]);
+        final c = makeContainer(chat, FakeRealtime());
+        // The header is already known, as it is after tapping Message.
+        await pumpScreen(
+            tester, c, ConversationScreen(conversationId: 1, initial: chat.conversation));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Brew & Bloom'), findsWidgets);
+        expect(find.text('Hi there'), withMessages ? findsOneWidget : findsNothing);
+      });
+    }
+
     testWidgets('business page: Ask Kai opens Kai about this place', (tester) async {
       await businessPage(tester, FakeChat(), owner: false);
       await tester.tap(find.byKey(const Key('ask-kai')));

@@ -348,10 +348,15 @@ class _VerificationCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(verificationProvider(business.id)).valueOrNull;
-    if (info == null || (info.isVerified && !info.isSuspended)) return const SizedBox.shrink();
+    if (info == null || (info.isVerified && !info.isSuspended && !info.isHeld)) {
+      return const SizedBox.shrink();
+    }
     final (color, title, body) = info.isSuspended
         ? (AppColors.plum, 'Suspended by Khojlo',
             'Your listing is hidden until Khojlo’s team reinstates it.')
+        : info.isHeld
+        ? (const Color(0xFF8A5B15), 'We’re checking your listing',
+            'Customers can’t see it yet. ${info.heldReason}')
         : switch (info.status) {
             VerificationStatus.pendingReview => (const Color(0xFF8A5B15),
                 'Being reviewed', 'Khojlo’s team is looking at your listing.'),
@@ -374,7 +379,13 @@ class _VerificationCard extends ConsumerWidget {
             border: Border.all(color: color.withValues(alpha: 0.35)),
           ),
           child: Row(children: [
-            Icon(info.isSuspended ? Icons.block_rounded : Icons.verified_outlined, color: color),
+            Icon(
+                info.isSuspended
+                    ? Icons.block_rounded
+                    : info.isHeld
+                        ? Icons.hourglass_top_rounded
+                        : Icons.verified_outlined,
+                color: color),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

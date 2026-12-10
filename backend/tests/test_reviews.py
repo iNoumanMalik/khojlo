@@ -74,14 +74,17 @@ def test_submitting_a_review_stores_it_and_updates_the_rating(client, business, 
     assert write(client, bob, business, rating=5, comment="").status_code == 201  # rating only
 
     b = stored_business(business)
-    assert (b.rating, b.review_count) == (4.5, 2)
+    # Two brand-new accounts barely move it off the 3.5 starting point (BR-25):
+    # (0.2×4 + 0.2×5 + 9.6×3.5) ÷ 10.
+    assert (b.rating, b.review_count) == (3.54, 2)
     summary = page(client, business)["summary"]
-    assert summary["average"] == 4.5 and summary["count"] == 2
+    assert summary["average"] == 3.54 and summary["plain_average"] == 4.5
+    assert summary["count"] == 2
     assert summary["distribution"] == {"1": 0, "2": 0, "3": 0, "4": 1, "5": 1}
 
     # Search, cards and the business page read the same recalculated numbers.
     card = client.get(f"{P}/businesses/{business}").json()
-    assert (card["rating"], card["review_count"]) == (4.5, 2)
+    assert (card["rating"], card["review_count"]) == (3.54, 2)
 
 
 def test_br4_one_review_per_business_per_user(client, business, ali):
@@ -125,7 +128,7 @@ def test_editing_marks_the_review_edited_and_recalculates(client, business, ali)
                      json={"rating": 5, "comment": "Came back — much better!"})
     assert r.status_code == 200
     assert r.json()["rating"] == 5 and r.json()["updated_at"] is not None
-    assert stored_business(business).rating == 5.0
+    assert stored_business(business).rating == 3.53  # was 3.47 with the 2★
 
     # A no-op edit doesn't mark it edited again or fail.
     same = client.patch(f"{P}/reviews/{review['id']}", headers=ali, json={"rating": 5})
@@ -160,8 +163,9 @@ def test_verified_reviewers_come_first_by_default(client, business):
     items = page(client, business)["items"]
     assert [i["author"]["name"] for i in items] == ["Vera V.", "Plain P."]
     assert items[0]["author"]["is_verified"] and not items[1]["author"]["is_verified"]
-    # The average still counts both equally.
-    assert page(client, business)["summary"]["average"] == 4.0
+    # A verified email adds nothing to the rating until the account is a week old (BR-25).
+    assert page(client, business)["summary"]["average"] == 3.52
+    assert page(client, business)["summary"]["plain_average"] == 4.0
 
     recent = page(client, business, sort="recent")["items"]
     assert recent[0]["author"]["name"] == "Vera V."
@@ -200,7 +204,8 @@ def test_hidden_reviews_leave_lists_and_ratings_but_the_author_still_sees_theirs
 
     public = page(client, business)
     assert [i["rating"] for i in public["items"]] == [5]
-    assert public["summary"]["count"] == 1 and stored_business(business).rating == 5.0
+    assert public["summary"]["count"] == 1 and public["summary"]["plain_average"] == 5.0
+    assert stored_business(business).rating == 3.53
     mine = page(client, business, ali)["mine"]
     assert mine["is_visible"] is False
     assert client.get(f"{P}/users/me/reviews", headers=ali).json()[0]["is_visible"] is False

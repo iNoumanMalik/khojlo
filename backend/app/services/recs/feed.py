@@ -135,8 +135,11 @@ def build(db: Session, user: User | None, *, now: datetime,
         used.update(s.id for s in items)
         return items
 
-    new = [s for s in discover if is_new_business(s.business, now)]
-    hero = _featured(new or discover, rng)
+    # The spotlight (Featured find, "New near you", exploration) is for verified, trusted
+    # places (BR-25). The others still appear everywhere else on their merits.
+    spotlight = [s for s in discover if s.spotlight]
+    new = [s for s in spotlight if is_new_business(s.business, now)]
+    hero = _featured(new or spotlight or discover, rng)
     if hero is not None:
         rows.append(Row("featured", "Featured find", "hero", take([hero])))
 

@@ -29,13 +29,13 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.business import BusinessProfile
 from app.models.engagement import BusinessView, SavedBusiness
-from app.models.moderation import BusinessReport, BusinessReportStatus
 from app.services.business_service import campaign_ref, has_active_offer, haversine_km
 from app.services.hours import is_open_now
 from app.services.recs import daypart
 from app.services.recs.covisit import Similarity
 from app.services.recs.profile import TasteProfile, as_utc
 from app.services.review_service import PRIOR_MEAN, ranking_score
+from app.services.trust_service import business_trust, reach
 
 WEIGHTS: dict[str, float] = {
     "match": 0.38,
@@ -55,7 +55,6 @@ FATIGUE = 0.10
 FATIGUE_IMPRESSIONS = 3
 FEWER_PENALTY = 0.20
 TRENDING_WINDOW = timedelta(days=7)
-REPORTED_TRUST = 0.5
 
 
 @dataclass
@@ -66,7 +65,7 @@ class Context:
     origin: tuple[float, float] | None = None
     trending: dict[int, float] = field(default_factory=dict)  # percentile, 0..1
     small: dict[int, float] = field(default_factory=dict)  # 1 − all-time popularity percentile
-    reported: set[int] = field(default_factory=set)  # open reports against the listing
+    trust: dict[int, float] = field(default_factory=dict)  # Module 8's business trust
     similar: Similarity = field(default_factory=dict)
 
 
@@ -80,6 +79,7 @@ class Scored:
     # The business the user engaged with that makes this one "similar" (for the reason).
     anchor: int | None = None
     explore: bool = False
+    spotlight: bool = True  # verified and trusted: may be shown as a new find (BR-25)
 
     @property
     def id(self) -> int:
@@ -128,26 +128,21 @@ def popularity(db: Session, businesses: list[BusinessProfile], now: datetime
     return percentiles(recent, ids), {i: 1.0 - known[i] for i in ids}
 
 
-def open_reports(db: Session) -> set[int]:
-    return set(db.scalars(select(BusinessReport.business_id).where(
-        BusinessReport.status == BusinessReportStatus.open)))
-
-
 def load_context(db: Session, businesses: list[BusinessProfile], now: datetime,
                  origin: tuple[float, float] | None, similar: Similarity) -> Context:
     trending, small = popularity(db, businesses, now)
     return Context(now=now, origin=origin, trending=trending, small=small,
-                   reported=open_reports(db), similar=similar)
+                   trust=business_trust(db, businesses, now), similar=similar)
 
 
 def trust_factor(b: BusinessProfile, ctx: Context) -> float:
-    """How much to trust the "new" boost for this listing (1.0 = fully).
+    """1.0 if the listing may have the "new" boost and the spotlight, else 0.0.
 
-    The one place where the "established brand registering as New" rule will plug in:
-    a Trust Score, an opening date or a chain flag from Module 8 changes only this
-    function. Today: halved while the listing has an open report.
+    It needs the Verified badge and enough business trust (Module 8, BR-25); one report
+    from a rival isn't enough to lose it. The one place where the coming opening-date and
+    branch rules ("old brands claiming New") plug in.
     """
-    return REPORTED_TRUST if b.id in ctx.reported else 1.0
+    return 1.0 if reach(b, ctx.trust.get(b.id, 1.0)) else 0.0
 
 
 def fresh(b: BusinessProfile, now: datetime) -> float:
@@ -241,5 +236,6 @@ def score_all(businesses: Iterable[BusinessProfile], profile: TasteProfile,
             score -= penalty
             contributions["fewer"] = -penalty
         out.append(Scored(b, score, features, contributions, distance,
-                          anchor if features["similar"] > 0 else None))
+                          anchor if features["similar"] > 0 else None,
+                          spotlight=trust_factor(b, ctx) > 0))
     return out

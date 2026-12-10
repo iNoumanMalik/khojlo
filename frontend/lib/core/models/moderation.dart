@@ -14,15 +14,15 @@ enum ModerationReason {
   spam('spam', 'Spam or advertising',
       'Adverts, links, phone numbers or repeated messages that have nothing to do with the business.'),
   scam('scam', 'Scam or fraud',
-      'Asking for money in advance, fake prizes, pretending to be Khojlo, or deals that don’t exist.'),
+      'Asking for money in advance, fake prizes, pretending to be Khojlo or another business, or deals that don’t exist.'),
   adult('adult', 'Adult or sexual content',
       'Sexual services, nudity or explicit material, in words or photos.'),
   prohibited('prohibited', 'Prohibited items or services',
       'Drugs, alcohol, weapons without a licence, fake documents, or anything else illegal to sell.'),
   harassment('harassment', 'Harassment, hate or threats',
-      'Insults, abusive language, threats, or attacks on someone’s religion, ethnicity or gender.'),
+      'Insults, abusive language, threats (“free meal or 1 star”), attacks on someone’s religion, ethnicity or gender, or sharing someone’s phone number or other personal details.'),
   fake('fake', 'Fake or misleading information',
-      'Reviews of places you haven’t visited, businesses that don’t exist, or copies of other listings.'),
+      'Reviews of places you haven’t visited, reviews that were paid for or rewarded, false claims, businesses that don’t exist, or copies of other listings.'),
   other('other', 'Something else', 'Anything else that breaks these guidelines.');
 
   const ModerationReason(this.api, this.label, this.description);
@@ -98,6 +98,8 @@ class VerificationInfo {
     this.canRequestReview = false,
     this.isSuspended = false,
     this.suspensionReason,
+    this.isHeld = false,
+    this.heldReason = '',
   });
 
   final int businessId;
@@ -114,6 +116,10 @@ class VerificationInfo {
   final bool isSuspended;
   final String? suspensionReason;
 
+  /// Held by the automatic checks until Khojlo's team looks (BR-26), and why.
+  final bool isHeld;
+  final String heldReason;
+
   int get passedCount => checks.where((c) => c.passed).length;
 
   factory VerificationInfo.fromJson(Map<String, dynamic> j) => VerificationInfo(
@@ -128,6 +134,8 @@ class VerificationInfo {
         canRequestReview: j['can_request_review'] as bool? ?? false,
         isSuspended: j['is_suspended'] as bool? ?? false,
         suspensionReason: j['suspension_reason'] as String?,
+        isHeld: j['is_held'] as bool? ?? false,
+        heldReason: j['held_reason'] as String? ?? '',
       );
 }
 
@@ -294,6 +302,8 @@ class AdminBusinessBrief {
     this.storefront,
     this.openReports = 0,
     this.openFlags = 0,
+    this.isHeld = false,
+    this.heldReason = '',
   });
 
   final int id;
@@ -322,6 +332,10 @@ class AdminBusinessBrief {
   final int openReports;
   final int openFlags;
 
+  /// Kept off Khojlo by the automatic checks until an admin looks (BR-26).
+  final bool isHeld;
+  final String heldReason;
+
   factory AdminBusinessBrief.fromJson(Map<String, dynamic> j) => AdminBusinessBrief(
         id: j['id'] as int,
         name: j['name'] as String? ?? '',
@@ -344,6 +358,8 @@ class AdminBusinessBrief {
         storefront: Photo.maybe(j['storefront']),
         openReports: j['open_reports'] as int? ?? 0,
         openFlags: j['open_flags'] as int? ?? 0,
+        isHeld: j['is_held'] as bool? ?? false,
+        heldReason: j['held_reason'] as String? ?? '',
       );
 }
 
@@ -461,11 +477,12 @@ class AdminFlag {
     this.userId,
     this.userName,
     this.excerpt = '',
+    this.takenDown = false,
   });
 
   final int id;
 
-  /// business | review | offer | campaign | user
+  /// business | review | reply | offer | campaign | user
   final String targetType;
   final int targetId;
   final String targetTitle;
@@ -474,7 +491,8 @@ class AdminFlag {
   final String? userName;
   final String rule;
 
-  /// spam | scam | adult | offensive | prohibited | fake_reviews | duplicate
+  /// spam | scam | adult | offensive | prohibited | fake_reviews | duplicate |
+  /// impersonation | hate | doxxing | false_claim
   final String label;
   final String detail;
   final String excerpt;
@@ -483,6 +501,9 @@ class AdminFlag {
   final String status;
   final DateTime createdAt;
 
+  /// Already off Khojlo while it waits for a decision. Dismissing puts it back.
+  final bool takenDown;
+
   bool get isOpen => status == 'open';
 
   String get labelText => switch (label) {
@@ -490,12 +511,17 @@ class AdminFlag {
         'duplicate' => 'Duplicate listing',
         'adult' => 'Adult content',
         'prohibited' => 'Prohibited items',
+        'impersonation' => 'Brand look-alike',
+        'hate' => 'Hate',
+        'doxxing' => 'Personal details',
+        'false_claim' => 'False claim',
         _ => label.isEmpty ? '' : '${label[0].toUpperCase()}${label.substring(1)}',
       };
 
   /// What upholding does to the content (none for account flags).
   String get upholdLabel => switch (targetType) {
         'review' => 'Remove review',
+        'reply' => 'Remove reply',
         'offer' => 'Switch off offer',
         'campaign' => 'Unpublish campaign',
         'business' => 'Suspend business',
@@ -516,6 +542,7 @@ class AdminFlag {
         excerpt: j['excerpt'] as String? ?? '',
         status: j['status'] as String? ?? 'open',
         createdAt: DateTime.parse(j['created_at'] as String),
+        takenDown: j['taken_down'] as bool? ?? false,
       );
 }
 
@@ -773,6 +800,7 @@ class AdminOverview {
     this.suspendedAccounts = 0,
     this.bannedAccounts = 0,
     this.suspendedBusinesses = 0,
+    this.heldBusinesses = 0,
     this.usersTotal = 0,
     this.businessesTotal = 0,
     this.verifiedTotal = 0,
@@ -795,6 +823,7 @@ class AdminOverview {
   final int suspendedAccounts;
   final int bannedAccounts;
   final int suspendedBusinesses;
+  final int heldBusinesses;
   final int usersTotal;
   final int businessesTotal;
   final int verifiedTotal;
@@ -819,6 +848,7 @@ class AdminOverview {
       suspendedAccounts: n('suspended_accounts'),
       bannedAccounts: n('banned_accounts'),
       suspendedBusinesses: n('suspended_businesses'),
+      heldBusinesses: n('held_businesses'),
       usersTotal: n('users_total'),
       businessesTotal: n('businesses_total'),
       verifiedTotal: n('verified_total'),
@@ -932,4 +962,150 @@ class FeedStats {
         hidden: j['hidden'] as int,
         showFewer: j['show_fewer'] as int,
       );
+}
+
+/// Module 8 at 100%: one review written by a ring of accounts.
+class RingReview {
+  const RingReview({
+    required this.id,
+    required this.author,
+    required this.business,
+    required this.rating,
+    required this.comment,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String author;
+  final String business;
+  final int rating;
+  final String comment;
+  final DateTime createdAt;
+
+  factory RingReview.fromJson(Map<String, dynamic> j) => RingReview(
+        id: j['id'] as int,
+        author: j['author'] as String? ?? '',
+        business: j['business'] as String? ?? '',
+        rating: j['rating'] as int? ?? 0,
+        comment: j['comment'] as String? ?? '',
+        createdAt: DateTime.parse(j['created_at'] as String),
+      );
+}
+
+/// Accounts that review the same businesses together (`GET /admin/rings`).
+class ReviewRing {
+  const ReviewRing({
+    required this.id,
+    required this.praise,
+    required this.accounts,
+    required this.businesses,
+    required this.reviews,
+  });
+
+  final String id;
+
+  /// 4-5★ for all of them; false means 1-2★.
+  final bool praise;
+  final List<AdminPerson> accounts;
+  final List<AdminBusinessBrief> businesses;
+  final List<RingReview> reviews;
+
+  static List<ReviewRing> listFromJson(Map<String, dynamic> j) =>
+      _list(j['items'], ReviewRing.fromJson);
+
+  factory ReviewRing.fromJson(Map<String, dynamic> j) => ReviewRing(
+        id: j['id'] as String,
+        praise: j['praise'] as bool? ?? true,
+        accounts: _list(j['accounts'], AdminPerson.fromJson),
+        businesses: _list(j['businesses'], AdminBusinessBrief.fromJson),
+        reviews: _list(j['reviews'], RingReview.fromJson),
+      );
+}
+
+/// How well moderation is doing (`GET /admin/trust-metrics`). Shares are 0..1, and
+/// null when there's nothing to measure yet.
+class TrustMetrics {
+  const TrustMetrics({
+    this.days = 30,
+    this.views = 0,
+    this.removed = 0,
+    this.prevalence,
+    this.foundFirst,
+    this.seenBeforeRemoval,
+    this.newListings = 0,
+    this.honestHeld = 0,
+    this.heldNow = 0,
+    this.hiddenNow = 0,
+    this.ringsNow = 0,
+    this.ruleTest,
+  });
+
+  final int days;
+  final int views;
+  final int removed;
+  final double? prevalence;
+  final double? foundFirst;
+  final double? seenBeforeRemoval;
+  final int newListings;
+  final int honestHeld;
+  final int heldNow;
+  final int hiddenNow;
+  final int ringsNow;
+  final RuleTest? ruleTest;
+
+  factory TrustMetrics.fromJson(Map<String, dynamic> j) => TrustMetrics(
+        days: j['days'] as int? ?? 30,
+        views: j['views'] as int? ?? 0,
+        removed: j['removed'] as int? ?? 0,
+        prevalence: (j['prevalence'] as num?)?.toDouble(),
+        foundFirst: (j['found_first'] as num?)?.toDouble(),
+        seenBeforeRemoval: (j['seen_before_removal'] as num?)?.toDouble(),
+        newListings: j['new_listings'] as int? ?? 0,
+        honestHeld: j['honest_held'] as int? ?? 0,
+        heldNow: j['held_now'] as int? ?? 0,
+        hiddenNow: j['hidden_now'] as int? ?? 0,
+        ringsNow: j['rings_now'] as int? ?? 0,
+        ruleTest: j['rule_test'] == null
+            ? null
+            : RuleTest.fromJson(j['rule_test'] as Map<String, dynamic>),
+      );
+}
+
+/// The red-team test of the word rules: the 60% build's rules against today's.
+class RuleTest {
+  const RuleTest({
+    required this.cases,
+    required this.caughtBefore,
+    required this.caught,
+    required this.falseAlarms,
+    required this.freshCases,
+    required this.freshCaughtBefore,
+    required this.freshCaught,
+    required this.freshFalseAlarms,
+  });
+
+  final int cases;
+  final double caughtBefore;
+  final double caught;
+  final double falseAlarms;
+
+  /// Wordings the rules were never tuned to: the fairer number.
+  final int freshCases;
+  final double freshCaughtBefore;
+  final double freshCaught;
+  final double freshFalseAlarms;
+
+  factory RuleTest.fromJson(Map<String, dynamic> j) {
+    double d(String k) => (j[k] as num).toDouble();
+    return RuleTest(
+      cases: j['cases'] as int,
+      caughtBefore: d('caught_before'),
+      caught: d('caught'),
+      falseAlarms: d('false_alarms'),
+      freshCases: j['fresh_cases'] as int,
+      freshCaughtBefore: d('fresh_caught_before'),
+      freshCaught: d('fresh_caught'),
+      freshFalseAlarms: d('fresh_false_alarms'),
+    );
+  }
 }

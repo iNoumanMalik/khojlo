@@ -144,6 +144,7 @@ def to_card(
         latitude=b.latitude,
         longitude=b.longitude,
         is_suspended=b.suspended_at is not None,
+        is_held=b.held_at is not None,
     )
 
 

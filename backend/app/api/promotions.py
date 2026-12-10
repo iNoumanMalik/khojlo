@@ -18,6 +18,7 @@ from app.models.campaign import Campaign, CampaignOffer, CampaignService, sync_l
 from app.models.user import User
 from app.schemas.business import OfferIn, OfferOut, OfferUpdate, ServiceOut
 from app.schemas.campaign import CampaignBanner, CampaignIn, CampaignOut, CampaignUpdate
+from app.services import hold_service as hold
 from app.services import moderation_rules as rules
 from app.services import promotion_service as ps
 from app.services.business_service import is_new_business, photo_out, to_card
@@ -113,10 +114,11 @@ def create_offer(
     db.add(offer)
     db.flush()
     rules.check_offer(db, offer)
+    held = hold.sync_promotion(db, offer)
     job = ps.offer_notice(db, offer, today, now)
     db.commit()
     db.refresh(offer)
-    _run(background_tasks, [job])
+    _run(background_tasks, [job, *held])
     return ps.offer_out(offer, today)
 
 
@@ -141,10 +143,11 @@ def update_offer(
     _check_offer(b, offer, today)
     offer.updated_at = now
     rules.check_offer(db, offer)
+    held = hold.sync_promotion(db, offer)
     job = ps.offer_notice(db, offer, today, now)
     db.commit()
     db.refresh(offer)
-    _run(background_tasks, [job])
+    _run(background_tasks, [job, *held])
     return ps.offer_out(offer, today)
 
 
@@ -303,10 +306,11 @@ def create_campaign(
     db.add(c)
     db.flush()
     rules.check_campaign(db, c)
+    held = hold.sync_promotion(db, c)
     job = ps.campaign_notice(db, c, today, now)
     db.commit()
     db.refresh(c)
-    _run(background_tasks, [job])
+    _run(background_tasks, [job, *held])
     return campaign_out(c, today, for_owner=True)
 
 
@@ -340,10 +344,11 @@ def update_campaign(
     db.flush()
     delete_if_unused(db, unused)
     rules.check_campaign(db, c)
+    held = hold.sync_promotion(db, c)
     job = ps.campaign_notice(db, c, today, now)
     db.commit()
     db.refresh(c)
-    _run(background_tasks, [job])
+    _run(background_tasks, [job, *held])
     return campaign_out(c, today, for_owner=True)
 
 

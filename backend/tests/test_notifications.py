@@ -11,6 +11,7 @@ from app.models.notification import DeviceToken, Notification
 from app.models.user import User
 from app.services.promotion_service import local_today
 from tests.conftest import TestingSessionLocal, auth, login, register
+from tests.moderation_support import make_admin
 
 P = "/api/v1"
 
@@ -169,11 +170,20 @@ def test_new_businesses_are_announced_to_interested_users(client, owner, cafes, 
                     json={"name": "Coffee Lab", "tagline": "Experimental brews",
                           "category_id": cafes})
     assert r.status_code == 201, r.text
+    assert pushes.sent == []  # not until it's verified and trusted (BR-25)
 
-    [(tokens, message)] = pushes.sent
+    admin = make_admin(client)
+    for _ in range(2):  # and only once, even if it's approved again
+        client.post(f"{P}/admin/businesses/{r.json()['id']}/verification", headers=admin,
+                    json={"decision": "approve"})
+        client.post(f"{P}/admin/businesses/{r.json()['id']}/verification", headers=admin,
+                    json={"decision": "revoke", "note": "Testing"})
+    news = [s for s in pushes.sent if s[1].title.startswith("New on Khojlo")]
+    [(tokens, message)] = news
     assert tokens == ["fan-phone-token"]
     assert (message.title, message.body) == ("New on Khojlo: Coffee Lab", "Experimental brews")
-    assert inbox(client, other)["items"] == [] and inbox(client, owner)["items"] == []
+    assert inbox(client, other)["items"] == []
+    assert not any("New on Khojlo" in i["title"] for i in inbox(client, owner)["items"])
 
 
 def test_dead_tokens_are_forgotten_after_a_push(client, business, owner, ali, pushes):
@@ -226,9 +236,9 @@ def _trending_world(client, cafes):
     owner = db.scalar(select(User).where(User.email == "owner@khojlo.app"))
     owner.interests = ["cafes"]  # owners aren't told about their own business
     quiet = BusinessProfile(owner_id=owner.id, category_id=cafes, name="Quiet Corner",
-                            rating=4.9, review_count=40)
+                            is_verified=True, rating=4.9, review_count=40)
     busy = BusinessProfile(owner_id=owner.id, category_id=cafes, name="Busy Beans",
-                           tagline="Always a queue", rating=4.1, review_count=5)
+                           is_verified=True, tagline="Always a queue", rating=4.1, review_count=5)
     db.add_all([quiet, busy])
     db.flush()
     db.add_all([BusinessView(business_id=busy.id, created_at=NOW - timedelta(days=d))

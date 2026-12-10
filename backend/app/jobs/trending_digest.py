@@ -33,7 +33,7 @@ from app.services.recs import covisit
 from app.services.recs.feed import listed_businesses
 from app.services.recs.profile import load_profile
 from app.services.recs.reasons import reason
-from app.services.recs.scorer import Context, load_context, score_all
+from app.services.recs.scorer import Context, load_context, score_all, trust_factor
 from app.services.review_service import ranking_score
 
 WINDOW = timedelta(days=7)
@@ -51,6 +51,7 @@ def _personal_pick(db: Session, user: User, ctx: Context, businesses: list[Busin
     by_id = {b.id: b for b in businesses}
     profile = load_profile(db, user, now, by_id, categories)
     trending = [b for b in businesses if ctx.trending.get(b.id, 0) > 0
+                and trust_factor(b, ctx) > 0  # pushes are for trusted places (BR-25)
                 and not profile.excluded(b.id) and profile.engaged.get(b.id) not in KNOWN]
     relevant = [s for s in score_all(trending, profile, ctx)
                 if s.features["match"] > 0 or s.features["similar"] > 0]
@@ -104,7 +105,7 @@ def _picks(db: Session, now: datetime | None = None
             continue
         candidates = [
             b for slug in user.interests for b in by_category.get(slug, [])
-            if b.owner_id != user.id
+            if b.owner_id != user.id and trust_factor(b, ctx) > 0
         ]
         if candidates:
             picks.append((user, max(candidates, key=heat), None))

@@ -129,7 +129,7 @@ def test_deleting_a_customer_removes_their_data_and_fixes_counters(client):
     assert count(SearchQuery, SearchQuery.user_id.is_not(None)) == 1
     assert count(Message) == 1 and count(DeviceToken) == 1 and count(BusinessView) == 1
     before = business_row(business_id)
-    assert (before.rating, before.review_count, before.save_count) == (4.0, 2, 1)
+    assert (before.rating, before.review_count, before.save_count) == (3.52, 2, 1)
 
     assert delete_me(client, ali).status_code == 204
 
@@ -146,7 +146,7 @@ def test_deleting_a_customer_removes_their_data_and_fixes_counters(client):
     assert count(BusinessView) == 1 and count(BusinessView, BusinessView.viewer_id.is_not(None)) == 0
 
     after = business_row(business_id)
-    assert (after.rating, after.review_count, after.save_count) == (3.0, 1, 0)
+    assert (after.rating, after.review_count, after.save_count) == (3.49, 1, 0)
     assert bobs["helpful_count"] == 0
     r = client.get(f"{P}/businesses/{business_id}/reviews", headers=bob).json()
     assert r["items"][0]["helpful_count"] == 0

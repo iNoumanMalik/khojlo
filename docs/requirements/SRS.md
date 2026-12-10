@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) for Khojlo
 
-**Version 1.4 (working draft)**
+**Version 1.6 (working draft)**
 COMSATS University Islamabad, Abbottabad Campus
 Bachelor of Science in Software Engineering (2023–2027)
 
@@ -12,7 +12,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 
 **Supervisor:** Muhammad Tariq Baloch
 
-> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, and in version 1.5 **(v1.5)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
+> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, in version 1.5 **(v1.5)**, and in version 1.6 **(v1.6)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
 
 ## Revision History
 
@@ -25,6 +25,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 | Project team | 5 Dec 2026 | Quick fixes: a customer can become a business owner from the Business tab (UC-10 precondition); failed sign-ins are throttled (SEC-9). See [quick_fixes_plan.md](../development_roadmap/quick_fixes_plan.md). | 1.3 |
 | Nouman Khan | 6 Dec 2026 | Module 7, the AI assistant "Kai" as built: CO-6 read plainly (facts about businesses come only from database rows the assistant looks up), CO-12 (language-model providers), FR-13 and UC-8 detail, owner Kai notes (FR-33), 30-day chat retention (BR-23), and what is sent to the AI providers (SEC-10). See [module7_kai_plan.md](../development_roadmap/module7_kai_plan.md). | 1.4 |
 | Nouman Khan | 8 Dec 2026 | Module 10, the personalised feed as built: FR-22 detail (a weighted, explainable score with a reason on each card, time of day, and a personal tie-break in search; no AI model), FR-21 (a personal trending notification), feed controls with "Why am I seeing this?" (FR-34), a fair share for new and less-known businesses (BR-24), and how feed activity is stored and protected (SEC-11). See [module10_personalization_plan.md](../development_roadmap/module10_personalization_plan.md). | 1.5 |
+| Nouman Khan | 10 Dec 2026 | Module 8 trust and safety, first part as built: trust-weighted ratings and fake-review groups (FR-36), brand look-alikes (FR-37), chat safety tips (FR-39), trust decides reach (BR-25), and the few cases where content is hidden before an admin looks (BR-26). FR-35, FR-38, BR-27 to BR-29, SEC-12, SEC-13, UC-19 and UC-20 are reserved for the second part. See [module8_trust_safety_plan.md](../development_roadmap/module8_trust_safety_plan.md). | 1.6 |
 
 ## Application Evaluation History
 
@@ -360,7 +361,7 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 | Preconditions | Admin logged in. |
 | Postconditions | The content is removed or kept; the reports and flags are resolved; the people affected and the reporters are notified; the decision is logged. |
 | Normal Flow | 1. Open the reports or flags queue<br>2. Open an item<br>3. Review the content, reports and flags<br>4. Remove it, giving a reason from the Community Guidelines<br>5. Optionally act on the account (UC-17) |
-| Alternative Flows | Dismiss: the content stays |
+| Alternative Flows | Dismiss: the content stays **(v1.6:** anything hidden under BR-26 comes back**)**<br>**(v1.6)** Remove a whole group of fake reviews at once (FR-36) |
 | Exceptions | Already resolved by another admin |
 | Business Rules | BR-10, BR-13 |
 | Assumptions | Reported content is still available |
@@ -391,7 +392,7 @@ Use cases describe the interactions between the actors and the Khojlo system to 
 | Trigger | Admin opens the admin panel. |
 | Preconditions | Admin logged in. |
 | Postconditions | Overview displayed. |
-| Normal Flow | 1. Open the overview<br>2. See the queues, today's numbers, 14-day activity and recent decisions<br>3. Open the audit log |
+| Normal Flow | 1. Open the overview<br>2. See the queues, today's numbers, 14-day activity, recent decisions **(v1.6:** and how well moderation is working**)**<br>3. Open the audit log |
 | Alternative Flows | Open a queue from the overview |
 | Exceptions | Data unavailable |
 | Business Rules | BR-20 |
@@ -565,7 +566,7 @@ Users can leave reviews, submit ratings, and save favorite businesses for quick 
 | Requirement | The user shall be able to report a review, a conversation they take part in, or a business, giving a reason, for review by an admin. **(v1.2:** was reviews only.**)** |
 | Source | User |
 | Rationale | Give the admin moderation workflow (FR-15, SDD Algorithm 10) its "reported content". |
-| Business Rule | BR-13 Each user can report an item once; reported content stays visible until an admin decides |
+| Business Rule | BR-13 Each user can report an item once; reported content stays visible until an admin decides **(v1.6:** except as BR-26 says**)** |
 | Dependencies | FR-6 |
 | Priority | Medium |
 
@@ -699,7 +700,7 @@ Core system features including the discovery feed, notifications, personalizatio
 | Dependencies | FR-22 |
 | Priority | Medium |
 
-> **(v1.5) BR-24:** At least one in every four "For you" places goes to a new or less-known business outside the user's two favourite categories, and no more than two places in a row of six share a category. A new business gets a "new" boost for its first 30 days; while it has open reports, the boost is halved.
+> **(v1.5) BR-24:** At least one in every four "For you" places goes to a new or less-known business outside the user's two favourite categories, and no more than two places in a row of six share a category. A new business gets a "new" boost for its first 30 days; while it has open reports, the boost is halved. **(v1.6:** the boost and the spotlight follow BR-25 instead.**)**
 
 **Table 4.5.6 (v1.4)**
 
@@ -758,10 +759,10 @@ Administrative functions for verifying business profiles and moderating platform
 | Identifier | FR-27 |
 |---|---|
 | Title | Automatic Flagging |
-| Requirement | The system shall flag likely spam, scams, adult or prohibited content, fake reviews and duplicate listings for an admin to review. |
+| Requirement | The system shall flag likely spam, scams, adult or prohibited content, fake reviews and duplicate listings for an admin to review. **(v1.6:** The checks read English, Roman Urdu and Urdu script, see through dodged spellings, and also cover hate, shared personal details, false claims, brand look-alikes and owners' replies.**)** |
 | Source | System |
 | Rationale | Catch problems before anyone reports them (the design's "Spam" section). |
-| Business Rule | BR-18 A flag never hides or changes content by itself, and private message text is never scanned |
+| Business Rule | BR-18 A flag never hides or changes content by itself **(v1.6:** except as BR-26 says**)**, and private message text is never scanned |
 | Dependencies | FR-15 |
 | Priority | Medium |
 
@@ -801,6 +802,34 @@ Administrative functions for verifying business profiles and moderating platform
 | Dependencies | FR-14, FR-15 |
 | Priority | Medium |
 
+**Table 4.6.8 (v1.6)**
+
+| Identifier | FR-36 |
+|---|---|
+| Title | Trust-Weighted Rating and Fake-Review Groups |
+| Requirement | The system shall weigh each review by how far its writer's account can be trusted (account age, verified sign-in, past reviews, removed reviews and warnings) when it works out a business's rating. Until a business has enough trusted reviews, the rest comes from its category's average. The app shall explain this and show the plain average. The system shall find groups of accounts that review the same businesses together, and let an admin remove all their reviews at once. The business's page then says, for 30 days, that fake reviews were removed, without blaming the business. |
+| Source | System |
+| Rationale | A new business has only a few reviews, so a handful of fake ones could be its whole rating. |
+| Business Rule | The trust score is never shown to anyone; fake-review groups are only suggested, and an admin decides (BR-10) |
+| Dependencies | FR-6, FR-15 |
+| Priority | High |
+
+**Table 4.6.9 (v1.6)**
+
+| Identifier | FR-37 |
+|---|---|
+| Title | Impersonation Check |
+| Requirement | The system shall compare a listing's name with a list of well-known brands, and hold a look-alike off the app until an admin decides. The owner is told why. |
+| Source | System |
+| Rationale | Stop a fake branch of a known brand from cheating customers. |
+| Business Rule | BR-26 |
+| Dependencies | FR-8, FR-27 |
+| Priority | High |
+
+> **(v1.6) BR-25:** Trust decides reach. Only a business with the Verified badge and enough trust gets the spotlight for new places (BR-24) and may send push notifications (FR-21), including the one announcing a new business. Other listings still appear in search, on the map and in the feed.
+
+> **(v1.6) BR-26:** The exceptions to BR-13 and BR-18. Hidden at once, until an admin decides: hate over religion, blasphemy accusations, and a person's private details (a phone number or CNIC) in a review, a reply or a listing. Held off the app until an admin decides: a listing named like a well-known brand. The person affected is told, and can edit the text; content an admin clears comes back.
+
 ### 4.7 Chat and Messaging (v1.1)
 
 Customers and business owners can communicate directly through one-to-one conversations.
@@ -839,6 +868,18 @@ Customers and business owners can communicate directly through one-to-one conver
 | Rationale | Let users keep track of ongoing inquiries. |
 | Business Rule | None |
 | Dependencies | FR-23 |
+| Priority | Medium |
+
+**Table 4.7.4 (v1.6)**
+
+| Identifier | FR-39 |
+|---|---|
+| Title | Chat Safety Tips |
+| Requirement | The app shall show a safety tip in a chat when a message from the other side asks for a one-time code, an advance payment or money to a mobile wallet or bank account. The check runs on the user's device; the message is not sent to the server for it. |
+| Source | System |
+| Rationale | Warn customers about chat scams without reading private chats (SEC-5). |
+| Business Rule | The tip never blocks or changes a message, and offers Report (FR-19) |
+| Dependencies | FR-23, FR-19 |
 | Priority | Medium |
 
 ## 5. Non-Functional Requirements
@@ -924,6 +965,6 @@ How the modules in the Feasibility Report map to the use cases and functional re
 | 5 | Reviews and Ratings | UC-7 | FR-6, FR-19 |
 | 6 | Maps and Location Integration | UC-9 | FR-12 |
 | 7 | AI Chatbot Assistance (RAG) | UC-8 | FR-13, FR-33 **(v1.4)** |
-| 8 | Admin and Moderation | UC-12, UC-16, UC-17, UC-18 | FR-14, FR-15, FR-19 (shared with Module 5), FR-26 to FR-30 |
+| 8 | Admin and Moderation | UC-12, UC-16, UC-17, UC-18 | FR-14, FR-15, FR-19 (shared with Module 5), FR-26 to FR-30, FR-36, FR-37, FR-39 **(v1.6)** |
 | 9 | Chat and Messaging | UC-13, UC-14 | FR-23, FR-24, FR-25 |
 | 10 | AI Personalization and Recommendation | UC-3 **(v1.5)** | FR-22, FR-34 **(v1.5)** |

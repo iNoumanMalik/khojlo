@@ -121,6 +121,15 @@ class BusinessProfile(Base):
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspension_reason: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
+    # ── Module 8 at 100%: trust and safety (BR-25, BR-26) ──
+    # Set while the automatic checks keep the listing off Khojlo until an admin looks.
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    held_reason: Mapped[str] = mapped_column(String(300), default="", server_default=text("''"))
+    # When people were told about it ("New on Khojlo"): once, after it's verified.
+    announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Until then, its page says that fake reviews were removed.
+    alert_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # denormalized engagement counters kept fresh for fast feed / dashboard reads
     view_count: Mapped[int] = mapped_column(Integer, default=0)
     save_count: Mapped[int] = mapped_column(Integer, default=0)

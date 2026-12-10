@@ -39,6 +39,9 @@ class VerificationOut(BaseModel):
     is_suspended: bool = False
     # e.g. "Scam or fraud", while suspended.
     suspension_reason: str | None = None
+    # Held by the automatic checks until an admin looks (BR-26), and why.
+    is_held: bool = False
+    held_reason: str = ""
 
 
 class StorefrontIn(BaseModel):

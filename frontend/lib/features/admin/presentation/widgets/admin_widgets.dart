@@ -327,9 +327,11 @@ class _TimelineRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   Color get _color => switch (action.action) {
-        'auto_verify' || 'approve' || 'reinstate_business' || 'lift_suspension' =>
+        'auto_verify' || 'approve' || 'reinstate_business' || 'lift_suspension' ||
+        'release_business' || 'restore_review' || 'restore_reply' =>
           AppColors.emerald,
-        'dismiss_report' || 'dismiss_flag' || 'refer' || 'review_requested' => AppColors.inkA(0.4),
+        'dismiss_report' || 'dismiss_flag' || 'dismiss_ring' || 'refer' || 'review_requested' =>
+          AppColors.inkA(0.4),
         'warn_user' || 'request_info' || 'unverify' => AppColors.gold,
         _ => AppColors.plum,
       };
@@ -457,6 +459,9 @@ class BusinessRow extends StatelessWidget {
                   : StatusPill(
                       label: b.autoVerified ? 'Verified automatically' : b.verificationStatus.label,
                       color: verificationColor(b.verificationStatus)),
+              if (b.isHeld)
+                const StatusPill(
+                    label: 'On hold', color: AppColors.plum, icon: Icons.pause_circle_outline),
               if (b.openReports > 0)
                 StatusPill(
                     label: '${b.openReports} report${b.openReports == 1 ? '' : 's'}',
@@ -507,6 +512,15 @@ class FlagRow extends StatelessWidget {
           const SizedBox(height: 4),
           Text('“${flag.excerpt}”',
               style: AppType.sans(size: 12.5, color: AppColors.inkA(0.65), height: 1.4)),
+        ],
+        if (flag.takenDown) ...[
+          const SizedBox(height: 8),
+          StatusPill(
+              label: flag.targetType == 'business'
+                  ? 'On hold until you decide'
+                  : 'Hidden until you decide',
+              color: AppColors.plum,
+              icon: Icons.visibility_off_outlined),
         ],
         if (!flag.isOpen) ...[
           const SizedBox(height: 6),

@@ -66,14 +66,18 @@ class ReviewAuthor {
 }
 
 class OwnerReply {
-  const OwnerReply({required this.text, required this.createdAt});
+  const OwnerReply({required this.text, required this.createdAt, this.underReview = false});
   final String text;
   final DateTime createdAt;
+
+  /// Hidden while Khojlo's team checks it (BR-26); only the owner still sees it.
+  final bool underReview;
 
   static OwnerReply? maybe(Object? j) => j is Map<String, dynamic>
       ? OwnerReply(
           text: j['text'] as String? ?? '',
           createdAt: DateTime.parse(j['created_at'] as String),
+          underReview: j['under_review'] as bool? ?? false,
         )
       : null;
 }
@@ -94,6 +98,7 @@ class Review {
     this.votedHelpful = false,
     this.reported = false,
     this.isVisible = true,
+    this.underReview = false,
   });
 
   final int id;
@@ -114,6 +119,9 @@ class Review {
 
   /// False when a moderator hid it (only its author ever sees it then).
   final bool isVisible;
+
+  /// Hidden while Khojlo's team checks it (BR-26); only its author still sees it.
+  final bool underReview;
 
   bool get isEdited => updatedAt != null;
 
@@ -138,6 +146,7 @@ class Review {
         votedHelpful: votedHelpful ?? this.votedHelpful,
         reported: reported ?? this.reported,
         isVisible: isVisible,
+        underReview: underReview,
       );
 
   factory Review.fromJson(Map<String, dynamic> j) => Review(
@@ -157,6 +166,7 @@ class Review {
         votedHelpful: j['voted_helpful'] as bool? ?? false,
         reported: j['reported'] as bool? ?? false,
         isVisible: j['is_visible'] as bool? ?? true,
+        underReview: j['under_review'] as bool? ?? false,
       );
 }
 
@@ -167,11 +177,16 @@ class ReviewSummary {
     required this.distribution,
     this.withPhotos = 0,
     this.unreplied,
+    this.plainAverage,
   });
 
   static const empty = ReviewSummary(average: 0, count: 0, distribution: {});
 
+  /// The rating Khojlo shows: trust-weighted (BR-25).
   final double average;
+
+  /// Every review counted the same, shown in "How this rating works".
+  final double? plainAverage;
   final int count;
 
   /// Reviews per star (1–5).
@@ -195,6 +210,7 @@ class ReviewSummary {
         },
         withPhotos: j['with_photos'] as int? ?? 0,
         unreplied: j['unreplied'] as int?,
+        plainAverage: (j['plain_average'] as num?)?.toDouble(),
       );
 }
 

@@ -38,6 +38,13 @@ final adminReportProvider =
 final adminFlagsProvider = FutureProvider.autoDispose.family<Paged<AdminFlag>, String>(
     (ref, status) => ref.watch(adminRepositoryProvider).flags(status: status));
 
+/// Module 8 at 100%: groups of accounts that review together, and the Trust card.
+final adminRingsProvider = FutureProvider.autoDispose<List<ReviewRing>>(
+    (ref) => ref.watch(adminRepositoryProvider).rings());
+
+final adminTrustProvider = FutureProvider.autoDispose<TrustMetrics>(
+    (ref) => ref.watch(adminRepositoryProvider).trustMetrics());
+
 final adminUsersProvider = FutureProvider.autoDispose.family<Paged<AdminUserRow>, ListQuery>(
     (ref, query) =>
         ref.watch(adminRepositoryProvider).users(status: query.status, q: query.q));
@@ -54,6 +61,8 @@ void refreshAdmin(WidgetRef ref) {
   ref.invalidate(adminBusinessesProvider);
   ref.invalidate(adminReportsProvider);
   ref.invalidate(adminFlagsProvider);
+  ref.invalidate(adminRingsProvider);
+  ref.invalidate(adminTrustProvider);
   ref.invalidate(adminUsersProvider);
   ref.invalidate(adminActionsProvider);
 }

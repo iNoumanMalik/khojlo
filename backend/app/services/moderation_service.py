@@ -41,6 +41,12 @@ AccountAction = Literal["none", "warn", "suspend", "ban", "lift"]
 GUIDELINES_ROUTE = "/guidelines"
 
 
+def trust_service():
+    from app.services import trust_service as ts  # avoids an import cycle
+
+    return ts
+
+
 class ModerationError(ValueError):
     """The action isn't allowed; the message is shown to the admin."""
 
@@ -139,16 +145,34 @@ def tell_reporters(db: Session, reporters: Iterable[User], *, upheld: bool, what
 def hide_review(db: Session, admin: User, review: Review, reason: ModerationReason,
                 note: str = "", *, now: datetime | None = None) -> list[Job]:
     """Algorithm 10 "Remove content": hidden from lists and the rating (Algorithm 7)."""
-    if not review.is_approved:
+    if not review.is_approved and review.held_at is None:
         return []
-    review.is_approved = False
-    rs.refresh_rating(db, review.business)
+    review.is_approved, review.held_at = False, None
+    rs.refresh_rating(db, review.business, now=now)
+    if reason == ModerationReason.fake:
+        trust_service().raise_alert(review.business, now)
     log_action(db, admin=admin, action=ActionKind.remove_review, target_type="review",
                target_id=review.id, subject_user_id=review.user_id, reason=reason, note=note,
                now=now)
     return _jobs(notice(
         db, review.author, NotificationKind.account, "Your review was removed",
         f"Your review of {review.business.name} was removed: {reason_label(reason).lower()}. "
+        "Tap to read the Community Guidelines.", now=now))
+
+
+def remove_reply(db: Session, admin: User, review: Review, reason: ModerationReason,
+                 note: str = "", *, now: datetime | None = None) -> list[Job]:
+    """Take down an owner's reply. They can write another."""
+    if not review.owner_reply:
+        return []
+    review.owner_reply, review.owner_reply_at, review.reply_held_at = None, None, None
+    b = review.business
+    log_action(db, admin=admin, action=ActionKind.remove_reply, target_type="reply",
+               target_id=review.id, subject_user_id=b.owner_id, reason=reason, note=note,
+               now=now)
+    return _jobs(notice(
+        db, b.owner, NotificationKind.account, "Your reply was removed",
+        f"Your reply to a review of {b.name} was removed: {reason_label(reason).lower()}. "
         "Tap to read the Community Guidelines.", now=now))
 
 
@@ -210,6 +234,7 @@ def suspend_business(db: Session, admin: User | None, b: BusinessProfile,
         return []
     now = now or now_utc()
     b.suspended_at, b.suspension_reason, b.is_published = now, reason.value, False
+    b.held_at, b.held_reason = None, ""
     log_action(db, admin=admin, action=ActionKind.suspend_business, target_type="business",
                target_id=b.id, subject_user_id=b.owner_id, reason=reason, note=note, now=now)
     return _jobs(notice(
@@ -266,6 +291,7 @@ def act_on_user(
         log_action(db, admin=admin, action=ActionKind.suspend_user, target_type="user",
                    target_id=user.id, subject_user_id=user.id, reason=reason,
                    note=f"{days} day{'s' if days != 1 else ''}. {note}".strip(), now=now)
+        rs.refresh_ratings_by(db, user, now=now)
         until = to_local(user.suspended_until)
         body = (f"Your Khojlo account is suspended until {until:%d %b %Y} for breaking the "
                 f"Community Guidelines ({label.lower()}).")
@@ -287,8 +313,8 @@ def act_on_user(
                     Review.user_id == user.id, Review.deleted_at.is_(None),
                     Review.is_approved.is_(True))):
                 review.is_approved = False
-                rs.refresh_rating(db, review.business)
                 hidden += 1
+        rs.refresh_ratings_by(db, user, now=now)
         extra = f" Hid {hidden} review{'s' if hidden != 1 else ''}." if hidden else ""
         log_action(db, admin=admin, action=ActionKind.ban_user, target_type="user",
                    target_id=user.id, subject_user_id=user.id, reason=reason,
@@ -301,6 +327,7 @@ def act_on_user(
         if account_status(user, now) == "active":
             raise ModerationError("This account isn’t suspended or banned.")
         user.is_banned, user.suspended_until, user.suspension_reason = False, None, None
+        rs.refresh_ratings_by(db, user, now=now)
         log_action(db, admin=admin, action=ActionKind.lift_suspension, target_type="user",
                    target_id=user.id, subject_user_id=user.id, note=note, now=now)
         body = "Your Khojlo account is active again. Welcome back."

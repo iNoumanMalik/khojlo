@@ -5,8 +5,8 @@
 /// `backend/app/core/privacy.py` together: everyone is then asked to agree again.
 library;
 
-const kPrivacyPolicyVersion = '2026-12-08';
-const kPrivacyPolicyEffective = '8 December 2026';
+const kPrivacyPolicyVersion = '2026-12-10';
+const kPrivacyPolicyEffective = '10 December 2026';
 const kPrivacyContactEmail = 'privacy@khojlo.app';
 
 class PolicySection {
@@ -69,7 +69,15 @@ const kPrivacyPolicy = <PolicySection>[
     'To deliver messages and send the notifications you’ve left on.',
     'To show business owners how their listing is doing: they see view and save counts, '
         'never who viewed or saved it.',
-    'To keep Khojlo safe: moderators review content that has been reported.',
+    'To keep Khojlo safe: moderators review content that has been reported, and automatic '
+        'checks read listings, offers, reviews and owners’ replies for scams, hate, shared '
+        'personal details and fake reviews. A review or listing can be hidden until a '
+        'moderator looks. Private chats are never checked this way.',
+    'To keep ratings honest: how old your account is, whether your email is verified and '
+        'how your earlier reviews held up decide how much your review counts. The score is '
+        'never shown to anyone.',
+    'Chat safety tips are worked out on your phone; your messages aren’t sent to us for '
+        'this.',
     'We do not sell your data and we do not show advertising.',
   ]),
   PolicySection('Who can see it', [

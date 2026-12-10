@@ -1,8 +1,7 @@
 # Module 8 at 100%: Trust and Safety — Plan
 
-Status: **planned** (10 Dec 2026), not built. This is a plan only: no code, migrations or SRS edits yet. The team
-builds it after the user approves it, in 2 to 3 days before the FYP presentation on **15 Dec 2026**. Every item is
-marked **must-have** (for 15 Dec) or **after 15 Dec**.
+Status: **R1 built** (10 Dec 2026): the 13 features for the FYP presentation on **15 Dec 2026**, listed in
+[Built: R1](#built-r1-10-dec-2026) at the end. The rest of this plan (R2) is not built yet.
 
 This is Tier 3 of [module8_admin_moderation_plan.md](module8_admin_moderation_plan.md), the 60% record (admin panel,
 reports, rule-based flags, enforcement, audit log, automatic verification, Community Guidelines). It settles
@@ -532,3 +531,54 @@ a new algorithm for the trust-weighted rating; a "Held" state before "Listed" in
   their own.
 - The red-team cases are ours, like Module 10's simulated users. The blind teammate set is the honest check.
 - The faith-hate list is sensitive to build: slurs, accusations and boycott calls, never a group's name on its own.
+
+## Built: R1 (10 Dec 2026)
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | A listing named like a well-known brand is held for an admin | `services/brands.py`, `hold_service.py` |
+| 2 | Only verified, trusted businesses get the spotlight and pushes; the "New on Khojlo" push waits for that | `trust_service.reach()`, `announce()`, `recs/scorer.trust_factor()` |
+| 12 | Urdu script, Urdu digits, look-alike letters and spaced-out words are read | `text_normalize.py` |
+| 13 | New word rules: advance payment, paid reviews, posing as Khojlo, black magic, false cures, visa and job fees, counterfeits, threats | `moderation_rules.py` |
+| 14 | Faith hate and leaked personal details are hidden at once, and the writer is told | `hold_service.py` |
+| 15 | Owner replies are checked too | `moderation_rules.check_reply` |
+| 16 | Fake-reviewer groups: an admin removes all their reviews in one click | `ring_service.py`, `/admin/rings` |
+| 23 | Hidden trust scores for accounts and businesses | `trust_service.py` |
+| 24 | Trust-weighted rating, with a "How it works" sheet | `review_service.weighted_rating()` |
+| 28 | "We removed reviews on this page": neutral, for 30 days | `businesses.alert_until` |
+| 29 | Chat safety tip, worked out on the phone | `frontend/lib/features/chat/safety_tip.dart` |
+| 35 | Red-team test, 60% rules against the new ones | `evals/moderation/` |
+| 36 | Trust numbers on the admin Overview | `trust_metrics.py`, `/admin/trust-metrics` |
+
+**Migration:** `e7c3a9f4b1d8`, after `d2b8f4a6c1e9`. Once it's applied, run `python -m app.jobs.rating_refresh` so old
+ratings use the new formula, then daily (a reviewer's trust grows with time). No new `.env` keys.
+
+**Different from the plan:**
+- `brands.py` has no phone numbers yet, because nobody has checked them on the brands' own sites. So a real branch is
+  held too, and an admin lets it through. To let one through automatically, add its official number to `phones`.
+- Rings are worked out when the admin opens the list, not stored, so nothing can go stale.
+- The "Community Guidelines" lines for "honest New" and appeals wait for R2, which builds those.
+
+**Red-team results** (`python -m evals.moderation.run`, saved in `evals/moderation/last_run.json`):
+
+| Test texts | 60% rules | New rules | Honest texts flagged |
+|---|---|---|---|
+| Written with the rules (60 bad) | 10% | 100% | 0% |
+| Second set, used to improve the rules (24 bad) | 4% | 92% | 0% |
+| **Fresh wordings, never tuned to (14 bad)** | **14%** | **36%** | **0%** |
+
+**Quote 36%, not 100%.** The first two sets only show that the rules do what they were written to do. On wordings
+they've never seen, word rules catch about a third, which is why the plan also has trust scores, rings, reports and
+admins. The fresh set is small and written by us; `BLIND` in `cases.py` is for teammates' own cases, still empty. Don't
+tune the rules to either.
+
+**Ratings:** in the demo, four ring accounts give CarePoint Pharmacy 5★. A plain average would go from 4.25 to 4.50; the
+trust-weighted one goes from 4.34 to 4.38.
+
+**Recommendations eval** (`python -m evals.recs.run`): its three checks still pass with the new reach rule.
+
+**Demo data** (seed): the ring (`ring.*@khojlo.app`), the held "Kababjees Express" (`brand.demo@khojlo.app`), and an
+Urdu review that leaks a phone number. The reviewers' accounts are now 200 days old, so their reviews carry weight. A
+database that was already seeded gets these on the next `python -m app.db.seed`.
+
+**Tests:** `tests/test_trust.py` (24), `tests/test_trust_rules.py` (11) and `frontend/test/trust_test.dart` (11).

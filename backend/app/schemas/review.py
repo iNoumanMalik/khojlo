@@ -34,6 +34,8 @@ class ReviewAuthor(BaseModel):
 class OwnerReply(BaseModel):
     text: str
     created_at: datetime
+    # Hidden until an admin looks (BR-26); only its writer sees it meanwhile.
+    under_review: bool = False
 
 
 class ReviewOut(BaseModel):
@@ -54,10 +56,15 @@ class ReviewOut(BaseModel):
     reported: bool = False
     # False when a moderator hid it; only ever visible to its author.
     is_visible: bool = True
+    # Hidden automatically until an admin looks (BR-26); only its author sees it.
+    under_review: bool = False
 
 
 class ReviewSummary(BaseModel):
+    # The rating shown everywhere: weighted by how trusted the reviewers are (FR-36).
     average: float
+    # The simple average of the stars, for the "How this rating works" sheet.
+    plain_average: float = 0.0
     count: int
     # Reviews per star, keys "1"…"5".
     distribution: dict[int, int]

@@ -25,7 +25,10 @@ save, or a business that isn't one of the demo owner's catalogue businesses. It:
   side by side in the demo;
 * gives Module 8's admin panel something to moderate, once (only while there are no
   reports or flags yet): a spam review caught by the automatic rules and reported twice,
-  a fake "Khojlo support" chat reported by the owner, and a report about a listing.
+  a fake "Khojlo support" chat reported by the owner, and a report about a listing;
+* adds Module 8's trust-and-safety demo, once: four accounts giving the same three
+  businesses 5★, a review that leaks someone's phone number in Urdu (hidden at once), and
+  a "Kababjees Express" listing held as a brand look-alike.
 
 The catalogue is deliberately varied so Module 4 search, filters and comparison have
 something to work with: several Islamabad areas plus Abbottabad (the four tailors mirror
@@ -78,7 +81,7 @@ from app.models.notification import DeviceToken, Notification, NotificationKind
 from app.models.review import ReportReason, Review, ReviewPhoto, ReviewReport, ReviewVote
 from app.models.search import SearchQuery
 from app.models.user import User, UserRole
-from app.services import moderation_rules
+from app.services import hold_service, moderation_rules, moderation_service
 from app.services.media_service import process_image
 from app.services.promotion_service import local_today
 from app.services.review_service import refresh_rating
@@ -98,6 +101,20 @@ DEMO_USERS = [
 ]
 
 SPAMMER_EMAIL = "promo.demo@khojlo.app"
+# The trust-and-safety demo (Module 8 at 100%): accounts that review the same places
+# together, and one that lists a shop under a well-known brand's name.
+RING = [("ring.one@khojlo.app", "Kashif Anwar"), ("ring.two@khojlo.app", "Nida Anwar"),
+        ("ring.three@khojlo.app", "Saad Anwar"), ("ring.four@khojlo.app", "Rabia Anwar")]
+RING_EMAILS = [email for email, _ in RING]
+RING_BUSINESSES = ["CarePoint Pharmacy", "HandyFix Home Services", "Fix-It Mobile Lab"]
+RING_COMMENTS = ["Best in town!!! 100% recommended", "Amazing service, must visit",
+                 "Five stars, very best", "Superb, number one in Islamabad"]
+FAKE_BRAND_EMAIL = "brand.demo@khojlo.app"
+FAKE_BRAND = "Kababjees Express"
+# Accounts whose demo content breaks the rules on purpose (Module 8).
+PLANTED_EMAILS = [SPAMMER_EMAIL, FAKE_BRAND_EMAIL, *RING_EMAILS]
+# How old the demo reviewers' accounts are, so their reviews carry weight (BR-25).
+REVIEWER_AGE = timedelta(days=200)
 
 # Module 10 demo: two customers with opposite tastes (not the reviewers below). Sign in as
 # each to show that Home ranks the same catalogue differently, and says why on each card.
@@ -535,6 +552,8 @@ FAKE_SUPPORT_CHAT = ("Glow Studio",
                      "Hello, this is Khojlo support. Your listing will be removed today unless "
                      "you pay a Rs 5,000 verification fee in advance by JazzCash to "
                      "0300 0000000.")
+# "That waiter's number is …, everyone call him", with Urdu digits.
+LEAKED_NUMBER_REVIEW = ("Ember & Oak", "اس ویٹر کا نمبر ۰۳۰۰ ۰۰۰۰۰۰۰ ہے، سب کال کریں")
 LISTING_REPORT = (BusinessReportReason.wrong_info, "The map pin is on the wrong street.")
 
 
@@ -634,6 +653,7 @@ def _apply_catalogue(
     b.longitude = spec["lng"]
     b.is_verified = spec["verified"]
     b.created_at = now - timedelta(days=spec["age"])
+    b.announced_at = b.announced_at or b.created_at  # no "New on Khojlo" push for demo data
     # Module 8: the badge and the verification status agree.
     if spec["verified"] and b.verification_status != VerificationStatus.verified:
         b.verification_status, b.verified_at = VerificationStatus.verified, b.created_at
@@ -741,7 +761,7 @@ def _sync_campaigns(db: Session, biz: dict[str, BusinessProfile],
     db.flush()
 
 
-def _ensure_reviewers(db: Session, report: SeedReport) -> list[User]:
+def _ensure_reviewers(db: Session, now: datetime, report: SeedReport) -> list[User]:
     hashed = None
     reviewers = []
     for email, name, tone, verified in REVIEWERS:
@@ -752,6 +772,9 @@ def _ensure_reviewers(db: Session, report: SeedReport) -> list[User]:
                         role=UserRole.customer, hashed_password=hashed)
             db.add(user)
             report.users_added += 1
+        joined = moderation_service.aware(user.created_at)
+        if joined is None or joined > now - REVIEWER_AGE:
+            user.created_at = now - REVIEWER_AGE
         reviewers.append(user)
     db.flush()
     return reviewers
@@ -1062,19 +1085,71 @@ def _add_moderation_demo(db: Session, users: dict[str, User], reviewers: list[Us
     db.flush()
 
 
+def _add_trust_demo(db: Session, users: dict[str, User], biz: dict[str, BusinessProfile],
+                    cats: dict[str, Category], now: datetime, report: SeedReport) -> None:
+    """Module 8 at 100%: something for each trust-and-safety feature, once."""
+    if db.scalar(select(User.id).where(User.email == FAKE_BRAND_EMAIL)) is not None:
+        return
+    hashed = hash_password(DEMO_PASSWORD)
+
+    def account(email: str, name: str, role: UserRole = UserRole.customer) -> User:
+        user = User(email=email, full_name=name, role=role, avatar_tone="ink",
+                    hashed_password=hashed, created_at=now - timedelta(days=6))
+        db.add(user)
+        report.users_added += 1
+        return user
+
+    # A ring: the same four new accounts, 5★ for the same three businesses.
+    ring = [account(email, name) for email, name in RING]
+    cheat = account(FAKE_BRAND_EMAIL, "Faizan Brand", UserRole.business_owner)
+    db.flush()
+    for i, user in enumerate(ring):
+        for j, name in enumerate(RING_BUSINESSES):
+            db.add(Review(business_id=biz[name].id, user_id=user.id, rating=5,
+                          comment=RING_COMMENTS[(i + j) % len(RING_COMMENTS)],
+                          created_at=now - timedelta(days=5 - i, hours=j)))
+            report.reviews_added += 1
+    report.moderation_added += 1
+
+    # A review that leaks someone's phone number: hidden at once, until an admin looks.
+    name, text = LEAKED_NUMBER_REVIEW
+    review = Review(business_id=biz[name].id, user_id=users[SPAMMER_EMAIL].id, rating=1,
+                    comment=text, created_at=now - timedelta(hours=4))
+    db.add(review)
+    db.flush()
+    moderation_rules.check_review(db, review, now=now)
+    hold_service.sync_review(db, review, now=now)
+    report.reviews_added += 1
+    report.moderation_added += 1
+
+    # A listing under a well-known brand's name: held until an admin looks.
+    fake = BusinessProfile(
+        owner_id=cheat.id, name=FAKE_BRAND, category_id=cats["restaurants"].id,
+        tagline="The taste you know, now near you", phone=demo_phone(998),
+        address="G-9 Markaz, Islamabad", latitude=33.6907, longitude=73.0330, images=[],
+        created_at=now - timedelta(hours=2))
+    db.add(fake)
+    db.flush()
+    moderation_rules.check_business(db, fake, now=now)
+    hold_service.sync_business(db, fake, now=now)
+    report.moderation_added += 1
+    db.flush()
+
+
 def seed(db: Session, *, now: datetime | None = None) -> SeedReport:
     """Add and refresh the demo data in one transaction (see the module docstring)."""
     now = now or datetime.now(timezone.utc)
     report = SeedReport()
     cats = _ensure_categories(db, report)
     users = _ensure_users(db, report)
-    reviewers = _ensure_reviewers(db, report)
+    reviewers = _ensure_reviewers(db, now, report)
     biz = _sync_businesses(db, users[OWNER_EMAIL], cats, now, report)
     offers = _sync_offers(db, biz, now, report)
     _sync_campaigns(db, biz, offers, now, report)
     _add_demo_photos(db, biz, report)
     _add_reviews(db, biz, reviewers, users[CUSTOMER_EMAIL], now, report)
     _add_moderation_demo(db, users, reviewers, biz, now, report)
+    _add_trust_demo(db, users, biz, cats, now, report)
     _add_view_history(db, biz, now, report)
     _refresh_ratings(db)
     _add_saved_lists(db, users[CUSTOMER_EMAIL], biz)

@@ -12,7 +12,8 @@ from tests.moderation_support import (
 )
 
 ADMIN_GETS = ["/admin/overview", "/admin/businesses", "/admin/reports", "/admin/flags",
-              "/admin/users", "/admin/actions", "/admin/feed"]
+              "/admin/users", "/admin/actions", "/admin/feed", "/admin/rings",
+              "/admin/trust-metrics"]
 
 
 @pytest.fixture
@@ -338,12 +339,16 @@ def test_the_seed_gives_every_admin_queue_something(client, admin):
     db = TestingSessionLocal()
     report = seed_module.seed(db)
     db.close()
-    assert report.moderation_added == 3
+    assert report.moderation_added == 6
     o = client.get(f"{P}/admin/overview", headers=admin).json()
     assert (o["open_review_reports"], o["open_conversation_reports"],
             o["open_business_reports"]) == (1, 1, 1)
     rules = {f["rule"] for f in client.get(f"{P}/admin/flags", headers=admin).json()["items"]}
-    assert rules == {"link_in_review", "phone_in_review", "whatsapp_in_review"}
+    assert rules == {"link_in_review", "phone_in_review", "whatsapp_in_review",
+                     "doxxing", "brand_lookalike"}
+    # What's already been taken down comes first in the queue.
+    queue = client.get(f"{P}/admin/flags", headers=admin).json()["items"]
+    assert [f["taken_down"] for f in queue][:3] == [True, True, False]
     # Seeding again adds nothing more.
     db = TestingSessionLocal()
     assert seed_module.seed(db).moderation_added == 0

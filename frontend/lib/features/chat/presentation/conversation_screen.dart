@@ -13,6 +13,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../maps/presentation/route_screen.dart';
 import '../chat_providers.dart';
 import '../data/chat_repository.dart';
+import '../safety_tip.dart';
 import 'widgets/chat_composer.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/report_conversation_sheet.dart';
@@ -56,7 +57,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   void initState() {
     super.initState();
     final initial = widget.initial;
-    if (initial != null) _controller.seed(initial);
+    if (initial != null) {
+      // After this frame: a provider can't be changed while widgets are being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.seed(initial);
+      });
+    }
     _scroll.addListener(() {
       // The list is reversed: its end is the oldest message.
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 240) {
@@ -188,7 +194,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(conversationControllerProvider(widget.conversationId));
-    final detail = state.detail;
+    final detail = state.detail ?? widget.initial;
     return Scaffold(
       backgroundColor: AppColors.cream,
       body: switch (state.status) {
@@ -261,6 +267,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final seenId = state.seenMessageId;
     // Oldest first, with a separator whenever the day changes; shown reversed.
     final items = <Widget>[];
+    final risky = safetyTipFor(messages, iAmTheBusiness: state.detail?.iAmTheBusiness ?? true);
     for (var i = 0; i < messages.length; i++) {
       final m = messages[i];
       final previous = i == 0 ? null : messages[i - 1];
@@ -274,6 +281,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         onRetry: () => _controller.retry(m),
         onDelete: () => _confirmDelete(m),
       ));
+      if (identical(m, risky)) {
+        items.add(_SafetyTip(key: const Key('safety-tip'), onReport: _report));
+      }
     }
     if (state.loadingOlder) {
       items.insert(
@@ -397,6 +407,38 @@ class _Header extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Module 8 at 100%: shown to the customer under a message that asks for a code, an advance
+/// or a transfer. Worked out on this phone (safety_tip.dart).
+class _SafetyTip extends StatelessWidget {
+  const _SafetyTip({super.key, required this.onReport});
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 2, bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.shield_outlined, size: 18, color: Color(0xFF8A5B15)),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Text(chatSafetyTip,
+                style: AppType.sans(size: 12.5, height: 1.4, color: AppColors.inkA(0.75)))),
+        TextButton(
+          onPressed: onReport,
+          child: Text('Report',
+              style: AppType.sans(size: 12.5, weight: FontWeight.w700, color: AppColors.plum)),
+        ),
+      ]),
     );
   }
 }

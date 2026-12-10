@@ -239,6 +239,13 @@ class _StatusCard extends StatelessWidget {
             'Your listing is hidden${info.suspensionReason != null ? ' (${info.suspensionReason!.toLowerCase()})' : ''}. '
                 'It stays hidden until Khojlo’s team reinstates it.',
           )
+        : info.isHeld
+        ? (
+            const Color(0xFF8A5B15),
+            Icons.hourglass_top_rounded,
+            'We’re checking your listing',
+            '${info.heldReason} Customers can’t see your listing until then.',
+          )
         : switch (info.status) {
             VerificationStatus.verified => (
                 AppColors.emerald,

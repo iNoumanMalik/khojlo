@@ -53,11 +53,17 @@ class Review(Base):
     comment: Mapped[str] = mapped_column(Text, default="")
     # False once an admin hides it (Module 8). Hidden reviews leave lists and ratings.
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    # Set while it's hidden automatically, waiting for an admin (BR-26).
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Denormalised count of helpful votes, for the "Most helpful" sort.
     helpful_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     # The business owner's public reply (one per review).
     owner_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
     owner_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set while the reply is hidden automatically, waiting for an admin (BR-26).
+    reply_held_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )

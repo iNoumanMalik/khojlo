@@ -77,6 +77,18 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
         'Reinstated. Customers can find it again.');
   }
 
+  /// Module 8 at 100%: let a held listing through (BR-26).
+  Future<void> _release() async {
+    final note = await showNoteSheet(context,
+        title: 'Let this listing through',
+        hint: 'How did you check it? (optional)',
+        confirmLabel: 'Let it through',
+        required: false);
+    if (note == null) return;
+    await _run(() => _repo.releaseBusiness(widget.businessId, note: note),
+        'It’s on Khojlo now. The owner has been told.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(adminBusinessProvider(widget.businessId));
@@ -129,6 +141,11 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
                   style: AppType.sans(size: 12, color: AppColors.inkA(0.55))),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
+                if (b.isHeld)
+                  const StatusPill(
+                      label: 'On hold',
+                      color: AppColors.plum,
+                      icon: Icons.pause_circle_outline),
                 if (b.isSuspended)
                   StatusPill(
                       label: 'Suspended · ${b.suspensionReason ?? ''}', color: AppColors.plum),
@@ -146,6 +163,14 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
           ),
         ]),
       ),
+      if (b.isHeld) ...[
+        const SizedBox(height: 10),
+        AdminCard(
+          tint: AppColors.plum,
+          child: Text('Customers can’t see this listing yet. Told the owner: “${b.heldReason}”',
+              style: AppType.sans(size: 13, color: AppColors.inkA(0.75))),
+        ),
+      ],
       if (d.verificationNote.isNotEmpty || d.ownerNote != null) ...[
         const SizedBox(height: 10),
         AdminCard(
@@ -252,8 +277,18 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
 
   Widget _actions(AdminBusinessDetail d) {
     final status = d.brief.verificationStatus;
+    final held = d.brief.isHeld;
     final buttons = <Widget>[
-      if (status != VerificationStatus.verified)
+      if (held)
+        PrimaryButton(
+            label: 'Let it through',
+            icon: Icons.check_rounded,
+            tone: ButtonTone.emerald,
+            small: true,
+            expand: false,
+            loading: _busy,
+            onTap: _release),
+      if (status != VerificationStatus.verified && !held)
         PrimaryButton(
             label: 'Verify',
             icon: Icons.verified_rounded,

@@ -1,6 +1,9 @@
 """Module 5 — rating recalculation, ranking score and review presentation."""
 from __future__ import annotations
 
+from collections.abc import Iterable
+from datetime import datetime
+
 from sqlalchemy import Select, and_, case, exists, func, select
 from sqlalchemy.orm import Session
 
@@ -17,11 +20,16 @@ from app.schemas.review import (
 )
 from app.services.business_service import photo_out
 
-# Count-weighted ("Bayesian") rating used only for ranking: a business's average is pulled
-# towards PRIOR_MEAN as if it had PRIOR_WEIGHT extra reviews, so one 5★ review doesn't
-# outrank 4.8★ from 200. Screens always show the plain average.
+# The rating everyone sees (Module 8, FR-36): each review counts by how much its writer has
+# shown they can be trusted, and until a business has this much trusted reviewing behind it,
+# its category's average fills the gap. A few fake reviews hardly move it.
+TRUST_NEEDED = 10.0
+
+# Ranking also pulls the rating towards PRIOR_MEAN as if it had PRIOR_WEIGHT extra reviews,
+# so one 5★ review doesn't outrank 4.8★ from 200.
 PRIOR_MEAN = 3.5
 PRIOR_WEIGHT = 3
+MIN_CATEGORY_REVIEWS = 5  # fewer than this in the category: all of Khojlo's average instead
 
 
 def active_reviews() -> Select:
@@ -37,14 +45,55 @@ def _active(business_id: int):
     )
 
 
-def refresh_rating(db: Session, business: BusinessProfile) -> None:
-    """SDD Algorithm 7: recalculate the average rating and update the business."""
+def weighted_rating(reviews: Iterable[tuple[int, float]], category_average: float) -> float:
+    """The rating from (stars, writer's trust) pairs.
+
+    (Σ trust × stars + gap × category average) ÷ (Σ trust + gap), where the gap is what's
+    missing up to TRUST_NEEDED. From there on it's the plain trust-weighted average.
+    """
+    reviews = list(reviews)
+    trusted = sum(t for _, t in reviews)
+    gap = max(0.0, TRUST_NEEDED - trusted)
+    return (sum(s * t for s, t in reviews) + gap * category_average) / (trusted + gap)
+
+
+def category_average(db: Session, business: BusinessProfile) -> float:
+    """The plain average of the other businesses in the category. Plain, so that one
+    business's rating never depends on another's weighted one."""
+    others = select(func.avg(Review.rating), func.count(Review.id)).join(
+        BusinessProfile, BusinessProfile.id == Review.business_id).where(
+        Review.deleted_at.is_(None), Review.is_approved.is_(True),
+        BusinessProfile.id != business.id)
+    for query in (others.where(BusinessProfile.category_id == business.category_id), others):
+        average, count = db.execute(query).one()
+        if count >= MIN_CATEGORY_REVIEWS:
+            return float(average)
+    return PRIOR_MEAN
+
+
+def refresh_rating(db: Session, business: BusinessProfile, *, now: datetime | None = None
+                   ) -> None:
+    """SDD Algorithm 7: recalculate the rating and update the business."""
+    from app.services.trust_service import account_trust  # avoids an import cycle
+
     db.flush()
-    average, count = db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(_active(business.id))
-    ).one()
-    business.review_count = count or 0
-    business.rating = round(float(average), 2) if count else 0.0
+    rows = db.execute(select(Review.rating, Review.user_id).where(_active(business.id))).all()
+    business.review_count = len(rows)
+    if not rows:
+        business.rating = 0.0
+        return
+    trust = account_trust(db, {user_id for _, user_id in rows}, now)
+    business.rating = round(weighted_rating(
+        [(stars, trust.get(user_id, 0.0)) for stars, user_id in rows],
+        category_average(db, business)), 2)
+
+
+def refresh_ratings_by(db: Session, user: User, *, now: datetime | None = None) -> None:
+    """After an account's standing changes, the ratings of what it reviewed change too."""
+    for b in db.scalars(select(BusinessProfile).where(BusinessProfile.id.in_(
+            select(Review.business_id).where(Review.user_id == user.id,
+                                             Review.deleted_at.is_(None))))):
+        refresh_rating(db, b, now=now)
 
 
 def ranking_score(rating: float | None, count: int | None) -> float:
@@ -75,8 +124,10 @@ def summary(db: Session, business_id: int, *, for_owner: bool = False) -> Review
         unreplied = db.scalar(
             select(func.count(Review.id)).where(_active(business_id), Review.owner_reply.is_(None))
         )
+    rating = db.scalar(select(BusinessProfile.rating).where(BusinessProfile.id == business_id))
     return ReviewSummary(
-        average=round(average, 2),
+        average=(rating or 0.0) if count else 0.0,
+        plain_average=round(average, 2),
         count=count,
         distribution=distribution,
         with_photos=with_photos or 0,
@@ -128,8 +179,11 @@ def to_out(
     reported: set[int] = frozenset(),
 ) -> ReviewOut:
     reply = None
-    if review.owner_reply:
-        reply = OwnerReply(text=review.owner_reply, created_at=review.owner_reply_at)
+    # A held reply (BR-26) shows only to the owner who wrote it.
+    held = review.reply_held_at is not None
+    if review.owner_reply and (not held or review.business.owner_id == viewer_id):
+        reply = OwnerReply(text=review.owner_reply, created_at=review.owner_reply_at,
+                           under_review=held)
     return ReviewOut(
         id=review.id,
         business_id=review.business_id,
@@ -145,6 +199,7 @@ def to_out(
         voted_helpful=review.id in voted,
         reported=review.id in reported,
         is_visible=review.is_approved,
+        under_review=review.held_at is not None,
     )
 
 

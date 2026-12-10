@@ -148,6 +148,14 @@ listing and take a storefront photo, and the Verified badge appears automaticall
 report a listing from the bottom of any business page, and block a conversation from its menu.
 Details: `docs/development_roadmap/module8_admin_moderation_plan.md`.
 
+Trust and safety demo (Module 8 at 100%): still as the admin, **Overview** has a Trust card, and
+**Spam & flags** starts with "Reviewing together": four new accounts gave the same three businesses
+5★; remove their reviews in one click. Below it, what's already been taken down comes first: a "Kababjees Express" listing
+held as a brand look-alike, and an Urdu review hidden for sharing a phone number. Any business page:
+**Reviews → How it works** explains the trust-weighted rating. Details:
+`docs/development_roadmap/module8_trust_safety_plan.md`. Old rules against new:
+`python -m evals.moderation.run`.
+
 Module 4 demo: sign in as the customer, open **Explore**, search `unstitched fabric` (the SDD
 mockup's Abbottabad tailors), filter, tick two results and tap **Compare**. Allow location to see
 distances. Owners can set a price range, opening hours and a map pin from the dashboard.
@@ -170,7 +178,9 @@ cd backend && source .venv/bin/activate && pytest
 ```
 
 Daily clean-up jobs, for a cron after deployment: `python -m app.jobs.kai_purge` (Kai chats older
-than 30 days) and `python -m app.jobs.activity_purge` (feed activity older than 90 days).
+than 30 days), `python -m app.jobs.activity_purge` (feed activity older than 90 days) and
+`python -m app.jobs.rating_refresh` (ratings, because a reviewer's trust grows with time; run it
+once after deploying Module 8's trust and safety too).
 
 ## Running the frontend
 

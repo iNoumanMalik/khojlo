@@ -323,6 +323,8 @@ class BusinessCard(BaseModel):
     longitude: float | None = None
     # ── Module 8: taken down by a moderator (only its owner still sees it) ──
     is_suspended: bool = False
+    # Kept off Khojlo until an admin looks (BR-26; only its owner sees it).
+    is_held: bool = False
     # Module 10: why the personalised feed shows it ("Because you saved Chai Khana").
     # Only feed rows set it.
     reason: str | None = None
@@ -343,6 +345,10 @@ class BusinessDetail(BusinessCard):
     is_saved: bool = False
     # The viewer owns this business (the app shows "View messages" instead of "Message").
     is_owner: bool = False
+    # "We removed reviews on this page that broke our rules" (shown for 30 days).
+    reviews_removed: bool = False
+    # Why the listing is held, for its owner only.
+    held_reason: str = ""
 
 
 # ─────────────── analytics ───────────────
