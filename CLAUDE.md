@@ -24,6 +24,8 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   zero issues), `flutter test`, `flutter run --dart-define-from-file=dart_defines.json`.
 - Use `material_ui` and `cupertino_ui`, not `package:flutter/material.dart`.
 - Keep both test suites passing. Add tests with every change.
+- Demo: `python -m app.jobs.local_db` copies the shared DB to a local `khojlo_ai` (steps in
+  `docs/team_setup.md`).
 - Don't use the shared Supabase database for manual testing. Use a throwaway SQLite file.
 
 ## Conventions
