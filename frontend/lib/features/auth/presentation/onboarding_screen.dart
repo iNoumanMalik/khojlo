@@ -148,7 +148,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 16),
                     Center(
                       child: GestureDetector(
-                        onTap: () => context.go('/auth'),
+                        onTap: () => context.go('/auth?mode=signin'),
                         child: Text('I already have an account',
                             style: AppType.sans(
                                 size: 12.5,

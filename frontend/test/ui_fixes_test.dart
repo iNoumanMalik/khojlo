@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:khojlo/core/models/business.dart';
 import 'package:khojlo/core/models/feed.dart';
 import 'package:khojlo/core/models/user.dart';
+import 'package:khojlo/core/router/app_router.dart';
 import 'package:khojlo/core/theme/app_theme.dart';
 import 'package:khojlo/core/widgets/fields.dart';
 import 'package:khojlo/core/widgets/search_pill.dart';
@@ -23,6 +24,12 @@ import 'package:khojlo/features/prototype/surprise_screen.dart';
 class _UnusedRepo implements AuthRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _SignedOut extends AuthController {
+  _SignedOut() : super(_UnusedRepo()) {
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
 }
 
 class _SignedIn extends AuthController {
@@ -255,6 +262,39 @@ void main() {
           expect(round.take(gap).where((b) => last.contains(b.id)), isEmpty);
         }
       }
+    });
+  });
+
+  group('the welcome screen', () {
+    Future<void> open(WidgetTester tester) async {
+      _phone(tester);
+      // Wider: the test font is, and Google's button doesn't fit 360.
+      tester.view.physicalSize = const Size(1170, 2532);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [authControllerProvider.overrideWith((ref) => _SignedOut())],
+        child: Consumer(
+          builder: (_, ref, __) => MaterialApp.router(
+              theme: AppTheme.light(), routerConfig: ref.watch(routerProvider)),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('“I already have an account” opens Sign in', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('I already have an account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Create your account'), findsNothing);
+    });
+
+    testWidgets('“Get started” still opens Sign up', (tester) async {
+      await open(tester);
+      for (final label in ['Next', 'Next', 'Get started']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Create your account'), findsOneWidget);
     });
   });
 
