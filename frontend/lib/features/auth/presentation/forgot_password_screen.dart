@@ -322,7 +322,9 @@ class _OtpStep extends StatelessWidget {
           'Enter the 6-digit code we sent to $email',
           style: AppType.sans(size: 13, height: 1.5, color: AppColors.inkA(0.53)),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 14),
+        const ScamWarning('Khojlo never asks you for this code. Don’t share it with anyone.'),
+        const SizedBox(height: 20),
         Center(
           child: Pinput(
             length: 6,

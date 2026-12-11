@@ -45,7 +45,7 @@ def ali(client):
 
 def write(client, headers, business_id, rating=5, comment="Lovely place", **extra):
     return client.post(f"{P}/businesses/{business_id}/reviews", headers=headers,
-                       json={"rating": rating, "comment": comment, **extra})
+                       json={"pledge": True, "rating": rating, "comment": comment, **extra})
 
 
 def page(client, business_id, headers=None, **params):
@@ -112,7 +112,7 @@ def test_owners_cannot_review_their_own_business(client, business, owner):
 
 
 def test_reviewing_needs_an_account_and_a_published_business(client, business, ali):
-    assert client.post(f"{P}/businesses/{business}/reviews", json={"rating": 5}).status_code == 401
+    assert client.post(f"{P}/businesses/{business}/reviews", json={"pledge": True, "rating": 5}).status_code == 401
     db = TestingSessionLocal()
     db.get(BusinessProfile, business).is_published = False
     db.commit()
@@ -157,7 +157,7 @@ def test_deleting_is_soft_and_frees_the_slot(client, business, ali):
 def test_verified_reviewers_come_first_by_default(client, business):
     plain = make_user(client, "plain@khojlo.app", name="Plain Person")
     write(client, plain, business, rating=5, comment="Plain but helpful")
-    verified = make_user(client, "v@khojlo.app", verified=True, name="Vera Verified")
+    verified = make_user(client, "v@khojlo.app", verified=True, name="Vera Visitor")
     write(client, verified, business, rating=3, comment="Verified opinion")
 
     items = page(client, business)["items"]

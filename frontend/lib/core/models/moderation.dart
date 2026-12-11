@@ -39,6 +39,8 @@ enum BusinessReportReason {
   scam('scam', 'A scam or fraud'),
   prohibited('prohibited', 'Adult content or prohibited items'),
   fake('fake', 'Not a real business'),
+  impersonation('impersonation', 'Pretending to be another business or Khojlo'),
+  notNew('not_new', 'Not actually new'),
   wrongInfo('wrong_info', 'Wrong information'),
   offensive('offensive', 'Offensive content'),
   other('other', 'Something else');
@@ -379,9 +381,21 @@ class AdminBusinessDetail {
     this.flags = const [],
     this.reports = const [],
     this.history = const [],
+    this.isNew = false,
+    this.openedOn,
+    this.isBranch = false,
+    this.newRevokedAt,
   });
 
   final AdminBusinessBrief brief;
+
+  // ── Module 8 R2: honest "New" ──
+  final bool isNew;
+  final DateTime? openedOn;
+  final bool isBranch;
+
+  /// Set: "New" was taken away, by an admin or because it looks like a removed listing.
+  final DateTime? newRevokedAt;
   final AdminPerson owner;
   final String description;
   final String tagline;
@@ -411,6 +425,10 @@ class AdminBusinessDetail {
         flags: _list(j['flags'], AdminFlag.fromJson),
         reports: _list(j['reports'], ReportEntry.fromJson),
         history: _list(j['history'], AdminAction.fromJson),
+        isNew: j['is_new'] as bool? ?? false,
+        openedOn: _date(j['opened_on']),
+        isBranch: j['is_branch'] as bool? ?? false,
+        newRevokedAt: _date(j['new_revoked_at']),
       );
 }
 
@@ -478,6 +496,7 @@ class AdminFlag {
     this.userName,
     this.excerpt = '',
     this.takenDown = false,
+    this.upholdOverride = '',
   });
 
   final int id;
@@ -504,6 +523,9 @@ class AdminFlag {
   /// Already off Khojlo while it waits for a decision. Dismissing puts it back.
   final bool takenDown;
 
+  /// What upholding does, when it isn't the usual for this kind of content.
+  final String upholdOverride;
+
   bool get isOpen => status == 'open';
 
   String get labelText => switch (label) {
@@ -512,6 +534,7 @@ class AdminFlag {
         'adult' => 'Adult content',
         'prohibited' => 'Prohibited items',
         'impersonation' => 'Brand look-alike',
+        'relisted' => 'Listed before',
         'hate' => 'Hate',
         'doxxing' => 'Personal details',
         'false_claim' => 'False claim',
@@ -520,6 +543,7 @@ class AdminFlag {
 
   /// What upholding does to the content (none for account flags).
   String get upholdLabel => switch (targetType) {
+        _ when upholdOverride.isNotEmpty => upholdOverride,
         'review' => 'Remove review',
         'reply' => 'Remove reply',
         'offer' => 'Switch off offer',
@@ -543,6 +567,7 @@ class AdminFlag {
         status: j['status'] as String? ?? 'open',
         createdAt: DateTime.parse(j['created_at'] as String),
         takenDown: j['taken_down'] as bool? ?? false,
+        upholdOverride: j['uphold_label'] as String? ?? '',
       );
 }
 
@@ -732,7 +757,14 @@ class ReportDetail {
     this.accounts = const [],
     this.flags = const [],
     this.history = const [],
+    this.upholdOverride = '',
   });
+
+  /// What upholding does, when it isn't the usual for this kind of report.
+  final String upholdOverride;
+
+  /// What upholding the reports does.
+  String get upholdLabel => upholdOverride.isEmpty ? kind.upholdLabel : upholdOverride;
 
   final ReportKind kind;
   final int targetId;
@@ -766,6 +798,7 @@ class ReportDetail {
         accounts: _list(j['accounts'], AdminPerson.fromJson),
         flags: _list(j['flags'], AdminFlag.fromJson),
         history: _list(j['history'], AdminAction.fromJson),
+        upholdOverride: j['uphold_label'] as String? ?? '',
       );
 }
 

@@ -87,12 +87,14 @@ class DateField extends StatelessWidget {
     required this.value,
     required this.onPicked,
     this.first,
+    this.last,
   });
 
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime> onPicked;
   final DateTime? first;
+  final DateTime? last;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +110,7 @@ class DateField extends StatelessWidget {
           final picked = await showDatePicker(
             context: context,
             firstDate: start,
-            lastDate: DateTime(now.year + 3),
+            lastDate: last ?? DateTime(now.year + 3),
             initialDate: initial.isBefore(start) ? start : initial,
           );
           if (picked != null) onPicked(picked);

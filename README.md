@@ -121,7 +121,7 @@ card for **Why am I seeing this?** (every part of the score as bars), **Not inte
 fewer**, each with Undo. Scroll down for the endless **More for you** list. **Account → Your feed**
 turns personalisation off or clears the activity it learned from. As the admin, the overview's
 **Home feed** card shows how often each row is opened. The ranking is a weighted, explainable score
-(no AI model); its offline test is `python -m evals.recs.run` (simulated users, about 10 seconds, no
+(no AI model); its offline test is `python -m evals.recs.run` (simulated users, about 2 minutes, no
 keys). Details: `docs/development_roadmap/module10_personalization_plan.md`.
 
 Module 7 demo (Kai): with at least one AI provider key in `backend/.env` (see
@@ -178,7 +178,8 @@ cd backend && source .venv/bin/activate && pytest
 ```
 
 Daily clean-up jobs, for a cron after deployment: `python -m app.jobs.kai_purge` (Kai chats older
-than 30 days), `python -m app.jobs.activity_purge` (feed activity older than 90 days) and
+than 30 days), `python -m app.jobs.activity_purge` (feed activity and check-ins older
+than 90 days, and year-old records of removed listings) and
 `python -m app.jobs.rating_refresh` (ratings, because a reviewer's trust grows with time; run it
 once after deploying Module 8's trust and safety too).
 

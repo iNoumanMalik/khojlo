@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import ensure_active, get_current_user, require_current_privacy_policy
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.inbox import inbox_key
 from app.core.rate_limit import FailureLimiter
 from app.core.security import (
     PASSWORD_RESET_TOKEN,
@@ -18,6 +19,7 @@ from app.core.security import (
     verify_google_id_token,
     verify_password,
 )
+from app.core.throwaway_emails import is_throwaway
 from app.models.otp import OtpPurpose
 from app.models.user import User, UserRole
 from app.schemas.auth import (
@@ -36,6 +38,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import UserOut
 from app.services import otp_service, verification_service
+from app.services.reserved_names import person_name_problem, safe_person_name
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -48,6 +51,14 @@ def _tokens_for(user: User) -> TokenPair:
     )
 
 
+def _in_inbox(db: Session, email: str) -> User | None:
+    """An account whose email reaches the same mailbox as this one, a verified one first."""
+    if not settings.ONE_ACCOUNT_PER_MAILBOX:
+        return None
+    return db.scalar(select(User).where(User.inbox == inbox_key(email))
+                     .order_by(User.is_verified.desc(), User.id).limit(1))
+
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
@@ -57,6 +68,19 @@ def register(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
         )
+    if _in_inbox(db, payload.email) is not None:  # BR-28
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You already have an account with another spelling of this email. "
+                   "Sign in to that one instead.",
+        )
+    if is_throwaway(payload.email):  # BR-28
+        raise HTTPException(
+            status_code=422,
+            detail="Please use your own email address. Temporary ones can’t be used here.",
+        )
+    if why := person_name_problem(payload.full_name):  # BR-26
+        raise HTTPException(status_code=422, detail=why)
     require_current_privacy_policy(payload.privacy_policy_version)
     user = User(
         email=payload.email,
@@ -143,13 +167,19 @@ def google_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)) -> T
     user = db.execute(select(User).where(User.google_id == google_id)).scalar_one_or_none()
     if user is None:
         user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+        if user is None:
+            # Another spelling of their address. Only if they proved it's theirs: anyone can
+            # sign up with an address they don't own and leave it unverified.
+            same = _in_inbox(db, email)
+            if same is not None and same.is_verified and same.google_id is None:
+                user = same
         if user is not None:
             user.google_id = google_id
             user.is_verified = True  # Google already proved ownership of this email
         else:
             user = User(
                 email=email,
-                full_name=claims.get("name") or email.split("@")[0],
+                full_name=safe_person_name(claims.get("name") or email.split("@")[0]),
                 hashed_password=None,
                 google_id=google_id,
                 role=UserRole.customer,

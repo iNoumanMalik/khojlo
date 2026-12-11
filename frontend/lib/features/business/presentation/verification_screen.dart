@@ -133,6 +133,9 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 48),
       children: [
         _StatusCard(info: v),
+        const SizedBox(height: 12),
+        const ScamWarning('Khojlo never charges for verification. Anyone asking you to pay for '
+            'the badge isn’t from Khojlo.'),
         if (v.note.isNotEmpty && !v.isVerified) ...[
           const SizedBox(height: 12),
           _Note(text: v.note),

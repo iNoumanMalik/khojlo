@@ -30,6 +30,7 @@ from app.models.media import Media
 from app.models.moderation import (
     ActionKind,
     BusinessReport,
+    BusinessReportReason,
     BusinessReportStatus,
     FlagStatus,
     FlagTarget,
@@ -40,6 +41,7 @@ from app.models.notification import NotificationKind
 from app.models.user import User
 from app.services import trust_service as ts
 from app.services.media_service import delete_if_unused
+from app.services.moderation_rules import HINT_RULES
 from app.services.moderation_service import (
     Job,
     ModerationError,
@@ -92,7 +94,7 @@ def open_flag_count(db: Session, b: BusinessProfile) -> int:
     """Open flags the business is responsible for: on the listing, its offers and
     campaigns, and its owner's account. Flags on reviews *of* it don't count."""
     return db.scalar(select(func.count(ModerationFlag.id)).where(
-        ModerationFlag.status == FlagStatus.open,
+        ModerationFlag.status == FlagStatus.open, ModerationFlag.rule.not_in(HINT_RULES),
         or_(
             (ModerationFlag.business_id == b.id)
             & ModerationFlag.target_type.in_([FlagTarget.business, FlagTarget.offer,
@@ -104,8 +106,10 @@ def open_flag_count(db: Session, b: BusinessProfile) -> int:
 
 
 def report_count(db: Session, b: BusinessProfile, status: BusinessReportStatus) -> int:
+    """Reports of the business itself ("Not actually new" only costs it "New")."""
     return db.scalar(select(func.count(BusinessReport.id)).where(
-        BusinessReport.business_id == b.id, BusinessReport.status == status)) or 0
+        BusinessReport.business_id == b.id, BusinessReport.status == status,
+        BusinessReport.reason != BusinessReportReason.not_new)) or 0
 
 
 def has_record_problem(db: Session, b: BusinessProfile) -> bool:

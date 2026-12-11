@@ -350,11 +350,11 @@ class _PlaceCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (b.isNew)
-                  const Positioned(
+                if (b.newLabel.isNotEmpty)
+                  Positioned(
                     left: 5,
                     bottom: 5,
-                    child: KhojloBadge(label: 'New', tone: BadgeTone.gold),
+                    child: KhojloBadge(label: b.newLabel, tone: BadgeTone.gold),
                   ),
               ],
             ),

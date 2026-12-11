@@ -41,7 +41,7 @@ QUIET_PERIOD = timedelta(hours=20)
 
 
 # Already theirs in a stronger way than a view: no need to tell them it's trending.
-KNOWN = {"save", "review_good", "review_bad", "chat"}
+KNOWN = {"save", "review_good", "review_bad", "visit", "chat"}
 
 
 def _personal_pick(db: Session, user: User, ctx: Context, businesses: list[BusinessProfile],

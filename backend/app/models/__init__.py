@@ -15,6 +15,7 @@ from app.models.chat import (
     ConversationReportStatus,
     Message,
 )
+from app.models.check_in import CheckIn
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
 from app.models.kai import KaiConversation, KaiMessage
 from app.models.media import BusinessPhoto, Media
@@ -47,6 +48,7 @@ from app.models.review import (
     ReviewVote,
 )
 from app.models.search import SearchQuery
+from app.models.tombstone import Tombstone, TombstoneReason
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -68,6 +70,7 @@ __all__ = [
     "SavedList",
     "SavedBusiness",
     "BusinessView",
+    "CheckIn",
     "Review",
     "ReviewPhoto",
     "ReviewVote",
@@ -99,4 +102,6 @@ __all__ = [
     "ActionKind",
     "ModerationReason",
     "VerificationStatus",
+    "Tombstone",
+    "TombstoneReason",
 ]

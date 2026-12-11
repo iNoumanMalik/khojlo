@@ -117,6 +117,8 @@ class FlagOut(BaseModel):
     # Already off Khojlo while it waits for a decision (BR-26): hate, leaked details, or a
     # listing held as a brand look-alike. Dismissing the flag puts it back.
     taken_down: bool = False
+    # What upholding does, when it isn't what it usually does for this target.
+    uphold_label: str = ""
     created_at: datetime
     resolved_at: datetime | None = None
 
@@ -201,6 +203,8 @@ class ReportDetail(BaseModel):
     business: AdminBusinessBrief | None = None
     # Accounts an action could apply to, the most likely one first.
     accounts: list[AdminPerson] = Field(default_factory=list)
+    # What upholding does, when it isn't what it usually does for this kind.
+    uphold_label: str = ""
     flags: list[FlagOut] = Field(default_factory=list)
     history: list[ActionOut] = Field(default_factory=list)
 
@@ -240,6 +244,12 @@ class AdminBusinessDetail(AdminBusinessRow):
     owner_note: str | None = None
     checks: list[CheckOut] = Field(default_factory=list)
     owner: AdminPerson
+    # ── Module 8 R2: honest "New" ──
+    is_new: bool = False
+    opened_on: date | None = None
+    is_branch: bool = False
+    # Set: "New" was taken away, by an admin or because it looks like a removed listing.
+    new_revoked_at: datetime | None = None
     flags: list[FlagOut] = Field(default_factory=list)
     reports: list[ReportEntry] = Field(default_factory=list)
     history: list[ActionOut] = Field(default_factory=list)
@@ -249,6 +259,13 @@ class VerificationDecisionIn(BaseModel):
     decision: Literal["approve", "reject", "request_info", "revoke"]
     # Required unless approving: the owner sees it.
     note: str = Field(default="", max_length=500)
+
+
+class NewIn(BaseModel):
+    """Whether it may show "New" (Module 8 R2)."""
+
+    allowed: bool
+    note: str = Field(default="", max_length=1000)
 
 
 class SuspendIn(BaseModel):

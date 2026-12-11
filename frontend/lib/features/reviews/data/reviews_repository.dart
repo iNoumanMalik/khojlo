@@ -32,9 +32,16 @@ class ReviewsRepository {
   }
 
   Future<Review> create(int businessId,
-      {required int rating, String comment = '', List<String> photos = const []}) async {
-    final res = await _dio.post('/businesses/$businessId/reviews',
-        data: {'rating': rating, 'comment': comment, 'photos': photos});
+      {required int rating,
+      required bool pledge,
+      String comment = '',
+      List<String> photos = const []}) async {
+    final res = await _dio.post('/businesses/$businessId/reviews', data: {
+      'rating': rating,
+      'comment': comment,
+      'photos': photos,
+      'pledge': pledge, // "Nobody paid me or gave me a discount for this review"
+    });
     return Review.fromJson(res.data as Map<String, dynamic>);
   }
 

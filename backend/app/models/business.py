@@ -130,6 +130,20 @@ class BusinessProfile(Base):
     # Until then, its page says that fake reviews were removed.
     alert_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # ── Module 8 R2: honest "New" (services/business_service.is_new_business) ──
+    # When it opened, if its owner said. Only ever takes "New" away.
+    opened_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # A branch of an existing business: it shows "New branch" instead.
+    is_branch: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Set when an admin, or the record of a deleted listing, took "New" away.
+    new_revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+
+    # Where the pin was when visits started counting; moving far from it starts them over
+    # (check_in_service.pin_moved). Null: it hasn't moved.
+    visits_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    visits_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+
     # denormalized engagement counters kept fresh for fast feed / dashboard reads
     view_count: Mapped[int] = mapped_column(Integer, default=0)
     save_count: Mapped[int] = mapped_column(Integer, default=0)

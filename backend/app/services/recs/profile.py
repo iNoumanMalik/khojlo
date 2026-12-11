@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.activity import EventKind, UserEvent
 from app.models.business import BusinessProfile, Category
 from app.models.chat import Conversation
+from app.models.check_in import CheckIn
 from app.models.engagement import BusinessView, SavedBusiness, SavedList
 from app.models.moderation import BusinessReport
 from app.models.review import Review
@@ -35,6 +36,7 @@ IMPRESSION_WINDOW = timedelta(days=7)
 POINTS: dict[str, tuple[float, float]] = {
     "interest": (0, 3),
     "save": (5, 3),
+    "visit": (5, 3),  # checked in at the shop (Module 8 R2)
     "review_good": (5, 3),
     "review_bad": (-3, -1),
     "chat": (4, 2),
@@ -48,12 +50,13 @@ POINTS: dict[str, tuple[float, float]] = {
 }
 
 # How much each action counts towards "we know this user" (cold start → personal).
-CONFIDENCE_UNITS = {"save": 1, "review_good": 1, "review_bad": 1, "chat": 1, "call": 1,
+CONFIDENCE_UNITS = {"save": 1, "visit": 1, "review_good": 1, "review_bad": 1, "chat": 1, "call": 1,
                     "directions": 1, "share": 1, "dwell": 0.5, "view": 0.25, "search": 0.25}
 CONFIDENT_AT = 10
 
 # Actions strong enough to name in a reason ("Because you saved …"), strongest first.
-ANCHOR_ORDER = ["save", "review_good", "chat", "call", "directions", "share", "dwell", "view"]
+ANCHOR_ORDER = ["save", "review_good", "visit", "chat", "call", "directions", "share", "dwell",
+                "view"]
 
 
 @dataclass
@@ -74,7 +77,7 @@ class TasteProfile:
     interests: set[str] = field(default_factory=set)
     # business → the strongest thing the user did with it (for reasons and co-visitation)
     engaged: dict[int, str] = field(default_factory=dict)
-    # Already theirs: saved, reviewed, messaged or owned. Discovery rows skip these.
+    # Already theirs: saved, reviewed, visited, messaged or owned. Discovery rows skip these.
     yours: set[int] = field(default_factory=set)
     hidden: set[int] = field(default_factory=set)
     fewer: set[str] = field(default_factory=set)
@@ -161,7 +164,7 @@ def build_profile(actions: Iterable[Action], catalogue: Mapping[int, BusinessPro
                 current = p.engaged.get(b.id)
                 if current is None or ANCHOR_ORDER.index(a.kind) < ANCHOR_ORDER.index(current):
                     p.engaged[b.id] = a.kind
-            if a.kind in ("save", "review_good", "review_bad", "chat"):
+            if a.kind in ("save", "review_good", "review_bad", "visit", "chat"):
                 p.yours.add(b.id)
             if a.kind == "save" and (latest_save_at is None
                                      or (as_utc(a.at) or now) > latest_save_at):
@@ -208,6 +211,9 @@ def load_signals(db: Session, user: User, now: datetime,
         select(literal_column("'chat'"), Conversation.business_id, Conversation.created_at,
                none, Conversation.id)
         .where(Conversation.customer_id == user.id),
+        select(literal_column("'visit'"), CheckIn.business_id, CheckIn.created_at, none,
+               CheckIn.id)
+        .where(CheckIn.user_id == user.id, CheckIn.created_at >= since),
         select(literal_column("'view'"), BusinessView.business_id, BusinessView.created_at,
                none, BusinessView.id)
         .where(BusinessView.viewer_id == user.id, BusinessView.created_at >= since),

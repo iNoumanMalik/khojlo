@@ -339,6 +339,14 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
             onChanged: () => setState(() {}),
             error: _priceError,
           ),
+          const SizedBox(height: 24),
+          OpeningFields(
+            openedOn: _draft.openedOn,
+            isBranch: _draft.isBranch,
+            onOpenedOn: (d) => setState(() => _draft.openedOn = d),
+            onBranch: (v) => setState(() => _draft.isBranch = v),
+          ),
+          const SizedBox(height: 12),
         ],
       );
 

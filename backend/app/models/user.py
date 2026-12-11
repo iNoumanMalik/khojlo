@@ -2,9 +2,10 @@ import enum
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, Boolean, DateTime, Enum, ForeignKey, String, text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.database import Base
+from app.core.inbox import inbox_key
 from app.core.privacy import PRIVACY_POLICY_VERSION
 
 
@@ -23,6 +24,9 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    # Set from `email`: which mailbox it reaches. One account each (BR-28), though accounts
+    # from before this may share one.
+    inbox: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
     # null for accounts created via a social provider (e.g. Google) that never set a password.
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
@@ -74,6 +78,11 @@ class User(Base):
         "SavedList", back_populates="user", cascade="all, delete-orphan"
     )
     avatar = relationship("Media", foreign_keys=[avatar_media_id], lazy="joined")
+
+    @validates("email")
+    def _set_inbox(self, _key: str, email: str) -> str:
+        self.inbox = inbox_key(email)
+        return email
 
     @property
     def has_password(self) -> bool:

@@ -22,6 +22,7 @@ import '../../promotions/presentation/widgets/promo_widgets.dart';
 import '../../reviews/presentation/business_reviews_section.dart';
 import '../../reviews/reviews_providers.dart';
 import '../../search/compare_controller.dart';
+import '../../visits/presentation/visit_card.dart';
 import '../data/discovery_repository.dart';
 import '../discovery_providers.dart';
 
@@ -167,7 +168,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
 
   /// Module 8: report the listing. It stays up until an admin decides (BR-13).
   Future<void> _report(BusinessDetail b) async {
-    final result = await showReportBusinessSheet(context, b.name);
+    final result = await showReportBusinessSheet(context, b.name, isNew: b.isNew);
     if (result == null || !mounted) return;
     try {
       await ref.read(discoveryRepositoryProvider).report(b.id, result.$1, note: result.$2);
@@ -296,9 +297,14 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                     children: [
                       Row(
                         children: [
-                          if (b.typeLabel != null)
-                            KhojloBadge(label: b.typeLabel!, tone: BadgeTone.emerald),
-                          const Spacer(),
+                          Expanded(
+                            child: Wrap(spacing: 6, runSpacing: 6, children: [
+                              if (b.typeLabel != null)
+                                KhojloBadge(label: b.typeLabel!, tone: BadgeTone.emerald),
+                              if (b.newLabel.isNotEmpty)
+                                KhojloBadge(label: b.newLabel, tone: BadgeTone.gold),
+                            ]),
+                          ),
                           if (b.isVerified)
                             KhojloBadge(
                                 label: 'Verified', tone: BadgeTone.gold),
@@ -393,6 +399,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                 ],
               ),
             ),
+            VisitCard(business: b),
             const SizedBox(height: 24),
             if (b.heldReason.isNotEmpty)
               _notice('held-notice', Icons.hourglass_top_rounded, AppColors.gold,
@@ -400,6 +407,9 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
             if (b.reviewsRemoved)
               _notice('reviews-removed', Icons.info_outline_rounded, AppColors.inkA(0.5),
                   'We removed reviews on this page that broke our rules.'),
+            if (b.visitorsSay.isNotEmpty)
+              _notice('visitors-say', Icons.where_to_vote_rounded, AppColors.emerald,
+                  b.visitorsSay),
             if (b.activeCampaign != null) _campaignStrip(b),
             if (b.offers.isNotEmpty) _offers(b),
             // The cover is already the hero, so the gallery appears once there's more.
@@ -409,7 +419,7 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 b.description.isEmpty
-                    ? 'A fresh find on Khojlo — one of the newest spots worth your time.'
+                    ? '${b.name} hasn’t written its story yet.'
                     : b.description,
                 style: AppType.sans(
                     size: 14, height: 1.6, color: AppColors.inkA(0.7)),
@@ -426,6 +436,17 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                 ),
               ),
             ],
+            // Module 8 R2 (FR-37): what it says about itself that Khojlo can't check.
+            if (b.ownerClaims.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Text(
+                  'Owner’s claim, not checked by Khojlo: ${b.ownerClaims.join(', ')}',
+                  key: const Key('owner-claims'),
+                  style: AppType.sans(size: 12, height: 1.4, color: AppColors.inkA(0.5))
+                      .copyWith(fontStyle: FontStyle.italic),
+                ),
+              ),
             if (b.services.isNotEmpty) ...[
               _sectionTitle('Services'),
               Padding(

@@ -100,6 +100,7 @@ class BusinessCard {
     this.todayHours,
     this.hasOffer = false,
     this.isNew = false,
+    this.isNewBranch = false,
     this.cover,
     this.categoryLabel,
     this.latitude,
@@ -139,6 +140,9 @@ class BusinessCard {
   /// Joined Khojlo recently (backend `NEW_BUSINESS_DAYS`).
   final bool isNew;
 
+  /// A new branch of an older business: "New branch" instead of "New" (Module 8 R2).
+  final bool isNewBranch;
+
   /// The main photo, shown on every card. null → the tone gradient.
   final Photo? cover;
 
@@ -164,6 +168,9 @@ class BusinessCard {
     final p = GeoPoint(latitude!, longitude!);
     return p.isValid ? p : null;
   }
+
+  /// The badge for a new place, or empty.
+  String get newLabel => isNew ? 'New' : isNewBranch ? 'New branch' : '';
 
   String? get typeLabel => categoryLabel ?? categoryName;
 
@@ -210,6 +217,7 @@ class BusinessCard {
         todayHours: j['today_hours'] as String?,
         hasOffer: j['has_offer'] as bool? ?? false,
         isNew: j['is_new'] as bool? ?? false,
+        isNewBranch: j['is_new_branch'] as bool? ?? false,
         cover: Photo.maybe(j['cover']),
         categoryLabel: j['category_label'] as String?,
         latitude: (j['latitude'] as num?)?.toDouble(),
@@ -412,6 +420,21 @@ class CampaignRef {
       : null;
 }
 
+/// "I'm here": a visit to a business (Module 8 R2, FR-35).
+class CheckIn {
+  const CheckIn({required this.id, this.answered = false});
+  final int id;
+
+  /// They've said whether the page was right.
+  final bool answered;
+
+  factory CheckIn.fromJson(Map<String, dynamic> j) =>
+      CheckIn(id: j['id'] as int, answered: j['answered'] as bool? ?? false);
+
+  static CheckIn? maybe(Object? j) =>
+      j is Map<String, dynamic> ? CheckIn.fromJson(j) : null;
+}
+
 class BusinessDetail extends BusinessCard {
   const BusinessDetail({
     required super.id,
@@ -433,6 +456,7 @@ class BusinessDetail extends BusinessCard {
     super.todayHours,
     super.hasOffer,
     super.isNew,
+    super.isNewBranch,
     super.cover,
     super.categoryLabel,
     super.latitude,
@@ -452,9 +476,23 @@ class BusinessDetail extends BusinessCard {
     this.isOwner = false,
     this.reviewsRemoved = false,
     this.heldReason = '',
+    this.confirmedByVisitors = const [],
+    this.lastConfirmedOpen,
+    this.myCheckIn,
+    this.openedOn,
+    this.isBranch = false,
+    this.ownerClaims = const [],
   });
 
   final String description;
+
+  // ── Module 8 R2: honest listings ──
+  /// When it opened, if its owner said.
+  final DateTime? openedOn;
+  final bool isBranch;
+
+  /// "Halal certified": what the listing says about itself that Khojlo hasn't checked.
+  final List<String> ownerClaims;
 
   /// The owner's short public notes (delivery, payments, packages). Kai reads them too.
   final String kaiNotes;
@@ -481,6 +519,29 @@ class BusinessDetail extends BusinessCard {
   /// Why the listing is on hold, for its owner only; empty when it isn't.
   final String heldReason;
 
+  /// Module 8 R2: what people who checked in here say is right: "hours", "prices",
+  /// "location".
+  final List<String> confirmedByVisitors;
+  final DateTime? lastConfirmedOpen;
+
+  /// The viewer's own check-in today, if they made one.
+  final CheckIn? myCheckIn;
+
+  /// "Visitors confirmed the hours and prices · open on 12 Dec", or empty.
+  String get visitorsSay {
+    final names = [
+      for (final d in confirmedByVisitors)
+        switch (d) { 'hours' => 'opening hours', 'location' => 'place on the map', _ => d }
+    ];
+    final what = names.length < 2
+        ? names.join()
+        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    return [
+      if (what.isNotEmpty) 'Confirmed by visitors: $what.',
+      if (lastConfirmedOpen != null) 'Last confirmed open on ${shortDate(lastConfirmedOpen!)}.',
+    ].join(' ');
+  }
+
   factory BusinessDetail.fromJson(Map<String, dynamic> j) {
     final card = BusinessCard.fromJson(j);
     return BusinessDetail(
@@ -503,6 +564,7 @@ class BusinessDetail extends BusinessCard {
       todayHours: card.todayHours,
       hasOffer: card.hasOffer,
       isNew: card.isNew,
+      isNewBranch: card.isNewBranch,
       cover: card.cover,
       categoryLabel: card.categoryLabel,
       latitude: card.latitude,
@@ -530,6 +592,12 @@ class BusinessDetail extends BusinessCard {
       isOwner: j['is_owner'] as bool? ?? false,
       reviewsRemoved: j['reviews_removed'] as bool? ?? false,
       heldReason: j['held_reason'] as String? ?? '',
+      confirmedByVisitors: (j['confirmed_by_visitors'] as List?)?.cast<String>() ?? const [],
+      lastConfirmedOpen: DateTime.tryParse(j['last_confirmed_open'] as String? ?? ''),
+      myCheckIn: CheckIn.maybe(j['my_check_in']),
+      openedOn: DateTime.tryParse(j['opened_on'] as String? ?? ''),
+      isBranch: j['is_branch'] as bool? ?? false,
+      ownerClaims: (j['owner_claims'] as List?)?.cast<String>() ?? const [],
       hours: (j['hours'] as List?)
               ?.map((e) => OpeningHours.fromJson(e as Map<String, dynamic>))
               .toList() ??

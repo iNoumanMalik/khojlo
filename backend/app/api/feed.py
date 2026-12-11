@@ -15,10 +15,11 @@ from app.api.promotions import feed_banners
 from app.schemas.business import BusinessCard, CategoryOut
 from app.schemas.feed import FeedResponse, FeedSection, WhyFactor, WhyResponse
 from app.services import promotion_service as ps
-from app.services.business_service import card_load_options, to_card
+from app.services.business_service import card_load_options, is_new_business, to_card
 from app.services.hours import to_local
 from app.services.recs import feed as recs
 from app.services.recs.events import hidden_businesses, record_impressions_later
+from app.services.recs.profile import as_utc
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
@@ -37,8 +38,7 @@ def _greeting(user: User | None, businesses, now: datetime) -> tuple[str, str]:
 
     week_ago = now - NEW_THIS_WEEK
     new = sum(1 for b in businesses
-              if b.created_at and (b.created_at if b.created_at.tzinfo
-                                   else b.created_at.replace(tzinfo=timezone.utc)) >= week_ago)
+              if is_new_business(b, now) and as_utc(b.created_at) >= week_ago)
     if new == 1:
         headline = "1 hidden gem\nopened this week"
     elif new > 1:

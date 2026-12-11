@@ -99,6 +99,7 @@ class Review {
     this.reported = false,
     this.isVisible = true,
     this.underReview = false,
+    this.visited = false,
   });
 
   final int id;
@@ -122,6 +123,9 @@ class Review {
 
   /// Hidden while Khojlo's team checks it (BR-26); only its author still sees it.
   final bool underReview;
+
+  /// The writer had checked in at the shop not long before (FR-35).
+  final bool visited;
 
   bool get isEdited => updatedAt != null;
 
@@ -147,6 +151,7 @@ class Review {
         reported: reported ?? this.reported,
         isVisible: isVisible,
         underReview: underReview,
+        visited: visited,
       );
 
   factory Review.fromJson(Map<String, dynamic> j) => Review(
@@ -167,6 +172,7 @@ class Review {
         reported: j['reported'] as bool? ?? false,
         isVisible: j['is_visible'] as bool? ?? true,
         underReview: j['under_review'] as bool? ?? false,
+        visited: j['visited'] as bool? ?? false,
       );
 }
 
@@ -176,6 +182,7 @@ class ReviewSummary {
     required this.count,
     required this.distribution,
     this.withPhotos = 0,
+    this.visited = 0,
     this.unreplied,
     this.plainAverage,
   });
@@ -193,6 +200,9 @@ class ReviewSummary {
   final Map<int, int> distribution;
   final int withPhotos;
 
+  /// How many are by people who checked in at the shop.
+  final int visited;
+
   /// Owners only: reviews still waiting for a reply.
   final int? unreplied;
 
@@ -209,6 +219,7 @@ class ReviewSummary {
             int.parse(e.key): e.value as int,
         },
         withPhotos: j['with_photos'] as int? ?? 0,
+        visited: j['visited'] as int? ?? 0,
         unreplied: j['unreplied'] as int?,
         plainAverage: (j['plain_average'] as num?)?.toDouble(),
       );
@@ -221,6 +232,8 @@ class ReviewPage {
     required this.total,
     this.mine,
     this.canReview = false,
+    this.reviewWait,
+    this.verifyEmail = false,
     this.isOwner = false,
   });
 
@@ -231,6 +244,12 @@ class ReviewPage {
   final int total;
   final Review? mine;
   final bool canReview;
+
+  /// Why a customer can't write a review yet, e.g. a brand-new account (BR-28).
+  final String? reviewWait;
+
+  /// Verifying their email is what it's waiting for.
+  final bool verifyEmail;
   final bool isOwner;
 
   factory ReviewPage.fromJson(Map<String, dynamic> j) => ReviewPage(
@@ -241,6 +260,8 @@ class ReviewPage {
         total: j['total'] as int? ?? 0,
         mine: j['mine'] == null ? null : Review.fromJson(j['mine'] as Map<String, dynamic>),
         canReview: j['can_review'] as bool? ?? false,
+        reviewWait: j['review_wait'] as String?,
+        verifyEmail: j['verify_email'] as bool? ?? false,
         isOwner: j['is_owner'] as bool? ?? false,
       );
 }

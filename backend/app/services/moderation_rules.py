@@ -6,7 +6,8 @@ duplicate listings, the same message sent to many businesses). A match raises a
 `ModerationFlag` for an admin, and editing the content so it no longer matches clears it.
 
 A flag by itself hides nothing (BR-18). The exceptions (BR-26) are `HIDE_RULES` (hate and
-leaked personal details) and `HOLD_RULES` (a brand look-alike): `hold_service.py` takes
+leaked personal details) and `HOLD_RULES` (also a brand look-alike, or a listing like one
+that was suspended): `hold_service.py` takes
 that content down until an admin decides.
 
 Private chat text is never scanned (SEC-5). Chat is only checked for mass messaging, and
@@ -30,13 +31,15 @@ from functools import wraps
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.business import BusinessProfile, DealType, Offer
 from app.models.campaign import Campaign
 from app.models.chat import Message
 from app.models.moderation import FlagLabel, FlagStatus, FlagTarget, ModerationFlag
 from app.models.review import Review
+from app.models.tombstone import TombstoneReason
 from app.models.user import User
-from app.services import brands
+from app.services import brands, tombstone_service
 from app.services import text_normalize as tn
 
 log = logging.getLogger("uvicorn.error")
@@ -234,6 +237,15 @@ THREAT = re.compile(tn.clean(
     r"(?:one|1|bad)\W{0,2}(?:stars?|reviews?)\b"
     r"|\breview\s+(?:hata|mita|delete)\w*[^.\n]{0,15}\b(?:warna|nahi\s+to)\b|\btumhare\s+ghar\s+a+\w*|\bter[iy]\s+a+u?ka+t\b"
     r"|ریویو\s+ہٹا\w*\s+ورنہ|ورنہ\s+پچھتا\w*|اوقات\s+نہیں"), re.IGNORECASE)
+# A customer who has known a "New" place for years. "For years" about anything else is fine:
+# it only asks an admin to look.
+LONG_AGO = re.compile(tn.clean(
+    r"\b(?:for|since|over)\s+(?:so\s+|the\s+)?(?:many\s+|several\s+|last\s+|past\s+|\d+\+?\s+"
+    r"|two\s+|three\s+|four\s+|five\s+|ten\s+)*(?:years|decades|ages)\b"
+    r"|\byears\s+ago\b|\bsince\s+(?:my\s+|our\s+)?(?:childhood|school|college|university)\b"
+    r"|\bsince\s+(?:19\d\d|20[01]\d)\b|\b(?:saa?lo?n?|saalon|barson|arsay?|muddat)\s+se\b"
+    r"|\b(?:kai|kayi|\d+)\s+saa?l\b|\bbach?pan\s+se\b|\bpurana\s+customer\b"
+    r"|سالوں\s+سے|برسوں\s+سے|بچپن\s+سے|عرصے\s+سے|کئی\s+سال"), re.IGNORECASE)
 # Account numbers in public text: an IBAN, a Raast ID or a bank account.
 ACCOUNT = re.compile(
     r"\bPK\s?\d{2}\s?[A-Z]{4}(?:\s?\d){16}\b|\braast\s+id\b|"
@@ -288,7 +300,9 @@ REVIEW_ONLY_RULES = ("link_in_review", "phone_in_review", "whatsapp_in_review",
 # Hidden at once, until an admin decides (BR-26).
 HIDE_RULES = ("hate_speech", "doxxing")
 # Keep a listing off Khojlo until an admin decides (BR-26).
-HOLD_RULES = ("brand_lookalike", *HIDE_RULES)
+HOLD_RULES = ("brand_lookalike", "removed_before", *HIDE_RULES)
+# Only about "New": they don't cost a business its badge or its reach.
+HINT_RULES = ("not_new", "date_changed")
 TEXT_RULES = (*REVIEW_ONLY_RULES, *HIDE_RULES, "advance_payment", "prize_scam",
               "vulgar_language", "adult_services", "prohibited_items", "black_magic",
               "false_cure", "visa_job_fee", "counterfeit", "paid_reviews", "posing_as_khojlo",
@@ -473,9 +487,25 @@ def check_review(db: Session, review: Review, *, now: datetime | None = None
         rules_checked=TEXT_RULES, business_id=review.business_id, user_id=review.user_id,
         now=now,
     )
+    opened += _check_not_new(db, review, now)
     if review.rating == 5:
         opened += _check_review_burst(db, review.business, now)
     return opened
+
+
+def _check_not_new(db: Session, review: Review, now: datetime) -> list[ModerationFlag]:
+    """A review of a "New" place that has known it for years. The flag is on the listing:
+    there's nothing wrong with the review."""
+    from app.services.business_service import is_new_business  # avoid an import cycle
+
+    b = review.business
+    if not is_new_business(b, now) or not (found := _Views(review.comment).find(LONG_AGO)):
+        return []
+    hit = Hit("not_new", FlagLabel.false_claim,
+              "Marked New, but a review says it has been open for years", found[1])
+    # Editing the listing doesn't clear it.
+    return sync_flags(db, target_type=FlagTarget.business, target_id=b.id, hits=[hit],
+                      rules_checked=[], business_id=b.id, user_id=b.owner_id, now=now)
 
 
 def _check_review_burst(db: Session, business: BusinessProfile, now: datetime
@@ -518,13 +548,102 @@ def business_text(b: BusinessProfile) -> str:
 @never_fail
 def check_business(db: Session, b: BusinessProfile, *, now: datetime | None = None
                    ) -> list[ModerationFlag]:
-    hits = scan_text(business_text(b)) + _duplicates(db, b) + _brand_lookalike(b)
-    return sync_flags(
+    now = now or _now()
+    hits = (scan_text(business_text(b)) + _duplicates(db, b) + _brand_lookalike(b)
+            + _removed_before(db, b, now) + _own_copy(db, b, now))
+    # REVOKING_RULES and "twin_listing" aren't among the rules checked, so an edit can't
+    # clear them.
+    opened = sync_flags(
         db, target_type=FlagTarget.business, target_id=b.id, hits=hits,
         rules_checked=(*TEXT_RULES, "duplicate_phone", "duplicate_listing",
                        "brand_lookalike"),
         business_id=b.id, user_id=b.owner_id, now=now,
     )
+    _take_new_away(b, opened, now)
+    return opened
+
+
+# Opening one of these takes "New" away at once; dismissing it gives it back.
+REVOKING_RULES = ("removed_before", "reported_before", "listed_before", "own_copy",
+                  "date_changed")
+
+
+def _take_new_away(b: BusinessProfile, opened: list[ModerationFlag], now: datetime) -> None:
+    # Once, so it stays given back if an admin gives it back.
+    if any(f.rule in REVOKING_RULES for f in opened) and b.new_revoked_at is None:
+        b.new_revoked_at = now
+
+
+def _removed_before(db: Session, b: BusinessProfile, now: datetime) -> list[Hit]:
+    """It looks like a listing that was suspended (held, BR-26) or deleted (not New)."""
+    found = tombstone_service.match(db, b, now=now)
+    if found is None:
+        return []
+    old = found.stone
+    day = f"{_aware(old.created_at):%d %b %Y}"
+    excerpt = f"{b.name} · {b.phone or 'no phone'}"
+    if found.how == "twin":
+        return [Hit("twin_listing", FlagLabel.relisted,
+                    f"Looks like “{old.name}”, by the same owner, suspended on {day}", excerpt)]
+    if found.how == "owner":
+        # Not about the name or phone, so an admin who clears it isn't asked again.
+        return [Hit("removed_before", FlagLabel.relisted,
+                    f"Its owner also had “{old.name}”, suspended on {day}",
+                    f"Same owner as “{old.name}”")]
+    if old.reason == TombstoneReason.suspended:
+        return [Hit("removed_before", FlagLabel.relisted,
+                    f"Looks like “{old.name}”, which was suspended on {day}", excerpt)]
+    if old.reports:
+        count = f"{old.reports} report{'s' if old.reports != 1 else ''}"
+        return [Hit("reported_before", FlagLabel.relisted,
+                    f"Looks like “{old.name}”, deleted on {day} with {count} waiting "
+                    f"({old.report_reason.replace('_', ' ')})", excerpt)]
+    count = old.review_count
+    rating = (f"rated {old.rating:.1f}★ from {count} review{'s' if count != 1 else ''}"
+              if count else "with no reviews")
+    return [Hit("listed_before", FlagLabel.relisted,
+                f"Looks like “{old.name}”, deleted on {day}, {rating}", excerpt)]
+
+
+def _own_copy(db: Session, b: BusinessProfile, now: datetime) -> list[Hit]:
+    """A newer listing of a place its owner already has here. One somewhere else is a
+    branch; one in the same place is a second copy, which would start again as New."""
+    from app.services.business_service import distance_km  # avoids an import cycle
+
+    if now - _aware(b.created_at) > timedelta(days=settings.NEW_BUSINESS_DAYS):
+        return []
+    phone = _digits(b.phone)
+    for other in db.scalars(select(BusinessProfile).where(
+            BusinessProfile.owner_id == b.owner_id, BusinessProfile.id != b.id)
+            .order_by(BusinessProfile.id)):
+        if (_aware(other.created_at), other.id) > (_aware(b.created_at), b.id):
+            continue
+        named = tombstone_service.similar(b.name, other.name)
+        pinned = None not in (b.latitude, b.longitude, other.latitude, other.longitude)
+        near = pinned and distance_km(b.latitude, b.longitude, other.latitude,
+                                      other.longitude) <= tombstone_service.NEAR_KM
+        same_phone = len(phone) == 10 and _digits(other.phone) == phone
+        if (named and (near or not pinned)) or (same_phone and near):
+            return [Hit("own_copy", FlagLabel.duplicate,
+                        f"Looks like a second copy of “{other.name}”, by the same owner",
+                        f"Copy of “{other.name}”")]
+        if named:
+            b.is_branch = True
+    return []
+
+
+def check_dates(db: Session, b: BusinessProfile, was: str, *, now: datetime | None = None
+                ) -> list[ModerationFlag]:
+    """The owner took back what made it not New ("opened on 5 Mar 2019"): an admin decides
+    which is true."""
+    now = now or _now()
+    opened = sync_flags(
+        db, target_type=FlagTarget.business, target_id=b.id, rules_checked=[],
+        hits=[Hit("date_changed", FlagLabel.false_claim,
+                  f"Its owner first said it {was}, then changed that", was)],
+        business_id=b.id, user_id=b.owner_id, now=now)
+    _take_new_away(b, opened, now)
+    return opened
 
 
 def _brand_lookalike(b: BusinessProfile) -> list[Hit]:

@@ -69,7 +69,7 @@ def decide(client, admin, flag_id, decision):
 
 def review(client, headers, business_id, comment, rating=1) -> dict:
     r = client.post(f"{P}/businesses/{business_id}/reviews", headers=headers,
-                    json={"rating": rating, "comment": comment})
+                    json={"pledge": True, "rating": rating, "comment": comment})
     assert r.status_code == 201, r.text
     return r.json()
 

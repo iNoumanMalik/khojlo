@@ -8,10 +8,10 @@ biggest contribution names the reason on the card. Weights are set by hand on pu
 have too little real activity to learn them, and hand-set weights can be defended one by one.
 
 `fresh` was 0.15 in the plan. The offline eval (`python -m evals.recs.run`) showed that this
-filled 77% of the top 10 with new places and ranked held-out saves worse than the old
-interests row. At 0.07 (the 0.08 moved to `match`) the scorer beats the old row and new
-places still fill about 59% of the top 10, twice the 30% target; exploration slots and the
-cold-start shift keep new places visible even for users we know well.
+filled most of the top 10 with new places and found fewer held-out saves than the old
+interests row. At 0.07 (the 0.08 moved to `match`) the scorer finds more than the old row and
+new places still fill about 46% of the top 10, above the 30% target; exploration slots and
+the cold-start shift keep new places visible even for users we know well.
 
 `time` (M4) is how well the kind of place suits the hour (`daypart.py`: cafés in the morning,
 restaurants at dinner), only while it is open. Its 0.04 came from `trending`, which the
@@ -30,7 +30,12 @@ from app.core import ttl_cache
 from app.core.config import settings
 from app.models.business import BusinessProfile
 from app.models.engagement import BusinessView, SavedBusiness
-from app.services.business_service import campaign_ref, has_active_offer, haversine_km
+from app.services.business_service import (
+    campaign_ref,
+    has_active_offer,
+    haversine_km,
+    is_new_business,
+)
 from app.services.hours import is_open_now
 from app.services.recs import daypart
 from app.services.recs.covisit import Similarity
@@ -148,15 +153,15 @@ def trust_factor(b: BusinessProfile, ctx: Context) -> float:
     """1.0 if the listing may have the "new" boost and the spotlight, else 0.0.
 
     It needs the Verified badge and enough business trust (Module 8, BR-25); one report
-    from a rival isn't enough to lose it. The one place where the coming opening-date and
-    branch rules ("old brands claiming New") plug in.
+    from a rival isn't enough to lose it. Whether a place is New at all is decided by
+    `business_service.is_new_business` (opening date, branch), which `fresh` asks.
     """
     return 1.0 if reach(b, ctx.trust.get(b.id, 1.0)) else 0.0
 
 
 def fresh(b: BusinessProfile, now: datetime) -> float:
     created = as_utc(b.created_at)
-    if created is None:
+    if created is None or not is_new_business(b, now):
         return 0.0
     age = (now - created).total_seconds() / 86400
     if age <= FRESH_FULL_DAYS:

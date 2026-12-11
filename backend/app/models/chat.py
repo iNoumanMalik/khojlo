@@ -92,6 +92,7 @@ class Message(Base):
 class ConversationReportReason(str, enum.Enum):
     spam = "spam"
     harassment = "harassment"
+    review_threat = "review_threat"  # threatened a bad review
     scam = "scam"
     other = "other"
 

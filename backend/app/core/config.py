@@ -67,6 +67,20 @@ class Settings(BaseSettings):
     # Upper bound for the distance filter.
     SEARCH_MAX_RADIUS_KM: float = 50.0
 
+    # ── Reviews (Module 8 R2, BR-28) ──
+    # An account must be this old to write a review, and may write this many in 24 hours.
+    # 0 switches a limit off, e.g. to show "sign up, then review" in a live demo.
+    REVIEW_MIN_ACCOUNT_HOURS: int = 24
+    REVIEW_DAILY_LIMIT: int = 5
+    # Only an account whose email is verified (or that signed in with Google) may write one.
+    REVIEW_NEEDS_VERIFIED_EMAIL: bool = True
+    # One account for each mailbox, so "ali+2@gmail.com" can't be a second one.
+    ONE_ACCOUNT_PER_MAILBOX: bool = True
+
+    # ── Trust and safety (Module 8 R2, SEC-13) ──
+    # Keys the hashes of phone numbers kept after a listing is removed. SECRET_KEY when empty.
+    TRUST_HASH_KEY: str | None = None
+
     # ── Maps & location (Module 6) ──
     # Address lookup provider: "osm" (default, free: Photon search + Nominatim reverse,
     # OpenStreetMap data) or "google" (needs GOOGLE_MAPS_SERVER_KEY).

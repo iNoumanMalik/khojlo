@@ -114,9 +114,9 @@ def test_deleting_a_customer_removes_their_data_and_fixes_counters(client):
     # a device, a search.
     avatar = upload(client, ali_token, jpeg()).json()["key"]
     assert client.patch(f"{P}/users/me", headers=ali, json={"avatar": avatar}).status_code == 200
-    client.post(f"{P}/businesses/{business_id}/reviews", headers=ali, json={"rating": 5})
+    client.post(f"{P}/businesses/{business_id}/reviews", headers=ali, json={"pledge": True, "rating": 5})
     bobs = client.post(f"{P}/businesses/{business_id}/reviews", headers=bob,
-                       json={"rating": 3}).json()
+                       json={"pledge": True, "rating": 3}).json()
     assert client.put(f"{P}/reviews/{bobs['id']}/helpful",
                       headers=ali).json()["helpful_count"] == 1
     client.post(f"{P}/businesses/{business_id}/save", headers=ali, json={})
@@ -157,7 +157,7 @@ def test_deleting_an_owner_removes_their_businesses(client):
     business_id = client.post(f"{P}/businesses", headers=owner, json={"name": "Forno"}).json()["id"]
     ali = make_user(client, "ali@khojlo.app")
     send(client, ali, open_chat(client, ali, business_id)["id"])
-    client.post(f"{P}/businesses/{business_id}/reviews", headers=ali, json={"rating": 4})
+    client.post(f"{P}/businesses/{business_id}/reviews", headers=ali, json={"pledge": True, "rating": 4})
 
     assert delete_me(client, owner).status_code == 204
     assert count(BusinessProfile) == 0

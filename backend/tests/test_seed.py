@@ -5,11 +5,12 @@ from app.core.security import hash_password
 from app.db import seed as seed_module
 from app.models.activity import UserEvent
 from app.models.business import BusinessProfile, Category, OpeningHours, Service
+from app.models.check_in import CheckIn
 from app.models.engagement import SavedList
 from app.models.review import Review
 from app.models.search import SearchQuery
 from app.models.user import User, UserRole
-from tests.conftest import TestingSessionLocal, login
+from tests.conftest import TestingSessionLocal, auth, login
 from tests.factories import FROZEN_NOW
 
 CATALOGUE = {spec["name"]: spec for spec in seed_module.BUSINESSES}
@@ -37,17 +38,34 @@ def test_seed_fills_an_empty_database():
     db.close()
 
 
+def test_seed_adds_visits_that_show_on_the_pages(client):
+    db = TestingSessionLocal()
+    report = seed_module.seed(db)
+    assert count(db, CheckIn) == report.visits_added > 0
+    assert count(db, Review, Review.visited) == report.visits_added
+    ids = dict(db.execute(select(BusinessProfile.name, BusinessProfile.id)).all())
+    db.close()
+
+    headers = auth(login(client, seed_module.CUSTOMER_EMAIL))
+    page = client.get(f"/api/v1/businesses/{ids['The Reading Room']}", headers=headers).json()
+    assert "hours" in page["confirmed_by_visitors"]
+    assert page["last_confirmed_open"]
+    reviews = client.get(f"/api/v1/businesses/{ids['The Reading Room']}/reviews",
+                         headers=headers).json()
+    assert reviews["summary"]["visited"] == 3
+
+
 def test_seed_twice_changes_nothing():
     db = TestingSessionLocal()
     seed_module.seed(db, now=FROZEN_NOW)
     before = {m: count(db, m) for m in (BusinessProfile, Service, OpeningHours, Review,
-                                          SavedList, SearchQuery, User, Category, UserEvent)}
+                                          SavedList, SearchQuery, User, Category, UserEvent, CheckIn)}
     report = seed_module.seed(db, now=FROZEN_NOW)
 
     assert report.businesses_added == 0
     assert report.businesses_refreshed == len(seed_module.BUSINESSES)
     assert (report.offers_added, report.reviews_added, report.searches_added,
-            report.activity_added) == (0, 0, 0, 0)
+            report.activity_added, report.visits_added) == (0, 0, 0, 0, 0)
     assert {m: count(db, m) for m in before} == before
     db.close()
 

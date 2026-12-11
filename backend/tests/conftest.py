@@ -1,8 +1,11 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core import ttl_cache
 from app.core.config import settings
@@ -12,19 +15,33 @@ from app.main import app
 
 # The startup schema check would connect to the real DATABASE_URL; tests use SQLite below.
 settings.SCHEMA_CHECK_ON_STARTUP = False
+# Test accounts are seconds old. The tests of these limits switch them back on.
+settings.REVIEW_MIN_ACCOUNT_HOURS = settings.REVIEW_DAILY_LIMIT = 0
+settings.REVIEW_NEEDS_VERIFIED_EMAIL = False
+# Whatever a developer's own .env says.
+settings.ONE_ACCOUNT_PER_MAILBOX = True
 
-# Isolated in-memory SQLite for fast, dependency-free tests.
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# In-memory SQLite by default: fast, and nothing to install. Set TEST_DATABASE_URL to run on
+# PostgreSQL, which refuses some queries SQLite accepts. Every table in it is dropped, so it
+# must be a throwaway database on this computer whose name ends in "_test".
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+if TEST_DATABASE_URL:
+    _url = make_url(TEST_DATABASE_URL)
+    if _url.host not in ("localhost", "127.0.0.1") or not (_url.database or "").endswith("_test"):
+        raise RuntimeError("TEST_DATABASE_URL must be a local database named like khojlo_r2_test")
+    engine = create_engine(_url, poolclass=NullPool,
+                           connect_args={"options": "-c lock_timeout=10000"})
+else:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 
-
-@event.listens_for(engine, "connect")
-def _sqlite_foreign_keys(dbapi_connection, _):
-    """Enforce foreign keys (and their ON DELETE rules) like PostgreSQL does."""
-    dbapi_connection.execute("PRAGMA foreign_keys=ON")
+    @event.listens_for(engine, "connect")
+    def _sqlite_foreign_keys(dbapi_connection, _):
+        """Enforce foreign keys (and their ON DELETE rules) like PostgreSQL does."""
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -34,6 +51,10 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 def _schema():
     Base.metadata.create_all(bind=engine)
     yield
+    if TEST_DATABASE_URL:  # a test that left a session open would lock the tables
+        with engine.connect() as db:
+            db.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                            "WHERE datname = current_database() AND pid <> pg_backend_pid()"))
     Base.metadata.drop_all(bind=engine)
 
 

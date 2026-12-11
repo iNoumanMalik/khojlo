@@ -1,7 +1,8 @@
 # Module 8 at 100%: Trust and Safety — Plan
 
 Status: **R1 built** (10 Dec 2026): the 13 features for the FYP presentation on **15 Dec 2026**, listed in
-[Built: R1](#built-r1-10-dec-2026) at the end. The rest of this plan (R2) is not built yet.
+[Built: R1](#built-r1-10-dec-2026) at the end. The rest is R2: its plan and what
+has been built are in [module8_r2_plan.md](module8_r2_plan.md).
 
 This is Tier 3 of [module8_admin_moderation_plan.md](module8_admin_moderation_plan.md), the 60% record (admin panel,
 reports, rule-based flags, enforcement, audit log, automatic verification, Community Guidelines). It settles

@@ -7,9 +7,11 @@ import '../../../core/models/review.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/presentation/email_verification_sheet.dart';
 import '../reviews_providers.dart';
 import 'review_flows.dart';
 import 'review_sheets.dart';
+import 'widgets/review_wait_note.dart';
 import 'widgets/rating_summary.dart';
 import 'widgets/review_card.dart';
 
@@ -129,6 +131,18 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                       icon: Icons.rate_review_outlined,
                       onTap: () => openWriteReview(context,
                           businessId: widget.businessId, businessName: _name),
+                    )
+                  else if (state.reviewWait != null)
+                    ReviewWaitNote(
+                      state.reviewWait!,
+                      onVerifyEmail: state.verifyEmail
+                          ? () async {
+                              await showEmailVerificationSheet(context);
+                              if (!mounted) return;
+                              ref.invalidate(reviewPreviewProvider(widget.businessId));
+                              await _controller.load();
+                            }
+                          : null,
                     ),
                   if (state.mine != null) ...[
                     const SizedBox(height: 18),

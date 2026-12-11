@@ -1,12 +1,14 @@
 """Module 5 — rating recalculation, ranking score and review presentation."""
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import Select, and_, case, exists, func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.business import BusinessProfile
 from app.models.review import Review, ReviewPhoto
 from app.models.user import User
@@ -29,6 +31,7 @@ TRUST_NEEDED = 10.0
 # so one 5★ review doesn't outrank 4.8★ from 200.
 PRIOR_MEAN = 3.5
 PRIOR_WEIGHT = 3
+VISITED = 1.5  # a review by someone who checked in at the shop counts this much more (FR-35)
 MIN_CATEGORY_REVIEWS = 5  # fewer than this in the category: all of Khojlo's average instead
 
 
@@ -77,14 +80,16 @@ def refresh_rating(db: Session, business: BusinessProfile, *, now: datetime | No
     from app.services.trust_service import account_trust  # avoids an import cycle
 
     db.flush()
-    rows = db.execute(select(Review.rating, Review.user_id).where(_active(business.id))).all()
+    rows = db.execute(select(Review.rating, Review.user_id, Review.visited)
+                      .where(_active(business.id))).all()
     business.review_count = len(rows)
     if not rows:
         business.rating = 0.0
         return
-    trust = account_trust(db, {user_id for _, user_id in rows}, now)
+    trust = account_trust(db, {user_id for _, user_id, _ in rows}, now)
     business.rating = round(weighted_rating(
-        [(stars, trust.get(user_id, 0.0)) for stars, user_id in rows],
+        [(stars, trust.get(user_id, 0.0) * (VISITED if visited else 1.0))
+         for stars, user_id, visited in rows],
         category_average(db, business)), 2)
 
 
@@ -104,13 +109,44 @@ def ranking_score(rating: float | None, count: int | None) -> float:
     return (PRIOR_WEIGHT * PRIOR_MEAN + (rating or 0) * n) / (PRIOR_WEIGHT + n)
 
 
+def needs_email(user: User) -> bool:
+    """Whether they must verify their email before writing a review (BR-28)."""
+    return (settings.REVIEW_NEEDS_VERIFIED_EMAIL and not user.is_verified
+            and user.google_id is None)
+
+
+def must_wait(db: Session, user: User, *, now: datetime | None = None) -> str | None:
+    """Why this account can't write a review yet, or None (BR-28). A verified
+    email, a few hours' wait and a daily limit make it slow to post fakes from many new
+    accounts."""
+    from app.services.moderation_service import aware, now_utc  # avoids an import cycle
+
+    if needs_email(user):
+        return "Please verify your email before you write a review."
+    now = now or now_utc()
+    hours = settings.REVIEW_MIN_ACCOUNT_HOURS
+    age = now - (aware(user.created_at) or now)
+    if hours and age < timedelta(hours=hours):
+        left = max(1, math.ceil((timedelta(hours=hours) - age) / timedelta(hours=1)))
+        return (f"New accounts can write reviews after {hours} hours. "
+                f"Please come back in about {left} hour{'s' if left != 1 else ''}.")
+    limit = settings.REVIEW_DAILY_LIMIT
+    # Deleted ones count too, so deleting doesn't make room for more.
+    if limit and (db.scalar(select(func.count(Review.id)).where(
+            Review.user_id == user.id, Review.created_at > now - timedelta(days=1))) or 0) >= limit:
+        return (f"You can write up to {limit} review{'s' if limit != 1 else ''} a day. "
+                "Please come back tomorrow.")
+    return None
+
+
 def summary(db: Session, business_id: int, *, for_owner: bool = False) -> ReviewSummary:
     rows = db.execute(
-        select(Review.rating, func.count(Review.id)).where(_active(business_id))
-        .group_by(Review.rating)
+        select(Review.rating, func.count(Review.id),
+               func.sum(case((Review.visited.is_(True), 1), else_=0)))
+        .where(_active(business_id)).group_by(Review.rating)
     ).all()
     distribution = {stars: 0 for stars in range(1, 6)}
-    for stars, n in rows:
+    for stars, n, _ in rows:
         distribution[stars] = n
     count = sum(distribution.values())
     average = sum(s * n for s, n in distribution.items()) / count if count else 0.0
@@ -131,6 +167,7 @@ def summary(db: Session, business_id: int, *, for_owner: bool = False) -> Review
         count=count,
         distribution=distribution,
         with_photos=with_photos or 0,
+        visited=sum(v or 0 for _, _, v in rows),
         unreplied=unreplied,
     )
 
@@ -193,6 +230,7 @@ def to_out(
         author=author_out(review.author),
         created_at=review.created_at,
         updated_at=review.updated_at,
+        visited=review.visited,
         helpful_count=review.helpful_count,
         owner_reply=reply,
         is_mine=viewer_id is not None and review.user_id == viewer_id,

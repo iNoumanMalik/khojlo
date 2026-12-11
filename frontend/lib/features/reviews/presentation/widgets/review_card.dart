@@ -91,6 +91,10 @@ class ReviewCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (r.visited) ...[
+                      const SizedBox(height: 4),
+                      const _VisitedBadge(),
+                    ],
                   ],
                 ),
               ),
@@ -244,6 +248,28 @@ class _VerifiedBadge extends StatelessWidget {
                 style: AppType.mono(size: 9, weight: FontWeight.w600, color: AppColors.emerald)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The writer checked in at the shop with "I'm here" before reviewing it (FR-35).
+class _VisitedBadge extends StatelessWidget {
+  const _VisitedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'This reviewer checked in at the shop',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.where_to_vote_rounded, size: 13, color: AppColors.gold),
+          const SizedBox(width: 3),
+          Text('Visited',
+              style: AppType.sans(
+                  size: 11, weight: FontWeight.w700, color: const Color(0xFF8A5B15))),
+        ],
       ),
     );
   }

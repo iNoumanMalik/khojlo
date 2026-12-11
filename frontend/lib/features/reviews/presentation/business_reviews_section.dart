@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/presentation/email_verification_sheet.dart';
 import '../reviews_providers.dart';
 import 'review_flows.dart';
 import 'widgets/rating_summary.dart';
 import 'widgets/review_card.dart';
+import 'widgets/review_wait_note.dart';
 
 /// The route to a business's full reviews list.
 String reviewsRoute(int businessId, String businessName) =>
@@ -106,6 +108,16 @@ class BusinessReviewsSection extends ConsumerWidget {
                 tone: ButtonTone.emerald,
                 onTap: () =>
                     openWriteReview(context, businessId: businessId, businessName: businessName),
+              )
+            else if (page.reviewWait != null)
+              ReviewWaitNote(
+                page.reviewWait!,
+                onVerifyEmail: page.verifyEmail
+                    ? () async {
+                        await showEmailVerificationSheet(context);
+                        if (context.mounted) ref.invalidate(reviewPreviewProvider(businessId));
+                      }
+                    : null,
               ),
           ],
         ],

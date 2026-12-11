@@ -29,6 +29,7 @@ from app.schemas.review import (
     ReviewSort,
     ReviewUpdate,
 )
+from app.services import check_in_service as visits
 from app.services import hold_service as hold
 from app.services import moderation_rules as rules
 from app.services import notification_service as ns
@@ -162,6 +163,8 @@ def list_reviews(
     marked = [r.id for r in items] + ([mine.id] if mine else [])
     voted, reported = _viewer_marks(db, user, marked)
     viewer_id = user.id if user else None
+    can_review = user is not None and not is_owner and mine is None
+    wait = rs.must_wait(db, user) if can_review else None
     return ReviewPage(
         summary=rs.summary(db, b.id, for_owner=is_owner),
         items=[rs.to_out(r, viewer_id=viewer_id, voted=voted, reported=reported) for r in items],
@@ -170,7 +173,9 @@ def list_reviews(
         offset=offset,
         sort=sort,
         mine=rs.to_out(mine, viewer_id=viewer_id, voted=voted, reported=reported) if mine else None,
-        can_review=user is not None and not is_owner and mine is None,
+        can_review=can_review and wait is None,
+        review_wait=wait,
+        verify_email=can_review and rs.needs_email(user),
         is_owner=is_owner,
     )
 
@@ -209,9 +214,17 @@ def create_review(
     if _my_active_review(db, b.id, user.id) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail=f"You've already reviewed {b.name}. Edit your review instead.")
+    wait = rs.must_wait(db, user)
+    if wait:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=wait)
+    if not payload.pledge:
+        raise HTTPException(status_code=UNPROCESSABLE,
+                            detail="Please tick that nobody paid you or gave you a discount for "
+                                   "this review.")
     media = _resolve_photos(db, payload.photos, user)
     review = Review(business_id=b.id, user_id=user.id, rating=payload.rating,
-                    comment=payload.comment.strip())
+                    comment=payload.comment.strip(), pledged_at=_now(),
+                    visited=visits.has_visited(db, b.id, user.id))
     db.add(review)
     try:
         db.flush()
@@ -264,6 +277,7 @@ def update_review(
             changed = True
     if changed:
         review.updated_at = _now()
+        review.visited = review.visited or visits.has_visited(db, review.business_id, user.id)
         rs.refresh_rating(db, review.business)
         rules.check_review(db, review)
         jobs = hold.sync_review(db, review)
