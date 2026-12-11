@@ -184,6 +184,7 @@ first.
 |---|---|
 | 1 (built) | `check_ins`; `reviews.visited`, `reviews.pledged_at` |
 | 2 (built) | `businesses.opened_on`, `is_branch`, `new_revoked_at`; `tombstones` |
+| 1 and 2, loopholes (built) | `tombstones.reports`, `report_reason`, `owner_id`; `businesses.visits_latitude`, `visits_longitude`; `users.inbox` |
 | 3 | `device_links`; `blocked_identifiers`; `offers.held_at`; `businesses.reviews_paused_until` |
 | 4 | `strikes`; `appeals`; `businesses.reach_blocked_until` |
 
@@ -265,6 +266,33 @@ first.
   were already there when another one was removed (an owner's other branches).
 - **A review saying "for years" costs nothing by itself:** the badge, the trust score and the reach stay until an admin
   decides. Otherwise a rival could write one.
-- **Limits:** a cheat with a new phone number, a new name and a new pin isn't matched. Records are only made from now on.
+- **Limits:** a cheat with a new account, phone number, name and pin isn't matched. Records are only made from now on.
 - **Daily job:** `app.jobs.activity_purge` now deletes expired records too.
 - **Tests:** `backend/tests/test_honest_listings.py`, `frontend/test/honest_listings_test.dart`.
+
+## Loopholes closed (11 Dec 2026)
+
+Found by reading stages 1 and 2 as a cheat would, then trying each one. `backend/tests/test_loopholes.py` has a test for
+every one.
+
+| # | The cheat | What happens now |
+|---|---|---|
+| 1 | Keep a bad listing and add a second copy | The copy isn't "New" and is flagged (`own_copy`). A similar name somewhere else shows "New branch" |
+| 2 | Type "Verified" as the category, or put ✅ in the name | Refused (`reserved_names.category_problem`) |
+| 3 | Delete a reported listing before an admin decides | Not "New" when it's added again, and the admin sees how many reports were waiting (`reported_before`) |
+| 4 | Spell a blocked name differently: "Khójlo", "KhaadiOfficial" | Refused: accents, look-alike letters and joined words are undone |
+| 5 | Come back after a suspension with a new phone, "Cafe" on the name, no pin, or a spare listing | Held: names are compared more loosely, and anything the owner of a suspended listing adds is held. Their older look-alike listings are flagged (`twin_listing`), not held, since they may be honest branches |
+| 6 | Give an old opening date, then take it back | "New" stays off until an admin decides (`date_changed`) |
+| 7 | Move the pin to a friend's house, let them check in, move it back | Moving it over 300 m in all drops the check-ins and the "Visited" marks (`check_in_service.pin_moved`) |
+| 8 | Report a rival as "Not actually new" from many accounts | Those reports no longer lower its trust or reach |
+| 9 | Open many accounts | A review needs a verified email, and one mailbox can have one account (`app/core/inbox.py`) |
+
+- **Migration:** `b4e7a1d9c3f2`, after `a2d5f8c1e6b4`. It only adds. Run on `khojlo_r2` only.
+- **New keys:** `REVIEW_NEEDS_VERIFIED_EMAIL`, `ONE_ACCOUNT_PER_MAILBOX`. Both `true`.
+- **Demo accounts:** the seed now marks `customer@khojlo.app`, `maryam@khojlo.app` and `danish@khojlo.app` as verified, or
+  they couldn't write a review (`@khojlo.app` gets no mail). **Run `python -m app.db.seed` after the merge.**
+- **The code box:** `pinput` went from 6 to 7. The old one crashed in debug builds since the app moved to `material_ui`,
+  so nobody could type an email code in `flutter run`. Run `flutter pub get` after the merge.
+- **A shop that really moves** over 300 m loses its "Visited" marks. That's the price of number 7.
+- **Left open:** unchecked-claim labels miss some wordings and Kai isn't told about them; a rival could put someone's
+  phone number on a fake listing, so that person's own listing is held until an admin looks.

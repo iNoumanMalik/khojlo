@@ -24,7 +24,10 @@ from app.models.chat import Conversation
 from app.models.moderation import (
     REASON_LABELS,
     ActionKind,
+    FlagStatus,
+    FlagTarget,
     ModerationAction,
+    ModerationFlag,
     ModerationReason,
 )
 from app.models.notification import NotificationKind
@@ -239,10 +242,56 @@ def suspend_business(db: Session, admin: User | None, b: BusinessProfile,
     log_action(db, admin=admin, action=ActionKind.suspend_business, target_type="business",
                target_id=b.id, subject_user_id=b.owner_id, reason=reason, note=note, now=now)
     tombstone_service.record(db, b, TombstoneReason.suspended, now=now)
+    if not b.owner.is_banned:  # a ban takes the rest down too
+        _check_siblings(db, b, now)
     return _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} has been suspended",
         f"Khojlo’s moderators took {b.name} off Khojlo: {reason_label(reason).lower()}. "
         "It stays hidden until they reinstate it.", "/business", now=now))
+
+
+def _check_siblings(db: Session, b: BusinessProfile, now: datetime) -> None:
+    """Flag the owner's other listings that look like the one just suspended."""
+    from app.services import moderation_rules as rules  # avoids an import cycle
+
+    for other in b.owner.businesses:
+        if other.id != b.id and other.suspended_at is None:
+            rules.check_business(db, other, now=now)
+
+
+def _clear_siblings(db: Session, b: BusinessProfile, now: datetime) -> list[Job]:
+    """Take back what suspending it did to the owner's other listings."""
+    from app.services import hold_service  # avoids an import cycle
+
+    jobs: list[Job] = []
+    for other in b.owner.businesses:
+        if other.id == b.id or tombstone_service.match(db, other, now=now) is not None:
+            continue
+        for flag in db.scalars(select(ModerationFlag).where(
+                ModerationFlag.target_type == FlagTarget.business,
+                ModerationFlag.target_id == other.id,
+                ModerationFlag.rule.in_(("twin_listing", "removed_before")),
+                ModerationFlag.status == FlagStatus.open)):
+            flag.status, flag.resolved_at = FlagStatus.cleared, now
+            give_back_new(db, other, flag)
+        db.flush()
+        jobs += hold_service.sync_business(db, other, now=now)
+    return jobs
+
+
+def give_back_new(db: Session, b: BusinessProfile, flag: ModerationFlag) -> None:
+    """A flag that took "New" away is settled in the owner's favour. An admin's own decision
+    to take it away has its own time, and stays; so does another open flag's."""
+    from app.services.moderation_rules import REVOKING_RULES  # avoids an import cycle
+
+    if (flag.rule not in REVOKING_RULES or b.new_revoked_at is None
+            or aware(b.new_revoked_at) != aware(flag.created_at)):
+        return
+    other = db.scalar(select(ModerationFlag).where(
+        ModerationFlag.target_type == FlagTarget.business, ModerationFlag.target_id == b.id,
+        ModerationFlag.id != flag.id, ModerationFlag.status == FlagStatus.open,
+        ModerationFlag.rule.in_(REVOKING_RULES)).limit(1))
+    b.new_revoked_at = other.created_at if other is not None else None
 
 
 def reinstate_business(db: Session, admin: User, b: BusinessProfile, note: str = "", *,
@@ -251,9 +300,10 @@ def reinstate_business(db: Session, admin: User, b: BusinessProfile, note: str =
         return []
     b.suspended_at, b.suspension_reason, b.is_published = None, None, True
     tombstone_service.forget(db, b.id)
+    jobs = _clear_siblings(db, b, now or now_utc())
     log_action(db, admin=admin, action=ActionKind.reinstate_business, target_type="business",
                target_id=b.id, subject_user_id=b.owner_id, note=note, now=now)
-    return _jobs(notice(
+    return jobs + _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} is back on Khojlo",
         f"Khojlo’s moderators reinstated {b.name}. Customers can find it again.",
         "/business", now=now))

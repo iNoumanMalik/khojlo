@@ -101,11 +101,10 @@ def campaign_ref(b: BusinessProfile, now: datetime | None = None) -> CampaignRef
     return CampaignRef(id=c.id, name=c.name) if c is not None else None
 
 
-def _is_recent(b: BusinessProfile, now: datetime | None) -> bool:
-    """It joined Khojlo lately, opened lately (if its owner said when), and nobody took
-    "New" away."""
+def joined_lately(b: BusinessProfile, now: datetime | None = None) -> bool:
+    """It joined Khojlo lately, and opened lately (if its owner said when)."""
     created = b.created_at
-    if created is None or b.new_revoked_at is not None:
+    if created is None:
         return False
     if created.tzinfo is None:  # SQLite returns naive datetimes
         created = created.replace(tzinfo=timezone.utc)
@@ -113,6 +112,11 @@ def _is_recent(b: BusinessProfile, now: datetime | None) -> bool:
     span = timedelta(days=settings.NEW_BUSINESS_DAYS)
     return now - created <= span and (
         b.opened_on is None or local_today(now) - b.opened_on <= span)
+
+
+def _is_recent(b: BusinessProfile, now: datetime | None) -> bool:
+    """As above, and nobody took "New" away."""
+    return b.new_revoked_at is None and joined_lately(b, now)
 
 
 def is_new_business(b: BusinessProfile, now: datetime | None = None) -> bool:

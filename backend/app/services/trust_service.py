@@ -59,7 +59,7 @@ BUSINESS_WEIGHTS = {
     "verified": 0.4,
     "owner": 0.2,  # times the owner's account trust
     "reviews": 0.1,  # at least 1.0 worth of trusted reviews
-    "report": -0.15,  # per open report, times its weight (`report_weight`)
+    "report": -0.15,  # per open report but "Not actually new", times its weight (`report_weight`)
     "flag": -0.2,  # an open automatic flag on the listing
     "upheld": -0.3,  # a report about it that an admin upheld
 }
@@ -168,12 +168,13 @@ def business_trust(db: Session, businesses: Iterable[BusinessProfile],
         select(literal_column("'open'"), BusinessReport.business_id,
                BusinessReport.reporter_id).where(
             BusinessReport.business_id.in_(ids),
-            BusinessReport.status == BusinessReportStatus.open),
+            BusinessReport.status == BusinessReportStatus.open,
+            # "Not actually new" only costs it "New", and only once an admin agrees.
+            BusinessReport.reason != BusinessReportReason.not_new),
         select(literal_column("'upheld'"), BusinessReport.business_id,
                BusinessReport.reporter_id).where(
             BusinessReport.business_id.in_(ids),
             BusinessReport.status == BusinessReportStatus.actioned,
-            # "Not actually new" only costs it "New".
             BusinessReport.reason != BusinessReportReason.not_new),
         select(literal_column("'flag'"), ModerationFlag.business_id,
                literal_column("0")).where(

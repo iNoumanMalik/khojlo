@@ -175,6 +175,7 @@ def list_reviews(
         mine=rs.to_out(mine, viewer_id=viewer_id, voted=voted, reported=reported) if mine else None,
         can_review=can_review and wait is None,
         review_wait=wait,
+        verify_email=can_review and rs.needs_email(user),
         is_owner=is_owner,
     )
 

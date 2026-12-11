@@ -109,11 +109,20 @@ def ranking_score(rating: float | None, count: int | None) -> float:
     return (PRIOR_WEIGHT * PRIOR_MEAN + (rating or 0) * n) / (PRIOR_WEIGHT + n)
 
 
+def needs_email(user: User) -> bool:
+    """Whether they must verify their email before writing a review (BR-28)."""
+    return (settings.REVIEW_NEEDS_VERIFIED_EMAIL and not user.is_verified
+            and user.google_id is None)
+
+
 def must_wait(db: Session, user: User, *, now: datetime | None = None) -> str | None:
-    """Why this account can't write a review yet, or None (BR-28). A few hours' wait and a
-    daily limit make it slow to post fakes from many new accounts."""
+    """Why this account can't write a review yet, or None (BR-28). A verified
+    email, a few hours' wait and a daily limit make it slow to post fakes from many new
+    accounts."""
     from app.services.moderation_service import aware, now_utc  # avoids an import cycle
 
+    if needs_email(user):
+        return "Please verify your email before you write a review."
     now = now or now_utc()
     hours = settings.REVIEW_MIN_ACCOUNT_HOURS
     age = now - (aware(user.created_at) or now)

@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 from app.models.business import BusinessProfile
 from app.models.check_in import CheckIn
 from app.models.moderation import FlagLabel, FlagTarget
+from app.models.review import Review
 from app.models.user import User
+from app.services import review_service as rs
 from app.services import trust_service as ts
 from app.services.business_service import distance_km
 from app.services.hours import to_local
@@ -26,6 +28,8 @@ from app.services.moderation_rules import Hit, sync_flags
 from app.services.moderation_service import aware, now_utc
 
 MAX_DISTANCE_KM = 0.15
+# An owner can nudge the pin this far. Further, and earlier visits were to somewhere else.
+PIN_NUDGE_KM = 0.3
 MAX_ACCURACY_M = 100
 DAILY_LIMIT = 10
 # Two check-ins further apart than anyone could travel in the time don't count. Measured
@@ -150,6 +154,31 @@ def forget_answers(db: Session, b: BusinessProfile, *details: str) -> None:
         db.execute(update(CheckIn).where(CheckIn.business_id == b.id)
                    .values({f"{d}_ok": None for d in details})
                    .execution_options(synchronize_session=False))
+
+
+def pin_moved(db: Session, b: BusinessProfile, latitude: float | None, longitude: float | None
+              ) -> None:
+    """The owner may have moved the pin from here. Far away, earlier visits don't prove
+    anything about this place any more, or an owner could move it to a friend's house, let
+    them check in, and move it back. Measured from where visits started counting, so small
+    steps don't add up."""
+    if (b.latitude, b.longitude) == (latitude, longitude):
+        return
+    if b.visits_latitude is None:
+        if latitude is None or longitude is None:
+            return  # it had no pin, so nobody has checked in
+        b.visits_latitude, b.visits_longitude = latitude, longitude
+    if b.latitude is None or b.longitude is None or distance_km(
+            b.visits_latitude, b.visits_longitude, b.latitude, b.longitude) <= PIN_NUDGE_KM:
+        return
+    b.visits_latitude, b.visits_longitude = b.latitude, b.longitude
+    db.execute(delete(CheckIn).where(CheckIn.business_id == b.id)
+               .execution_options(synchronize_session=False))
+    unproven = db.execute(update(Review).where(
+        Review.business_id == b.id, Review.visited.is_(True)).values(visited=False)
+        .execution_options(synchronize_session=False))
+    if unproven.rowcount:
+        rs.refresh_rating(db, b)
 
 
 def _latest_answers(rows: list[CheckIn]) -> list[CheckIn]:

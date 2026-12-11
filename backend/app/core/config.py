@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # 0 switches a limit off, e.g. to show "sign up, then review" in a live demo.
     REVIEW_MIN_ACCOUNT_HOURS: int = 24
     REVIEW_DAILY_LIMIT: int = 5
+    # Only an account whose email is verified (or that signed in with Google) may write one.
+    REVIEW_NEEDS_VERIFIED_EMAIL: bool = True
+    # One account for each mailbox, so "ali+2@gmail.com" can't be a second one.
+    ONE_ACCOUNT_PER_MAILBOX: bool = True
 
     # ── Trust and safety (Module 8 R2, SEC-13) ──
     # Keys the hashes of phone numbers kept after a listing is removed. SECRET_KEY when empty.

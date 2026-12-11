@@ -97,7 +97,7 @@ DEMO_USERS = [
     dict(email=OWNER_EMAIL, full_name="Sara Owner", role=UserRole.business_owner,
          avatar_tone="plum"),
     dict(email=CUSTOMER_EMAIL, full_name="Ali Customer", role=UserRole.customer,
-         avatar_tone="gold", interests=["cafes", "restaurants"]),
+         avatar_tone="gold", interests=["cafes", "restaurants"], is_verified=True),
     dict(email="admin@khojlo.app", full_name="Admin", role=UserRole.admin),
     # Module 8 demo: the account behind the spam review and the fake "support" chat.
     dict(email="promo.demo@khojlo.app", full_name="Promo Deals", role=UserRole.customer,
@@ -140,7 +140,7 @@ PERSONAS = [
       (EventKind.dwell, "The Gentleman's Chair", 40, 5)]),
 ]
 DEMO_USERS += [dict(email=email, full_name=name, role=UserRole.customer, avatar_tone=tone,
-                    interests=interests)
+                    interests=interests, is_verified=True)
                for email, name, tone, interests, *_ in PERSONAS]
 
 # (slug, name, emoji, group, tone, sort order, search keywords). The migration
@@ -629,6 +629,8 @@ def _ensure_users(db: Session, report: SeedReport) -> dict[str, User]:
             user = User(hashed_password=hash_password(DEMO_PASSWORD), **spec)
             db.add(user)
             report.users_added += 1
+        # @khojlo.app gets no mail, so nobody could verify them by hand to write a review.
+        user.is_verified = user.is_verified or spec.get("is_verified", False)
         users[spec["email"]] = user
     db.flush()
     return users

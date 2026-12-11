@@ -30,6 +30,7 @@ class ReviewsState {
     this.mine,
     this.canReview = false,
     this.reviewWait,
+    this.verifyEmail = false,
     this.isOwner = false,
     this.sort = ReviewSort.relevant,
     this.stars = const {},
@@ -45,6 +46,7 @@ class ReviewsState {
   final Review? mine;
   final bool canReview;
   final String? reviewWait;
+  final bool verifyEmail;
   final bool isOwner;
   final ReviewSort sort;
   final Set<int> stars;
@@ -74,6 +76,7 @@ class ReviewsState {
         mine: mine != null ? mine() : (page != null ? page.mine : this.mine),
         canReview: page?.canReview ?? canReview,
         reviewWait: page != null ? page.reviewWait : reviewWait,
+        verifyEmail: page?.verifyEmail ?? verifyEmail,
         isOwner: page?.isOwner ?? isOwner,
         sort: sort ?? this.sort,
         stars: stars ?? this.stars,

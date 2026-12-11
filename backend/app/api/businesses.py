@@ -39,6 +39,7 @@ from app.services.business_service import (
     detail_load_options,
     is_new_business,
     is_saved_by,
+    joined_lately,
     photo_out,
     record_view_later,
     set_business_photos,
@@ -53,7 +54,7 @@ from app.services import verification_service as vs
 from app.services.media_service import UnknownPhotos, delete_if_unused, resolve_keys
 from app.services.moderation_service import ModerationError, reason_label
 from app.services.promotion_service import live_offers, local_today, offer_out
-from app.services.reserved_names import business_name_problem
+from app.services.reserved_names import business_name_problem, category_problem
 
 UNPROCESSABLE = 422
 
@@ -107,6 +108,8 @@ def _check_category(db: Session, b: BusinessProfile) -> None:
             status_code=UNPROCESSABLE,
             detail="Tell people what kind of business it is, e.g. “Calligraphy studio”.",
         )
+    elif why := category_problem(b.custom_category):  # BR-26
+        raise HTTPException(status_code=UNPROCESSABLE, detail=why)
 
 
 def _resolve_photos(db: Session, keys: list[str], user: User, b: BusinessProfile | None = None):
@@ -162,6 +165,13 @@ def create_business(
     return _detail(db, b, owner)
 
 
+def _why_not_new(b: BusinessProfile) -> str:
+    """What its owner said that keeps "New" off, if anything."""
+    if b.opened_on is not None and not joined_lately(b):
+        return f"opened on {b.opened_on:%d %b %Y}"
+    return "was a branch" if b.is_branch else ""
+
+
 # The storefront photo shows these, so changing one needs a new photo (Module 8).
 IDENTITY_FIELDS = ("name", "address", "latitude", "longitude")
 # What visitors confirm (FR-35): changing one starts its count again.
@@ -192,7 +202,7 @@ def update_business(
               for f in (*IDENTITY_FIELDS, *(f for fs in CONFIRMED_FIELDS.values() for f in fs))}
     if changes.get("is_branch", False) is None:
         changes.pop("is_branch")
-    opened_before = b.opened_on
+    opened_before, not_new = b.opened_on, _why_not_new(b)
     for field, value in changes.items():
         setattr(b, field, value)
     _check_honest(b, owner, name=b.name != before["name"], opened=b.opened_on != opened_before)
@@ -216,6 +226,10 @@ def update_business(
         jobs += vs.identity_changed(db, b)
     visits.forget_answers(db, b, *(detail for detail, fields in CONFIRMED_FIELDS.items()
                                    if any(getattr(b, f) != before[f] for f in fields)))
+    visits.pin_moved(db, b, before["latitude"], before["longitude"])
+    if not_new and _why_not_new(b) != not_new and joined_lately(b) and (
+            not b.is_branch or b.opened_on != opened_before):
+        rules.check_dates(db, b, not_new)
     jobs += _moderate(db, b)
     db.commit()
     db.refresh(b)

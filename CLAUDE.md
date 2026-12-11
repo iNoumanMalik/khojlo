@@ -82,6 +82,9 @@ The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
   (1.5 times), visitors confirming details, review limits (`REVIEW_MIN_ACCOUNT_HOURS`, 0 for a live demo). Left:
   stages 3 (catch cheats) and 4 (strikes, appeals); reserved IDs FR-38, BR-27, BR-29, UC-19.
   Tests on PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg2://localhost:5432/khojlo_r2_test pytest`.
+  Loopholes in stages 1 and 2 closed 11 Dec (`tests/test_loopholes.py`, migration `b4e7a1d9c3f2`): a review needs a verified
+  email and one mailbox has one account (`REVIEW_NEEDS_VERIFIED_EMAIL`, `ONE_ACCOUNT_PER_MAILBOX`). After merging, run the seed
+  (it verifies the demo customers) and `flutter pub get` (`pinput` 7).
 - **Quick-fix record:** `docs/development_roadmap/quick_fixes_plan.md` (sign-in throttling,
   `SECRET_KEY` guard, customer-to-owner upgrade, offline launch, business switcher).
 

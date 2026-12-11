@@ -94,7 +94,7 @@ from app.services import verification_service as vs
 from app.services import trust_service as ts
 from app.services.business_service import is_new_business, photo_out
 from app.services.hours import to_local
-from app.services.moderation_rules import HIDE_RULES, HOLD_RULES, REMOVED_RULES
+from app.services.moderation_rules import HIDE_RULES, HOLD_RULES
 from app.services.review_service import display_name
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
@@ -163,7 +163,7 @@ BUSINESS_REASON_LABELS = {
 
 
 # Flags that only question "New": upholding one takes that away, and the listing stays up.
-NEW_RULES = ("not_new", "listed_before")
+NEW_RULES = ("not_new", "listed_before", "own_copy", "date_changed")
 TAKE_NEW_AWAY = "Take “New” away"
 
 
@@ -662,7 +662,7 @@ def release_business(
         ms.log_action(db, admin=admin, action=ActionKind.dismiss_flag, target_type="flag",
                       target_id=flag.id, subject_user_id=flag.user_id,
                       note=f"{flag.detail}. {payload.note}".strip(), now=now)
-        _undo_revoke(b, flag)
+        ms.give_back_new(db, b, flag)
     db.flush()
     jobs = hold.sync_business(db, b, now=now) + vs.refresh(db, b, now=now)
     db.commit()
@@ -686,14 +686,6 @@ def set_new(
     db.refresh(b)
     _run(background_tasks, jobs)
     return business_detail(db, b)
-
-
-def _undo_revoke(b: BusinessProfile, flag: ModerationFlag) -> None:
-    """It isn't the removed listing it looked like, so it gets back what this flag took.
-    An admin's own decision to take "New" away has its own time, and stays."""
-    if (flag.rule in REMOVED_RULES and b.new_revoked_at is not None
-            and ms.aware(b.new_revoked_at) == ms.aware(flag.created_at)):
-        b.new_revoked_at = None
 
 
 # ─────────────── reports (FR-15, FR-19, Algorithm 10) ───────────────
@@ -1064,7 +1056,7 @@ def resolve_flag(
         elif flag.target_type == FlagTarget.reply and (r := db.get(Review, flag.target_id)):
             jobs += hold.sync_reply(db, r, now=now)
         if business is not None:
-            _undo_revoke(business, flag)
+            ms.give_back_new(db, business, flag)
             jobs += hold.sync_business(db, business, now=now)
             jobs += vs.refresh(db, business, now=now)
     db.commit()

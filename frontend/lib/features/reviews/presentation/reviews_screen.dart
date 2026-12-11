@@ -7,6 +7,7 @@ import '../../../core/models/review.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/presentation/email_verification_sheet.dart';
 import '../reviews_providers.dart';
 import 'review_flows.dart';
 import 'review_sheets.dart';
@@ -132,7 +133,17 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                           businessId: widget.businessId, businessName: _name),
                     )
                   else if (state.reviewWait != null)
-                    ReviewWaitNote(state.reviewWait!),
+                    ReviewWaitNote(
+                      state.reviewWait!,
+                      onVerifyEmail: state.verifyEmail
+                          ? () async {
+                              await showEmailVerificationSheet(context);
+                              if (!mounted) return;
+                              ref.invalidate(reviewPreviewProvider(widget.businessId));
+                              await _controller.load();
+                            }
+                          : null,
+                    ),
                   if (state.mine != null) ...[
                     const SizedBox(height: 18),
                     Text('YOUR REVIEW', style: AppType.label()),

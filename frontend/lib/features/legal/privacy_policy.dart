@@ -5,7 +5,7 @@
 /// `backend/app/core/privacy.py` together: everyone is then asked to agree again.
 library;
 
-const kPrivacyPolicyVersion = '2026-12-11b';
+const kPrivacyPolicyVersion = '2026-12-11c';
 const kPrivacyPolicyEffective = '11 December 2026';
 const kPrivacyContactEmail = 'privacy@khojlo.app';
 
@@ -114,7 +114,9 @@ const kPrivacyPolicy = <PolicySection>[
         'after one keeps its “Visited” mark.',
     'When a business is deleted or suspended we keep a short record for a year, so that a bad '
         'listing can’t be added again as new: its name, rating and review count, a rough map '
-        'position, and a scrambled form of its phone number. It doesn’t say who owned it.',
+        'position, any reports waiting, and a scrambled form of its phone number. It’s linked '
+        'to its owner only while they have an account, so that someone whose listing was '
+        'suspended can’t just add another.',
     'When you delete your account we permanently remove your profile, photos, businesses, '
         'reviews, votes, saved lists, conversations and messages (for both sides), '
         'notifications, devices, search history, check-ins and feed activity. Business view counts and the '

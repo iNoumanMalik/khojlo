@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khojlo/core/location/location_service.dart';
 import 'package:khojlo/core/models/business.dart';
+import 'package:khojlo/core/models/otp.dart';
 import 'package:khojlo/core/models/review.dart';
+import 'package:khojlo/core/storage/token_storage.dart';
 import 'package:khojlo/core/theme/app_theme.dart';
+import 'package:khojlo/features/auth/data/auth_repository.dart';
 import 'package:khojlo/features/reviews/data/reviews_repository.dart';
 import 'package:khojlo/features/reviews/presentation/business_reviews_section.dart';
 import 'package:khojlo/features/reviews/presentation/review_sheets.dart';
@@ -237,6 +240,19 @@ void main() {
     expect(find.text('Write a review'), findsNothing);
   });
 
+  testWidgets('an unverified email is told to verify it', (tester) async {
+    const wait = 'Please verify your email before you write a review.';
+    await pump(
+        tester, const BusinessReviewsSection(businessId: 7, businessName: 'Brew & Bloom'), [
+      reviewsRepositoryProvider.overrideWithValue(_Waiting(wait, verifyEmail: true)),
+      authRepositoryProvider.overrideWithValue(_NoEmail()),
+    ]);
+    expect(find.text(wait), findsOneWidget);
+    await tester.tap(find.text('Verify your email'));
+    await settle(tester);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
   testWidgets('editing a review doesn\'t ask for the pledge again', (tester) async {
     await pump(
         tester,
@@ -253,9 +269,18 @@ void main() {
   });
 }
 
+class _NoEmail extends AuthRepository {
+  _NoEmail() : super(Dio(), TokenStorage());
+
+  @override
+  Future<OtpSentInfo> sendVerificationEmail() async =>
+      const OtpSentInfo(expiresInMinutes: 10, resendCooldownSeconds: 0);
+}
+
 class _Waiting extends FakeReviews {
-  _Waiting(this.wait);
+  _Waiting(this.wait, {this.verifyEmail = false});
   final String wait;
+  final bool verifyEmail;
 
   @override
   Future<ReviewPage> list(int businessId,
@@ -264,5 +289,10 @@ class _Waiting extends FakeReviews {
           bool photosOnly = false,
           int limit = 10,
           int offset = 0}) async =>
-      ReviewPage(summary: ReviewSummary.empty, items: const [], total: 0, reviewWait: wait);
+      ReviewPage(
+          summary: ReviewSummary.empty,
+          items: const [],
+          total: 0,
+          reviewWait: wait,
+          verifyEmail: verifyEmail);
 }

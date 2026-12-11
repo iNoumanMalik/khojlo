@@ -106,8 +106,8 @@ def sync_business(db: Session, b: BusinessProfile, *, now: datetime | None = Non
         b.held_reason = (
             "The name looks like a well-known brand. If you run one of its branches, Khojlo’s "
             "team will confirm it and put your listing up." if "brand_lookalike" in rules else
-            "It looks like a listing that was taken off Khojlo, so Khojlo’s team will look at "
-            "it first." if "removed_before" in rules else
+            "It looks like a listing that was taken off Khojlo, or you have one that was, so "
+            "Khojlo’s team will look at it first." if "removed_before" in rules else
             "Something in the listing may share personal details or attack someone’s faith.")
         log_action(db, admin=None, action=ActionKind.hold_business, target_type="business",
                    target_id=b.id, subject_user_id=b.owner_id, note=flags[0].detail, now=now)

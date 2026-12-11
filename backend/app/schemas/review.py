@@ -91,6 +91,8 @@ class ReviewPage(BaseModel):
     can_review: bool = False
     # Why a signed-in customer can't write one yet (BR-28), in words for the app to show.
     review_wait: str | None = None
+    # Verifying their email is what it's waiting for.
+    verify_email: bool = False
     # The viewer owns the business, so they can reply.
     is_owner: bool = False
 

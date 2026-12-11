@@ -233,6 +233,7 @@ class ReviewPage {
     this.mine,
     this.canReview = false,
     this.reviewWait,
+    this.verifyEmail = false,
     this.isOwner = false,
   });
 
@@ -246,6 +247,9 @@ class ReviewPage {
 
   /// Why a customer can't write a review yet, e.g. a brand-new account (BR-28).
   final String? reviewWait;
+
+  /// Verifying their email is what it's waiting for.
+  final bool verifyEmail;
   final bool isOwner;
 
   factory ReviewPage.fromJson(Map<String, dynamic> j) => ReviewPage(
@@ -257,6 +261,7 @@ class ReviewPage {
         mine: j['mine'] == null ? null : Review.fromJson(j['mine'] as Map<String, dynamic>),
         canReview: j['can_review'] as bool? ?? false,
         reviewWait: j['review_wait'] as String?,
+        verifyEmail: j['verify_email'] as bool? ?? false,
         isOwner: j['is_owner'] as bool? ?? false,
       );
 }

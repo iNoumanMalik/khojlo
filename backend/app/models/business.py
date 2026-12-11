@@ -139,6 +139,11 @@ class BusinessProfile(Base):
     new_revoked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True)
 
+    # Where the pin was when visits started counting; moving far from it starts them over
+    # (check_in_service.pin_moved). Null: it hasn't moved.
+    visits_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    visits_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+
     # denormalized engagement counters kept fresh for fast feed / dashboard reads
     view_count: Mapped[int] = mapped_column(Integer, default=0)
     save_count: Mapped[int] = mapped_column(Integer, default=0)

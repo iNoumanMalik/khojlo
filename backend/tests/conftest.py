@@ -17,6 +17,7 @@ from app.main import app
 settings.SCHEMA_CHECK_ON_STARTUP = False
 # Test accounts are seconds old. The tests of these limits switch them back on.
 settings.REVIEW_MIN_ACCOUNT_HOURS = settings.REVIEW_DAILY_LIMIT = 0
+settings.REVIEW_NEEDS_VERIFIED_EMAIL = False
 
 # In-memory SQLite by default: fast, and nothing to install. Set TEST_DATABASE_URL to run on
 # PostgreSQL, which refuses some queries SQLite accepts. Every table in it is dropped, so it

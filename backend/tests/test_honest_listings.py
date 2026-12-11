@@ -125,14 +125,15 @@ def test_the_five_places_agree(client, owner):
     assert detail == "It isn't a new business"
 
 
-def test_an_owner_can_say_when_it_opened_and_change_it(client, owner):
-    b = complete_business(client, owner, opened_on=days_ago(400), is_branch=True)
-    assert b["opened_on"] == days_ago(400) and b["is_branch"] and not b["is_new_branch"]
+def test_an_owner_can_say_when_it_opened_and_change_it(client, admin, owner):
+    b = complete_business(client, owner, opened_on=days_ago(5))
     url = f"{P}/businesses/{b['id']}"
-    edited = client.patch(url, headers=owner, json={"opened_on": None}).json()
-    assert edited["opened_on"] is None and edited["is_new_branch"] and not edited["is_new"]
-    edited = client.patch(url, headers=owner, json={"is_branch": False}).json()
-    assert edited["is_new"] and not edited["is_new_branch"]
+    assert client.patch(url, headers=owner, json={"opened_on": days_ago(9)}).json()["is_new"]
+    edited = client.patch(url, headers=owner,
+                          json={"opened_on": days_ago(400), "is_branch": True}).json()
+    assert edited["opened_on"] == days_ago(400) and edited["is_branch"]
+    assert not edited["is_new"] and not edited["is_new_branch"]
+    assert open_flags(client, admin) == []
     r = client.patch(url, headers=owner, json={"opened_on": days_ago(-5)})
     assert r.status_code == 422 and "future" in r.json()["detail"]
     assert client.patch(url, headers=owner, json={"is_branch": None}).status_code == 200
@@ -364,7 +365,8 @@ def test_an_owners_other_branches_are_left_alone(client, admin, owner):
     second = complete_business(client, owner, name="Brew & Bloom F-11", lat=33.69)
     delete(client, owner, first["id"])
     client.patch(f"{P}/businesses/{second['id']}", headers=owner, json={"tagline": "Hi"})
-    assert page(client, second["id"])["is_new"] and open_flags(client, admin) == []
+    seen = page(client, second["id"])
+    assert seen["is_new_branch"] and not seen["is_new"] and open_flags(client, admin) == []
 
 
 def test_fixing_a_mistake_straight_away_costs_nothing(client, owner):
@@ -390,7 +392,8 @@ def test_deleting_the_account_leaves_a_record_without_its_owner(client, owner):
     assert stone.phone_hash and "1112233" not in stone.phone_hash
     assert (stone.latitude, stone.longitude) == (33.721, 73.053) or (
         round(stone.latitude, 3) == stone.latitude)
-    assert not {"owner_id", "phone", "address"} & set(Tombstone.__table__.columns.keys())
+    assert stone.owner_id is None
+    assert not {"phone", "address"} & set(Tombstone.__table__.columns.keys())
 
 
 def test_records_expire_after_a_year(client, owner, monkeypatch):

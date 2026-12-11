@@ -11,13 +11,13 @@ so those are recalculated here.
 """
 from __future__ import annotations
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import distinct, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.business import BusinessProfile
 from app.models.engagement import SavedBusiness, SavedList
 from app.models.review import Review, ReviewVote
-from app.models.tombstone import TombstoneReason
+from app.models.tombstone import Tombstone, TombstoneReason
 from app.models.user import User
 from app.services import tombstone_service
 from app.services.review_service import refresh_rating
@@ -39,6 +39,7 @@ def delete_account(db: Session, user: User) -> None:
     # A removed listing is remembered for a year, without its owner (SEC-13).
     for business in user.businesses:
         tombstone_service.record(db, business, TombstoneReason.deleted)
+    db.execute(update(Tombstone).where(Tombstone.owner_id == user.id).values(owner_id=None))
 
     # Their profile photo is one of their uploads, which the delete removes; unlink it
     # first so the cascade doesn't also have to update the row it is deleting.
