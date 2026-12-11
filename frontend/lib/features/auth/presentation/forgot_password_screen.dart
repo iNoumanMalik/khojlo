@@ -549,7 +549,7 @@ class _DoneStep extends StatelessWidget {
         PrimaryButton(
           label: 'Back to sign in',
           tone: ButtonTone.emerald,
-          onTap: () => context.go('/auth'),
+          onTap: () => context.go('/auth?mode=signin'),
         ),
       ],
     );

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/activity/activity_tracker.dart';
@@ -16,6 +15,7 @@ import '../../account/account_providers.dart';
 import '../../chat/presentation/conversation_screen.dart';
 import '../../kai/presentation/kai_widgets.dart';
 import 'report_business_sheet.dart';
+import 'share_card.dart';
 import '../../maps/map_providers.dart';
 import '../../maps/presentation/route_screen.dart';
 import '../../promotions/presentation/widgets/promo_widgets.dart';
@@ -146,25 +146,9 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
       ));
   }
 
-  /// Share the place through the phone's share sheet: what it is, where, and a map link.
-  Future<void> _share(BusinessDetail b) async {
-    _track(ActivityKind.share);
-    final point = b.location;
-    final lines = [
-      '${b.name}${b.typeLabel != null ? ' · ${b.typeLabel}' : ''}',
-      if (b.tagline.isNotEmpty) b.tagline,
-      if (b.address.isNotEmpty) b.address,
-      if (b.phone != null) 'Call: ${b.phone}',
-      if (point != null)
-        'Map: https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}',
-      'Found on Khojlo',
-    ];
-    try {
-      await SharePlus.instance.share(ShareParams(text: lines.join('\n'), subject: b.name));
-    } catch (_) {
-      if (mounted) _snack('Couldn’t open sharing on this device.');
-    }
-  }
+  /// Share the place as a picture card, through the phone's share sheet.
+  void _share(BusinessDetail b) =>
+      showShareCard(context, b, onShare: () => _track(ActivityKind.share));
 
   /// Module 8: report the listing. It stays up until an admin decides (BR-13).
   Future<void> _report(BusinessDetail b) async {

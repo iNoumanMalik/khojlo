@@ -112,7 +112,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, __) => const _Splash()),
       GoRoute(path: '/offline', builder: (_, __) => const ConnectionLostScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
-      GoRoute(path: '/auth', builder: (_, __) => const AuthScreen()),
+      GoRoute(
+          path: '/auth',
+          builder: (_, state) =>
+              AuthScreen(signIn: state.uri.queryParameters['mode'] == 'signin')),
       GoRoute(
           path: '/forgot-password',
           parentNavigatorKey: _rootKey,

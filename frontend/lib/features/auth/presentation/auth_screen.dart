@@ -15,7 +15,10 @@ import 'google_web_button_stub.dart'
     if (dart.library.js_interop) 'google_web_button_web.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.signIn = false});
+
+  /// Open on Sign in (someone who has an account) instead of Sign up.
+  final bool signIn;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -27,7 +30,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  int _mode = 1; // 0 = sign in, 1 = sign up
+  late int _mode = widget.signIn ? 0 : 1; // 0 = sign in, 1 = sign up
   UserRole _role = UserRole.customer;
   // Sign-up needs agreement to the privacy policy (SRS FR-31); never pre-ticked.
   bool _agreed = false;
