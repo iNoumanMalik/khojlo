@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(notification.title, {
       body: notification.body || '',
       icon: '/icons/Icon-192.png',
-      badge: '/icons/Icon-maskable-192.png',
+      badge: '/icons/notification-badge-96.png',
       // Newer messages in the same conversation replace the older notification.
       tag: data.route || undefined,
       renotify: Boolean(data.route),
