@@ -27,10 +27,7 @@ class Svg:
 <marker id="hdia" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="16" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 L8 1 L15 6 L8 11 Z" fill="#fff" stroke="#1B1F23" stroke-width="1.3"/></marker>
 <marker id="dia" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="16" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 L8 1 L15 6 L8 11 Z" fill="#1B1F23"/></marker>
 """
-        if title:
-            self.text(40, 42, title, size=24, anchor="start", weight="bold")
-        if subtitle:
-            self.text(40, 66, subtitle, size=14, anchor="start", fill=GREY)
+        # the figure caption in the report names the diagram, so no title or subtitle is drawn inside the picture
 
     # ---- primitives
     def add(self, s):

@@ -13,10 +13,11 @@ The project follows the Object-Oriented methodology and the Scrum framework of A
 
 \section{Vision Statement}\label{sec:1.2}
 
-The vision statement below follows the keyword template of Wiegers and Beatty \cite{wiegers2013}.
+The vision statement in \tabref{tab:vision} follows the keyword template of Wiegers and Beatty \cite{wiegers2013}.
 
 {\small\renewcommand{\arraystretch}{1.15}
 \begin{longtable}{|L{2.49cm}|L{12.41cm}|}
+\caption{Vision statement of Khojlo}\label{tab:vision}\\
 \hline
 \textbf{For} & customers who want to find good-value local businesses, and small business owners who need visibility without an advertising budget, \\ \hline
 \textbf{Who} & cannot see new or lesser-known businesses on popularity-ranked platforms and must compare listings by hand, \\ \hline
@@ -66,10 +67,11 @@ Trust is built into the platform. The system verifies each business automaticall
 
 \section{Objectives of the Proposed System}\label{sec:1.7}
 
-The objectives below are specific and measurable; each one is checked in Chapter 5 or Chapter 6.
+The objectives in \tabref{tab:objectives} are specific and measurable; each one is checked in Chapter 5 or Chapter 6.
 
 {\small\renewcommand{\arraystretch}{1.15}
 \begin{longtable}{|L{1.26cm}|L{13.64cm}|}
+\caption{Objectives of the proposed system}\label{tab:objectives}\\
 \hline
 \textbf{ID} & \textbf{Objective} \\ \hline
 \endfirsthead
@@ -95,10 +97,11 @@ Khojlo is a business discovery and comparison platform for Android devices and m
 
 \subsection{Limitations/Constraints}\label{sec:1.8.1}
 
-The limitations and constraints below restrict what the system can do or how it is built.
+\tabref{tab:limits} lists the limitations and constraints that restrict what the system can do or how it is built.
 
 {\small\renewcommand{\arraystretch}{1.15}
 \begin{longtable}{|L{1.26cm}|L{13.64cm}|}
+\caption{Limitations and constraints of Khojlo}\label{tab:limits}\\
 \hline
 \textbf{ID} & \textbf{Limitation or constraint} \\ \hline
 \endfirsthead
@@ -120,7 +123,8 @@ The limitations and constraints below restrict what the system can do or how it 
 
 Khojlo is organised into ten modules. Each module groups related features, and each feature has an identifier (FE-n) that is used in the requirements and the test cases.
 
-\par\noindent \textbf{Module 1: User Authentication and Profile Management}\par\nopagebreak
+\subsection{Module 1: User Authentication and Profile Management}\label{sec:1.9.1}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Register with email and password and choose the Customer or Business Owner role.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Log in with email and password or with Google Sign-In.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Verify the email address and reset a forgotten password with one-time codes.\par}
@@ -128,48 +132,57 @@ Khojlo is organised into ten modules. Each module groups related features, and e
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-5: Save businesses into named lists (favourites).\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-6: Agree to the privacy policy and delete the account and its data.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 2: Business Registration and Management}\par\nopagebreak
+\subsection{Module 2: Business Registration and Management}\label{sec:1.9.2}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Register a business step by step with category, location pin, contact details, photos, description, prices, opening hours and services.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Edit the business, its photos, hours and services.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Create offers with a deal type, value, dates and terms, and group them into a campaign.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-4: View basic analytics: profile views, saves, a weekly views chart and message counts.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-5: Become a business owner from a customer account.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 3: Business Discovery Feed}\par\nopagebreak
+\subsection{Module 3: Business Discovery Feed}\label{sec:1.9.3}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Browse new, trending and nearby businesses and categories.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Use Surprise me to see every listed business once in random order.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Receive push notifications about new businesses, offers and a trending digest.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 4: Search, Filtering and Comparison}\par\nopagebreak
+\subsection{Module 4: Search, Filtering and Comparison}\label{sec:1.9.4}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Search by keyword with suggestions and recent searches.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Filter by category, price, rating, distance, open now, offers and verified only, and sort the results.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Compare two to three businesses side by side.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 5: Reviews and Ratings}\par\nopagebreak
+\subsection{Module 5: Reviews and Ratings}\label{sec:1.9.5}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Give a 1 to 5 star rating and a comment with up to three photos.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Let the owner reply publicly; edit or delete one's own review.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Mark reviews as helpful and report a review.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 6: Maps and Location Integration}\par\nopagebreak
+\subsection{Module 6: Maps and Location Integration}\label{sec:1.9.6}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: View businesses on an interactive map and in a nearby carousel.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Let owners pick the business location with a map pin.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Preview a route to a business.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 7: AI Chatbot Assistance (RAG)}\par\nopagebreak
+\subsection{Module 7: AI Chatbot Assistance (RAG)}\label{sec:1.9.7}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Ask questions about opening hours, services, prices and offers in natural language.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Answer only from stored platform data and refuse when nothing relevant is found.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 8: Admin and Moderation}\par\nopagebreak
+\subsection{Module 8: Admin and Moderation}\label{sec:1.9.8}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Verify businesses automatically and refer the other cases to an administrator.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Decide reports and automatic flags, remove content, and warn, suspend, ban or reinstate accounts.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-3: Publish Community Guidelines, notify affected users, and record every decision in an audit log.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-4: Flag content with an AI classifier and show a Trust Score on business profiles.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 9: Chat and Messaging}\par\nopagebreak
+\subsection{Module 9: Chat and Messaging}\label{sec:1.9.9}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Chat one to one between a customer and a business owner in real time, with unread counts and seen receipts.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Send photos, block a conversation, and report it to an administrator.\par}
 \vspace{4pt}
-\par\noindent \textbf{Module 10: AI Personalisation and Recommendation}\par\nopagebreak
+\subsection{Module 10: AI Personalisation and Recommendation}\label{sec:1.9.10}
+
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-1: Recommend businesses from the user's interests, saves, views and searches.\par}
 {\setlength{\parskip}{1pt}\raggedright \hspace*{0.63cm}FE-2: Show the reason for a recommendation, for example because you like cafes.\par}
 \vspace{4pt}
@@ -247,7 +260,7 @@ Khojlo follows the Object-Oriented methodology for analysis and design and the A
 
 In the object-oriented approach the system is modelled as a set of cooperating objects such as users, businesses, reviews, offers, saved lists and messages, each with its own attributes and behaviour. The development lifecycle is organised as sixteen two-week Scrum sprints, S0 to S15, running from 6 May to 14 December 2026, as shown in \figref{fig:gantt}. In every sprint the team selects items from the product backlog, designs, develops, tests and integrates them, demonstrates the result in a sprint review, and ends with a retrospective that feeds improvements into the next sprint.
 
-The sprints are grouped into four increments that end with the 10\%, 30\%, 60\% and 100\% evaluations, as listed in \tabref{tab:sprints}. Increment 0 (S0 to S1) produces the requirements analysis and the SRS. Increment 1 (S2 to S5) produces the design (SDD) and the first three modules. Increment 2 (S6 to S10) completes search and comparison, reviews, maps, chat with push notifications, and admin and moderation. Increment 3 (S11 to S15) adds the AI chatbot, personalisation, performance, security and acceptance testing, and the deployment. Because Khojlo is developed iteratively, a sprint can return to a module built earlier; the dashed arrows in \figref{fig:gantt} mark this backward flow.
+The sprints are grouped into four increments that end with the 10\%, 30\%, 60\% and 100\% evaluations, as listed in \tabref{tab:sprints}. Increment 0 (S0 to S1) produces the requirements analysis and the SRS. Increment 1 (S2 to S5) produces the design (SDD) and the first three modules. Increment 2 (S6 to S10) completes search and comparison, reviews, maps, chat with push notifications, and admin and moderation. Increment 3 (S11 to S15) adds the AI chatbot, personalisation, performance, security and acceptance testing, and the deployment. Because Scrum is iterative and the three team members work in parallel, several modules are developed in the same sprint, and testing, documentation and the sprint ceremonies run through the whole project; the bars that share a sprint column in \figref{fig:gantt} show this parallel work, and the lighter bars show the activities that last for many sprints.
 
 \begin{landscape}
 \begin{figure}[H]
@@ -267,21 +280,21 @@ The sprints are grouped into four increments that end with the 10\%, 30\%, 60\% 
 \hline
 \textbf{Sprint} & \textbf{Focus} & \textbf{Increment} \\ \hline
 \endhead
-S0 & Requirement analysis & 0 (10\%) \\ \hline
+S0 & Requirement analysis; start of the SRS & 0 (10\%) \\ \hline
 S1 & Software Requirements Specification (SRS); 10\% evaluation & 0 (10\%) \\ \hline
-S2 & System design (SDD) & 1 (30\%) \\ \hline
-S3 & Module 1: user authentication and profile & 1 (30\%) \\ \hline
-S4 & Module 2: business registration and management & 1 (30\%) \\ \hline
-S5 & Module 3: business discovery feed; 30\% evaluation & 1 (30\%) \\ \hline
-S6 & Module 4: search, filtering and comparison & 2 (60\%) \\ \hline
-S7 & Module 5: reviews and ratings & 2 (60\%) \\ \hline
-S8 & Module 6: maps and location & 2 (60\%) \\ \hline
-S9 & Module 9: chat and messaging, push notifications & 2 (60\%) \\ \hline
-S10 & Module 8: admin and moderation; 60\% evaluation & 2 (60\%) \\ \hline
+S2 & System design (SDD); Module 1: user authentication and profile & 1 (30\%) \\ \hline
+S3 & System design (SDD); Module 1; Module 2: business registration and management & 1 (30\%) \\ \hline
+S4 & Module 2; Module 3: business discovery feed & 1 (30\%) \\ \hline
+S5 & Module 3; 30\% evaluation & 1 (30\%) \\ \hline
+S6 & Module 4: search, filtering and comparison; Module 5: reviews and ratings & 2 (60\%) \\ \hline
+S7 & Modules 4 and 5; Module 6: maps and location & 2 (60\%) \\ \hline
+S8 & Module 6; Module 9: chat and messaging, push notifications & 2 (60\%) \\ \hline
+S9 & Module 9; Module 8: admin and moderation & 2 (60\%) \\ \hline
+S10 & Module 8; 60\% evaluation & 2 (60\%) \\ \hline
 S11 & Module 7: AI chatbot (RAG) & 3 (100\%) \\ \hline
-S12 & Module 10: AI personalisation and recommendation & 3 (100\%) \\ \hline
-S13 & Performance, security and system testing & 3 (100\%) \\ \hline
-S14 & System testing fixes and user acceptance testing & 3 (100\%) \\ \hline
+S12 & Module 7; Module 10: AI personalisation and recommendation & 3 (100\%) \\ \hline
+S13 & Modules 7 and 10; performance, security and system testing & 3 (100\%) \\ \hline
+S14 & Module 10; system testing fixes and user acceptance testing; deployment & 3 (100\%) \\ \hline
 S15 & Deployment and final documentation; 100\% evaluation on 14 December 2026 & 3 (100\%) \\ \hline
 \end{longtable}}
 \vspace{2pt}
@@ -306,7 +319,7 @@ Verification is automatic and transparent. The four checks give the Verified bad
 
 This section explains how the project relates to the courses studied during the degree programme.
 
-Software Engineering, Software Requirements Engineering and Software Design and Architecture underpin the whole project: requirements were gathered and documented through use cases and functional requirements, and the design is expressed through architecture, class, sequence, activity and state machine diagrams. Software Project Management is reflected in the Scrum sprint plan, the division of modules among the team members and the milestone-based tracking of progress.
+Software Engineering, Software Requirements Engineering and Software Design and Architecture underpin the whole project: requirements were gathered and documented through use cases and functional requirements, and the design is expressed through architecture, class, sequence and activity diagrams. Software Project Management is reflected in the Scrum sprint plan, the division of modules among the team members and the milestone-based tracking of progress.
 
 Database Systems is applied in the design of a relational schema in PostgreSQL with primary and foreign keys, unique constraints (for example one active review per user per business) and a soft-delete timestamp on reviews, offers and campaigns. Mobile Application Development and Web Engineering are applied through the Flutter and Dart frontend that runs on Android and the web from one code base and through the FastAPI backend with its REST and WebSocket interfaces. Human-Computer Interaction guided the design of the feed, the search and compare screens and the chat. Artificial Intelligence concepts are applied in the RAG chatbot and the recommender. Information Security is applied in password hashing, token-based sessions, sign-in throttling and privacy consent, and Software Quality Assurance and Testing is applied through automated backend and Flutter tests written with each module and through system and acceptance testing.
 

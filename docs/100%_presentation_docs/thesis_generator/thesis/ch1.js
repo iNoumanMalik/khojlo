@@ -10,8 +10,8 @@ module.exports = (b) => {
   );
 
   b.section("Vision Statement");
-  b.p("The vision statement below follows the keyword template of Wiegers and Beatty [1].");
-  b.table("vision", null, [1700, 7326], null, [
+  b.p("The vision statement in [[t:vision]] follows the keyword template of Wiegers and Beatty [1].");
+  b.table("vision", "Vision statement of Khojlo", [1700, 7326], null, [
     ["For", "customers who want to find good-value local businesses, and small business owners who need visibility without an advertising budget,"],
     ["Who", "cannot see new or lesser-known businesses on popularity-ranked platforms and must compare listings by hand,"],
     ["The", "Khojlo"],
@@ -52,8 +52,8 @@ module.exports = (b) => {
   );
 
   b.section("Objectives of the Proposed System");
-  b.p("The objectives below are specific and measurable; each one is checked in Chapter 5 or Chapter 6.");
-  b.table("objectives", null, [1000, 8026], ["ID", "Objective"], [
+  b.p("The objectives in [[t:objectives]] are specific and measurable; each one is checked in Chapter 5 or Chapter 6.");
+  b.table("objectives", "Objectives of the proposed system", [1000, 8026], ["ID", "Objective"], [
     ["OB-1", "Show newly opened businesses first by default: a business created within the last 30 days ranks above an older business with the same text relevance in search, and appears in the New This Week row of the feed."],
     ["OB-2", "Let a customer find a business from the home screen in at most three interactions, and return search results within 3 seconds for 95% of requests."],
     ["OB-3", "Let a customer compare two to three businesses side by side on price, rating, services, offers and distance."],
@@ -69,8 +69,8 @@ module.exports = (b) => {
   b.p("Khojlo is a business discovery and comparison platform for Android devices and modern web browsers. It covers user registration and sign-in with email and password or a Google account, email verification, password reset, profile management and saved lists, and it lets users give or withdraw privacy consent and delete their account. Business owners can register a business step by step, edit it, upload photos, define services, opening hours, offers and campaigns, answer reviews and messages, and view basic analytics. Customers can browse a discovery feed of new, trending and nearby businesses, search and filter, compare businesses, read and write reviews with photos, view businesses on a map, request a route, and chat with owners in real time. The platform sends push notifications through Firebase Cloud Messaging. Administrators work in an admin panel with queues for referred verifications, reports and automatic flags, account actions and an audit log. An AI chatbot built on Retrieval-Augmented Generation and a content-based recommender add assistance and personalisation. The system serves local businesses in selected categories such as restaurants, cafes, shops and service providers in one city at a time. Online ordering, payment processing, delivery, inventory management and iOS push notifications are outside the scope of the project.");
 
   b.sub3("Limitations and Constraints");
-  b.p("The limitations and constraints below restrict what the system can do or how it is built.");
-  b.table("limits", null, [1000, 8026], ["ID", "Limitation or constraint"], [
+  b.p("[[t:limits]] lists the limitations and constraints that restrict what the system can do or how it is built.");
+  b.table("limits", "Limitations and constraints of Khojlo", [1000, 8026], ["ID", "Limitation or constraint"], [
     ["LI-1", "The system needs an internet connection; it has no offline mode."],
     ["LI-2", "The accuracy of listings depends on the information that business owners provide."],
     ["LI-3", "Push notifications are delivered to Android devices and web browsers only; iOS push is out of scope because it needs a paid Apple Developer account."],
@@ -95,7 +95,7 @@ module.exports = (b) => {
     ["Module 9: Chat and Messaging", ["FE-1: Chat one to one between a customer and a business owner in real time, with unread counts and seen receipts.", "FE-2: Send photos, block a conversation, and report it to an administrator."]],
     ["Module 10: AI Personalisation and Recommendation", ["FE-1: Recommend businesses from the user's interests, saves, views and searches.", "FE-2: Show the reason for a recommendation, for example because you like cafes."]],
   ];
-  mods.forEach(([t, items]) => { b.lead(`**${t}**`); items.forEach(i => b.p(i, { after: 40, indent: { left: 360 }, align: "left" })); b.spacer(4); });
+  mods.forEach(([t, items]) => { b.sub3(t); items.forEach(i => b.p(i, { after: 40, indent: { left: 360 }, align: "left" })); b.spacer(4); });
 
   b.section("Deliverables and Development Requirements");
   b.p("This section lists what the project delivers and the hardware and software that are needed to develop it.");
@@ -141,25 +141,25 @@ module.exports = (b) => {
   b.p("Khojlo follows the Object-Oriented methodology for analysis and design and the Agile Scrum framework as its software development lifecycle [8].");
   b.ps(
     "In the object-oriented approach the system is modelled as a set of cooperating objects such as users, businesses, reviews, offers, saved lists and messages, each with its own attributes and behaviour. The development lifecycle is organised as sixteen two-week Scrum sprints, S0 to S15, running from 6 May to 14 December 2026, as shown in [[f:gantt]]. In every sprint the team selects items from the product backlog, designs, develops, tests and integrates them, demonstrates the result in a sprint review, and ends with a retrospective that feeds improvements into the next sprint.",
-    "The sprints are grouped into four increments that end with the 10%, 30%, 60% and 100% evaluations, as listed in [[t:sprints]]. Increment 0 (S0 to S1) produces the requirements analysis and the SRS. Increment 1 (S2 to S5) produces the design (SDD) and the first three modules. Increment 2 (S6 to S10) completes search and comparison, reviews, maps, chat with push notifications, and admin and moderation. Increment 3 (S11 to S15) adds the AI chatbot, personalisation, performance, security and acceptance testing, and the deployment. Because Khojlo is developed iteratively, a sprint can return to a module built earlier; the dashed arrows in [[f:gantt]] mark this backward flow."
+    "The sprints are grouped into four increments that end with the 10%, 30%, 60% and 100% evaluations, as listed in [[t:sprints]]. Increment 0 (S0 to S1) produces the requirements analysis and the SRS. Increment 1 (S2 to S5) produces the design (SDD) and the first three modules. Increment 2 (S6 to S10) completes search and comparison, reviews, maps, chat with push notifications, and admin and moderation. Increment 3 (S11 to S15) adds the AI chatbot, personalisation, performance, security and acceptance testing, and the deployment. Because Scrum is iterative and the three team members work in parallel, several modules are developed in the same sprint, and testing, documentation and the sprint ceremonies run through the whole project; the bars that share a sprint column in [[f:gantt]] show this parallel work, and the lighter bars show the activities that last for many sprints."
   );
   b.fig("gantt", "gantt_chart.png", "Agile Scrum development plan (Gantt chart) of Khojlo");
   b.table("sprints", "Sprint plan of Khojlo", [1500, 5626, 1900], ["Sprint", "Focus", "Increment"], [
-    ["S0", "Requirement analysis", "0 (10%)"],
+    ["S0", "Requirement analysis; start of the SRS", "0 (10%)"],
     ["S1", "Software Requirements Specification (SRS); 10% evaluation", "0 (10%)"],
-    ["S2", "System design (SDD)", "1 (30%)"],
-    ["S3", "Module 1: user authentication and profile", "1 (30%)"],
-    ["S4", "Module 2: business registration and management", "1 (30%)"],
-    ["S5", "Module 3: business discovery feed; 30% evaluation", "1 (30%)"],
-    ["S6", "Module 4: search, filtering and comparison", "2 (60%)"],
-    ["S7", "Module 5: reviews and ratings", "2 (60%)"],
-    ["S8", "Module 6: maps and location", "2 (60%)"],
-    ["S9", "Module 9: chat and messaging, push notifications", "2 (60%)"],
-    ["S10", "Module 8: admin and moderation; 60% evaluation", "2 (60%)"],
+    ["S2", "System design (SDD); Module 1: user authentication and profile", "1 (30%)"],
+    ["S3", "System design (SDD); Module 1; Module 2: business registration and management", "1 (30%)"],
+    ["S4", "Module 2; Module 3: business discovery feed", "1 (30%)"],
+    ["S5", "Module 3; 30% evaluation", "1 (30%)"],
+    ["S6", "Module 4: search, filtering and comparison; Module 5: reviews and ratings", "2 (60%)"],
+    ["S7", "Modules 4 and 5; Module 6: maps and location", "2 (60%)"],
+    ["S8", "Module 6; Module 9: chat and messaging, push notifications", "2 (60%)"],
+    ["S9", "Module 9; Module 8: admin and moderation", "2 (60%)"],
+    ["S10", "Module 8; 60% evaluation", "2 (60%)"],
     ["S11", "Module 7: AI chatbot (RAG)", "3 (100%)"],
-    ["S12", "Module 10: AI personalisation and recommendation", "3 (100%)"],
-    ["S13", "Performance, security and system testing", "3 (100%)"],
-    ["S14", "System testing fixes and user acceptance testing", "3 (100%)"],
+    ["S12", "Module 7; Module 10: AI personalisation and recommendation", "3 (100%)"],
+    ["S13", "Modules 7 and 10; performance, security and system testing", "3 (100%)"],
+    ["S14", "Module 10; system testing fixes and user acceptance testing; deployment", "3 (100%)"],
     ["S15", "Deployment and final documentation; 100% evaluation on 14 December 2026", "3 (100%)"],
   ]);
 
@@ -180,7 +180,7 @@ module.exports = (b) => {
   b.section("Relevance to Course Modules");
   b.p("This section explains how the project relates to the courses studied during the degree programme.");
   b.ps(
-    "Software Engineering, Software Requirements Engineering and Software Design and Architecture underpin the whole project: requirements were gathered and documented through use cases and functional requirements, and the design is expressed through architecture, class, sequence, activity and state machine diagrams. Software Project Management is reflected in the Scrum sprint plan, the division of modules among the team members and the milestone-based tracking of progress.",
+    "Software Engineering, Software Requirements Engineering and Software Design and Architecture underpin the whole project: requirements were gathered and documented through use cases and functional requirements, and the design is expressed through architecture, class, sequence and activity diagrams. Software Project Management is reflected in the Scrum sprint plan, the division of modules among the team members and the milestone-based tracking of progress.",
     "Database Systems is applied in the design of a relational schema in PostgreSQL with primary and foreign keys, unique constraints (for example one active review per user per business) and a soft-delete timestamp on reviews, offers and campaigns. Mobile Application Development and Web Engineering are applied through the Flutter and Dart frontend that runs on Android and the web from one code base and through the FastAPI backend with its REST and WebSocket interfaces. Human-Computer Interaction guided the design of the feed, the search and compare screens and the chat. Artificial Intelligence concepts are applied in the RAG chatbot and the recommender. Information Security is applied in password hashing, token-based sessions, sign-in throttling and privacy consent, and Software Quality Assurance and Testing is applied through automated backend and Flutter tests written with each module and through system and acceptance testing."
   );
 };

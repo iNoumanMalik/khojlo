@@ -105,7 +105,7 @@ fm = fm.replace("Write the executive summary of your project here.", execSummary
 fm = fm.replace("Write the abstract of your project here.", E(abstract));
 const abbr = [
   ["AI", "Artificial Intelligence"], ["API", "Application Programming Interface"], ["APK", "Android Package"], ["BR", "Business Rule"],
-  ["DFD", "Data Flow Diagram"], ["ERD", "Entity Relationship Diagram"], ["FCM", "Firebase Cloud Messaging"], ["FR", "Functional Requirement"],
+  ["ERD", "Entity Relationship Diagram"], ["FCM", "Firebase Cloud Messaging"], ["FR", "Functional Requirement"],
   ["FYP", "Final Year Project"], ["HTTPS", "Hypertext Transfer Protocol Secure"], ["JWT", "JSON Web Token"], ["NFR", "Non-Functional Requirement"],
   ["ORM", "Object-Relational Mapping"], ["OSM", "OpenStreetMap"], ["OTP", "One-Time Password"], ["RAG", "Retrieval-Augmented Generation"],
   ["REST", "Representational State Transfer"], ["SDD", "Software Design Description"], ["SMTP", "Simple Mail Transfer Protocol"], ["SRS", "Software Requirements Specification"],

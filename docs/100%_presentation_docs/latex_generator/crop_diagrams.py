@@ -5,9 +5,10 @@ from PIL import Image, ImageChops
 SRC = "d:/COMSATS/FYP/khojlo/docs/requirements/diagrams"
 DST = sys.argv[1]
 os.makedirs(DST, exist_ok=True)
-NAMES = ["activity_diagram", "architecture_conceptual", "architecture_layered", "class_diagram_a", "class_diagram_b",
-         "component_diagram", "deployment_diagram", "dfd_context", "dfd_level1", "erd_core", "gantt_chart",
-         "package_backend", "package_flutter", "sequence_write_review", "ssd_write_review", "state_machine", "use_case"]
+NAMES = ["activity_diagram", "architecture_conceptual", "architecture_layered", "class_diagram",
+         "component_diagram", "deployment_diagram", "erd_core", "gantt_chart",
+         "package_backend", "package_flutter", "sequence_customer", "sequence_owner", "sequence_admin", "sequence_ssd",
+         "ssd_customer", "ssd_owner", "ssd_admin", "use_case"]
 for n in NAMES:
     im = Image.open(f"{SRC}/{n}.png").convert("RGB")
     diff = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).convert("L").point(lambda v: 255 if v > 14 else 0)
