@@ -41,6 +41,18 @@ def test_becoming_an_owner_twice_changes_nothing(client):
         assert r.json()["role"] == "business_owner"
 
 
+def test_my_businesses_stay_in_order_after_an_edit(client):
+    """The app opens on the first one. PostgreSQL moves edited rows; SQLite doesn't."""
+    register(client, "o@khojlo.app", role="business_owner")
+    owner = auth(login(client, "o@khojlo.app"))
+    ids = [client.post(f"{PREFIX}/businesses", headers=owner,
+                       json=BUSINESS | {"name": name}).json()["id"]
+           for name in ("Kitab Ghar", "Chai Adda", "Naya Dhaba")]
+    client.patch(f"{PREFIX}/businesses/{ids[0]}", headers=owner, json={"tagline": "New"})
+    mine = client.get(f"{PREFIX}/businesses/mine", headers=owner).json()
+    assert [b["id"] for b in mine] == ids
+
+
 def test_an_admin_stays_an_admin(client):
     db = TestingSessionLocal()
     db.add(

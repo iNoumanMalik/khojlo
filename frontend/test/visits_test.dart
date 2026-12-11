@@ -8,9 +8,11 @@ import 'package:khojlo/core/location/location_service.dart';
 import 'package:khojlo/core/models/business.dart';
 import 'package:khojlo/core/models/otp.dart';
 import 'package:khojlo/core/models/review.dart';
+import 'package:khojlo/core/models/user.dart';
 import 'package:khojlo/core/storage/token_storage.dart';
 import 'package:khojlo/core/theme/app_theme.dart';
 import 'package:khojlo/features/auth/data/auth_repository.dart';
+import 'package:khojlo/features/auth/presentation/email_verification_sheet.dart';
 import 'package:khojlo/features/reviews/data/reviews_repository.dart';
 import 'package:khojlo/features/reviews/presentation/business_reviews_section.dart';
 import 'package:khojlo/features/reviews/presentation/review_sheets.dart';
@@ -253,6 +255,24 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
   });
 
+  testWidgets('a wrong email code says so', (tester) async {
+    await pump(
+        tester,
+        Builder(
+            builder: (context) => TextButton(
+                onPressed: () => showEmailVerificationSheet(context),
+                child: const Text('open'))),
+        [authRepositoryProvider.overrideWithValue(_NoEmail())]);
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.enterText(find.byType(EditableText), '111111');
+    await settle(tester);
+    expect(find.text('That code is incorrect.'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), '2');
+    await settle(tester);
+    expect(find.text('That code is incorrect.'), findsNothing);
+  });
+
   testWidgets('editing a review doesn\'t ask for the pledge again', (tester) async {
     await pump(
         tester,
@@ -275,6 +295,17 @@ class _NoEmail extends AuthRepository {
   @override
   Future<OtpSentInfo> sendVerificationEmail() async =>
       const OtpSentInfo(expiresInMinutes: 10, resendCooldownSeconds: 0);
+
+  @override
+  Future<AppUser> verifyEmail(String code) async {
+    final request = RequestOptions();
+    throw DioException(
+        requestOptions: request,
+        response: Response(
+            requestOptions: request,
+            statusCode: 400,
+            data: const {'detail': 'That code is incorrect.'}));
+  }
 }
 
 class _Waiting extends FakeReviews {

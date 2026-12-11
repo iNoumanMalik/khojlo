@@ -296,3 +296,20 @@ every one.
 - **A shop that really moves** over 300 m loses its "Visited" marks. That's the price of number 7.
 - **Left open:** unchecked-claim labels miss some wordings and Kai isn't told about them; a rival could put someone's
   phone number on a fake listing, so that person's own listing is held until an admin looks.
+
+## Full test of stages 1 and 2 (11 Dec 2026)
+
+On copies of the demo database, in the Android emulator, with email and pushes off.
+
+- **Upgrade:** `alembic upgrade head` on a copy of `khojlo_ai` changed no row counts, and `downgrade e7c3a9f4b1d8` works.
+  `dev`'s code also runs on the upgraded database.
+- **Old features:** `dev` and R2 gave the same status and fields for 345 reads. Map, chat, offers, saving, feed, the
+  Business tab, the admin panel and deleting an account were tried in the app.
+- **Automatic tests:** 773 passed on SQLite; on PostgreSQL 769 passed, plus the 5 known `test_kai_eval.py` errors; 237 in
+  the app.
+- **Fixed:** a wrong email code showed no message (`email_verification_sheet.dart`). Not from R2: `/businesses/mine` had
+  no order, so after an edit the Business tab could open another of the owner's shops.
+- **Tests and `.env`:** `tests/conftest.py` now sets `ONE_ACCOUNT_PER_MAILBOX`; `false` in a `.env` failed five tests.
+- **Left open:** a suspended shop re-added by another account with a new phone *and* two changes to its name ("Naya
+  Dhabba" as "Naya Dhaba Cafe") isn't held.
+- **Not tried:** a real phone outdoors, Google sign-in, real emails and pushes, Kai.

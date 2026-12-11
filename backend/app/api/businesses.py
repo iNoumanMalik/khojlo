@@ -132,6 +132,8 @@ def my_businesses(
         select(BusinessProfile)
         .options(*card_load_options())
         .where(BusinessProfile.owner_id == owner.id)
+        # A fixed order: the app opens on the first, and PostgreSQL moves edited rows.
+        .order_by(BusinessProfile.id)
     ).scalars().all()
     return [to_card(b) for b in rows]
 

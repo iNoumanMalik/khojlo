@@ -192,8 +192,9 @@ class _EmailVerificationSheetState extends ConsumerState<_EmailVerificationSheet
                           color: AppColors.plum.withValues(alpha: 0.7), width: 1.5),
                     ),
                     forceErrorState: _error != null,
-                    onChanged: (_) {
-                      if (_error != null) setState(() => _error = null);
+                    onChanged: (code) {
+                      // Not when a wrong code is cleared: the message has to stay.
+                      if (code.isNotEmpty && _error != null) setState(() => _error = null);
                     },
                     onCompleted: _verify,
                   ),
