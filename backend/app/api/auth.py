@@ -1,6 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_active, get_current_user, require_current_privacy_policy
@@ -51,6 +51,13 @@ def _tokens_for(user: User) -> TokenPair:
     )
 
 
+def _by_email(db: Session, email: str) -> User | None:
+    """The account with this email, whatever its capital letters. New accounts are stored
+    in small letters; older ones may not be."""
+    return db.scalar(select(User).where(func.lower(User.email) == email.strip().lower())
+                     .order_by(User.is_verified.desc(), User.id).limit(1))
+
+
 def _in_inbox(db: Session, email: str) -> User | None:
     """An account whose email reaches the same mailbox as this one, a verified one first."""
     if not settings.ONE_ACCOUNT_PER_MAILBOX:
@@ -63,7 +70,7 @@ def _in_inbox(db: Session, email: str) -> User | None:
 def register(
     payload: RegisterRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
 ) -> User:
-    exists = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
+    exists = _by_email(db, payload.email)
     if exists:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
@@ -123,7 +130,7 @@ def _authenticate(request: Request, db: Session, email: str, password: str) -> U
             f"minute{'s' if minutes != 1 else ''}.",
             headers={"Retry-After": str(wait)},
         )
-    user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    user = _by_email(db, email)
     if user is None or not verify_password(password, user.hashed_password):
         # An unknown email counts too, so the lockout doesn't reveal which emails exist.
         login_limiter.record(pair)
@@ -158,7 +165,7 @@ def google_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)) -> T
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Google ID token"
         )
     google_id = claims["sub"]
-    email = claims.get("email")
+    email = (claims.get("email") or "").strip().lower()
     if not email:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Google account has no email"
@@ -166,7 +173,7 @@ def google_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)) -> T
 
     user = db.execute(select(User).where(User.google_id == google_id)).scalar_one_or_none()
     if user is None:
-        user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+        user = _by_email(db, email)
         if user is None:
             # Another spelling of their address. Only if they proved it's theirs: anyone can
             # sign up with an address they don't own and leave it unverified.
@@ -255,7 +262,7 @@ def forgot_password(
         expires_in_minutes=settings.OTP_EXPIRE_MINUTES,
         resend_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
     )
-    user = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
+    user = _by_email(db, payload.email)
     # Google-only accounts have no password to reset. Respond identically to the
     # unknown-email case either way, so this endpoint can't be used to enumerate
     # registered emails.
@@ -271,7 +278,7 @@ def forgot_password(
 def verify_reset_otp(
     payload: VerifyResetOtpRequest, db: Session = Depends(get_db)
 ) -> ResetTokenResponse:
-    user = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
+    user = _by_email(db, payload.email)
     if user is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect code.")
     otp_service.verify_code(db, user, OtpPurpose.reset_password, payload.code)

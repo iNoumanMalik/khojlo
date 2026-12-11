@@ -455,7 +455,10 @@ def test_which_mailbox_an_address_reaches(email, key):
 def test_one_account_for_each_mailbox(client, email):
     make_user(client, "fake@gmail.com", name="One")
     r = register(client, email)
-    assert r.status_code == 409 and "Sign in" in r.json()["detail"]
+    assert r.status_code == 409
+    # The same letters in capitals are the same email, not another spelling of it.
+    expected = "already registered" if email.lower() == "fake@gmail.com" else "Sign in"
+    assert expected in r.json()["detail"]
     assert register(client, "fake2@gmail.com").status_code == 201
 
 

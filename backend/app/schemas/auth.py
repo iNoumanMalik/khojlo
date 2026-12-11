@@ -1,11 +1,16 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.models.user import UserRole
+
+# Capital letters don't matter in an email: phone keyboards add them by themselves.
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 
 class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
-    email: EmailStr
+    email: Email
     password: str = Field(min_length=8, max_length=128)
     role: UserRole = UserRole.customer
     interests: list[str] = Field(default_factory=list)
@@ -23,7 +28,7 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
 
 
@@ -49,11 +54,11 @@ class VerifyEmailRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: Email
 
 
 class VerifyResetOtpRequest(BaseModel):
-    email: EmailStr
+    email: Email
     code: str = Field(pattern=_OTP_PATTERN)
 
 
