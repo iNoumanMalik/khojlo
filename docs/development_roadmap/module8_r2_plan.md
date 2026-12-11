@@ -11,7 +11,8 @@ get built. Where the two differ, this file wins: it was checked against R1's cod
 1. **`dev` stays as it is until R2 is tested.** Decided 11 Dec: build stages 1 and 2 first, test them on 13 Dec, and
    merge before the presentation only if everything passes. Otherwise it waits until after 15 Dec. 14 Dec is for
    rehearsing: no new code. To rehearse, switch to `dev`.
-2. **R2 gets its own database, `khojlo_r2`.** `backend/.env` points at `khojlo_ai`, the demo database, so a plain
+2. **R2 gets its own database, `khojlo_r2`.** (Deleted on 11 Dec, after stages 1 and 2 were merged; make it
+   again this way for stages 3 and 4.) `backend/.env` points at `khojlo_ai`, the demo database, so a plain
    `alembic upgrade head` on this branch would change it. Every R2 command sets `DATABASE_URL` itself:
 
    ```bash
@@ -230,7 +231,7 @@ first.
 | Review limits (6) | `review_service.must_wait`, `app/core/throwaway_emails.py`, the tick box in `review_sheets.dart` |
 | Tests on PostgreSQL | `TEST_DATABASE_URL` in `tests/conftest.py` (a local database whose name ends in `_test`) |
 
-- **Migration:** `f1b6d3e8a2c7`, after `e7c3a9f4b1d8`. It only adds. Run on `khojlo_r2` only.
+- **Migration:** `f1b6d3e8a2c7`, after `e7c3a9f4b1d8`. It only adds.
 - **API:** `POST /businesses/{id}/check-in`, `PUT /check-ins/{id}/answers`. Older copies of the app can't post a review
   until they're updated, because the tick box is required.
 - **Trust needed to confirm a detail:** 0.4, about a week-old account with a verified email.
@@ -256,7 +257,7 @@ first.
 | Reports (25) | `trust_service.standings`; new reasons; the admin's queue puts reliable reports first |
 | Unchecked claims (26) | `app/services/owner_claims.py`; a line on the business page |
 
-- **Migration:** `a2d5f8c1e6b4`, after `f1b6d3e8a2c7`. It only adds. Run on `khojlo_r2` only.
+- **Migration:** `a2d5f8c1e6b4`, after `f1b6d3e8a2c7`. It only adds.
 - **API:** `POST /admin/businesses/{id}/new` takes "New" away or gives it back. A report of "Not actually new", and the
   two flags about it, take "New" away when upheld; they never suspend the business.
 - **New key:** `TRUST_HASH_KEY`, optional. Changing it (or `SECRET_KEY`, when it's empty) makes old phone records stop
@@ -287,7 +288,7 @@ every one.
 | 8 | Report a rival as "Not actually new" from many accounts | Those reports no longer lower its trust or reach |
 | 9 | Open many accounts | A review needs a verified email, and one mailbox can have one account (`app/core/inbox.py`) |
 
-- **Migration:** `b4e7a1d9c3f2`, after `a2d5f8c1e6b4`. It only adds. Run on `khojlo_r2` only.
+- **Migration:** `b4e7a1d9c3f2`, after `a2d5f8c1e6b4`. It only adds.
 - **New keys:** `REVIEW_NEEDS_VERIFIED_EMAIL`, `ONE_ACCOUNT_PER_MAILBOX`. Both `true`.
 - **Demo accounts:** the seed now marks `customer@khojlo.app`, `maryam@khojlo.app` and `danish@khojlo.app` as verified, or
   they couldn't write a review (`@khojlo.app` gets no mail). **Run `python -m app.db.seed` after the merge.**
