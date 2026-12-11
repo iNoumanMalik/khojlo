@@ -47,6 +47,10 @@ The 5 Oct 2026 audit of the 60% build listed bugs and security gaps that were ch
 - App `test/auth_bootstrap_test.dart` (8 tests): no token, valid session, no network, timeout and 5xx, a refused refresh, a 401 with tokens still saved, a suspended account, and retrying once the network returns. `test/business_tab_test.dart` (6 tests): the customer upgrade then the stepper, an owner going straight there, a refusal, and the switcher sheet.
 - Totals: backend **341 passed** (was 316), app **148 passed** (was 134).
 
+## Later fix: capital letters in emails (11 Dec 2026)
+
+Emails were saved and compared exactly as typed, so someone who signed up as `Ali@example.com` couldn't sign in as `ali@example.com`, and got no reset code. Now sign-up saves small letters, and sign-in, sign-up, password reset and Google sign-in all ignore capitals (`Email` in `app/schemas/auth.py`, `_by_email()` in `app/api/auth.py`). Accounts saved with capitals before the fix still work, so there is no migration. Tests: the end of `tests/test_email_and_password_flows.py`.
+
 ## Still open (not part of this change)
 
 - **Seeded admin** `admin@khojlo.app` / `password123` on the shared Supabase database: change its password or delete it there. An operations step, not code.
