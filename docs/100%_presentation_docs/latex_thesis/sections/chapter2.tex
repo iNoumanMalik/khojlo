@@ -1,0 +1,427 @@
+%% Chapter 2 -- generated from the Khojlo thesis text. Edit freely in Overleaf.
+\chapter{Requirement Analysis}\label{ch:2}
+
+This chapter presents the Software Requirements Specification (SRS) of Khojlo: its user classes, use cases, functional and non-functional requirements, and external interfaces. The requirements follow the SRS document (version 1.3) that the team kept up to date during development.
+
+\section{User Classes and Characteristics}\label{sec:2.1}
+
+Three classes of human users and five external systems interact with Khojlo; \tabref{tab:users} describes the users and the characteristics that matter for the design.
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{2.49cm}|L{5.31cm}|L{6.59cm}|}
+\caption{User classes and their characteristics}\label{tab:users}\\
+\hline
+\textbf{User class} & \textbf{What they do} & \textbf{Characteristics} \\ \hline
+\endfirsthead
+\hline
+\textbf{User class} & \textbf{What they do} & \textbf{Characteristics} \\ \hline
+\endhead
+Customer & Browses the feed, searches, filters and compares businesses, reads and writes reviews, saves businesses, views maps and routes, chats with owners, receives notifications, and asks the chatbot. & Uses the system often and for short sessions, mostly on an Android phone. Needs no technical skill. Expects results quickly and in a clear layout. \\ \hline
+Business owner & Registers and edits a business, manages photos, services, hours, offers and campaigns, answers reviews and messages, and reads analytics. & Uses the system daily or weekly. Basic digital skills. Needs a short registration flow and clear feedback on what is missing for verification. A customer can become an owner from the Business tab. \\ \hline
+Administrator & Reviews the businesses referred by the automatic checks, decides reports and flags, acts on accounts, and reads the audit log. & Few in number, trained users who use the admin panel on a phone or browser. Needs queues, evidence and a record of every decision. \\ \hline
+External systems & Google Sign-In, an email service (SMTP), Firebase Cloud Messaging, an AI model API (Claude) and a map provider (OpenStreetMap, with Google Maps possible). & Called by the backend; they have no user interface of their own. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Use Case Diagram(s)}\label{sec:2.2}
+
+The use case diagram in \figref{fig:usecase} shows the actors of Khojlo and the functions that each of them performs inside the system boundary. Primary actors are on the left and the secondary actors, the external systems, are on the right.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{use_case.jpg}
+  \caption{Use case diagram of Khojlo}
+  \label{fig:usecase}
+\end{figure}
+
+Three human actors interact with the system. The Customer registers and logs in, manages a profile and preferences, browses the business feed, searches, filters and compares businesses, views business details and the map, saves favourites, submits reviews and ratings, messages businesses, reports content, receives notifications, and asks the AI chatbot. The Business Owner logs in, manages a profile, registers a business and sets its location, manages the business profile, offers and campaigns, responds to customer messages, replies to reviews, and views analytics. The Admin verifies the businesses that the automatic checks refer, manages content and users, and monitors the system.
+
+The diagram also shows relationships between use cases. Register Account includes Verify Email and Accept Privacy Policy, and Register Business includes Set Location on Map, because each is always performed with the base use case. Sign in with Google and Reset Password extend Login, Manage Preferences and Delete Account extend Manage Profile, and Filter and Compare extends Search Businesses, because each is an optional addition. Five external systems take part as secondary actors: Google Sign-In supplies the identity token for Google login, an email service sends verification and reset codes, the AI model API produces chatbot answers, Firebase Cloud Messaging delivers push notifications, and a map provider (OpenStreetMap, with Google Maps possible) supplies map display, address lookup and routes. Personalised recommendations appear inside Browse Business Feed, which orders the feed rows for each user.
+
+\tabref{tab:uclist} lists the 31 use cases of the diagram with their primary and secondary actors and the matching identifiers of the SRS.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{1.09cm}|L{5.49cm}|L{3.55cm}|L{1.97cm}|L{1.31cm}|}
+\caption{Summary of use cases}\label{tab:uclist}\\
+\hline
+\textbf{ID} & \textbf{Use case} & \textbf{Primary actor} & \textbf{Secondary actor} & \textbf{SRS} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Use case} & \textbf{Primary actor} & \textbf{Secondary actor} & \textbf{SRS} \\ \hline
+\endhead
+UC-1 & Login & Customer, Business Owner, Admin & - & UC-1 \\ \hline
+UC-2 & Manage Profile & Customer, Business Owner & - & UC-2 \\ \hline
+UC-3 & Register Business & Business Owner & - & UC-10 \\ \hline
+UC-4 & Verify Business & System (automatic checks), Admin & - & UC-12 \\ \hline
+UC-5 & Manage Offers and Campaigns & Business Owner & - & UC-11 \\ \hline
+UC-6 & Search Businesses & Customer & - & UC-4 \\ \hline
+UC-7 & Filter and Compare Businesses & Customer & - & UC-5 \\ \hline
+UC-8 & View Business Details & Customer & - & UC-6 \\ \hline
+UC-9 & Submit Review and Rating & Customer & FCM & UC-7 \\ \hline
+UC-10 & Save to Favorites & Customer & - & FR-7 \\ \hline
+UC-11 & Use AI Chatbot & Customer & AI model API & UC-8 \\ \hline
+UC-12 & Message a Business & Customer & - & UC-13 \\ \hline
+UC-13 & Manage Content & Admin & - & UC-16 \\ \hline
+UC-14 & Browse Business Feed & Customer & - & UC-3 \\ \hline
+UC-15 & View Business Analytics & Business Owner & - & FR-20 \\ \hline
+UC-16 & Manage Users & Admin & - & UC-17 \\ \hline
+UC-17 & Monitor System & Admin & - & UC-18 \\ \hline
+UC-18 & Register Account & Customer, Business Owner & - & FR-1 \\ \hline
+UC-19 & Verify Email (included in UC-18) & Customer, Business Owner & Email service & FR-17 \\ \hline
+UC-20 & Accept Privacy Policy (included in UC-18) & Customer, Business Owner & - & FR-31 \\ \hline
+UC-21 & Sign in with Google (extends UC-1) & Customer, Business Owner & Google Sign-In & FR-2 \\ \hline
+UC-22 & Reset Password (extends UC-1) & Customer, Business Owner & Email service & FR-17 \\ \hline
+UC-23 & Manage Preferences (extends UC-2) & Customer & - & FR-16 \\ \hline
+UC-24 & Delete Account (extends UC-2) & Customer, Business Owner & - & FR-32 \\ \hline
+UC-25 & Set Location on Map (included in UC-3) & Business Owner & Map provider & FR-12 \\ \hline
+UC-26 & Report Content & Customer, Business Owner & - & FR-19 \\ \hline
+UC-27 & Receive Notifications & Customer, Business Owner & FCM & UC-15 \\ \hline
+UC-28 & Reply to Reviews & Business Owner & - & FR-6 \\ \hline
+UC-29 & Respond to Customer Messages & Business Owner & - & UC-14 \\ \hline
+UC-30 & Manage Business Profile & Business Owner & - & FR-9 \\ \hline
+UC-31 & View Map and Directions & Customer & Map provider & UC-9 \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Requirement Identifying Technique}\label{sec:2.3}
+
+The functional requirements of Khojlo were identified with the Use Case Modelling technique, supported by screen mock-ups.
+
+Use case modelling was chosen because Khojlo is an interactive application in which several kinds of users and external systems work towards clear goals \cite{larman2004}. The team first listed the actors and the goal of each one, drew the use case diagram of \figref{fig:usecase}, and wrote a description for every use case with its trigger, preconditions, normal flow, alternative flows, exceptions and business rules. Each step of a normal flow that the system must perform became a functional requirement of the form `The system shall ...' \cite{sommerville2016}, and each rule that controls the behaviour became a numbered business rule (BR-1 to BR-22).
+
+Screen mock-ups made in Figma helped the team and the supervisor to check the flows before development. The mock-ups are not the final screens; the built screens are shown in Section~\ref{sec:4.6}. Every requirement received an identifier, a source, a rationale, its business rule, its dependencies and a priority in the SRS, whose structure follows ISO/\allowbreak{}IEC/\allowbreak{}IEEE 29148 \cite{iso29148}, and \tabref{tab:fr} in the next section lists them with the use case from which each was derived.
+
+\section{Functional Requirements}\label{sec:2.4}
+
+The functional requirements describe what the system shall do. They are written at feature level, and each has an identifier, a testable statement, the use case it comes from and, where a policy controls the behaviour, a business rule.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{0.90cm}|L{7.37cm}|L{1.44cm}|L{4.26cm}|}
+\caption{Functional requirements of Khojlo}\label{tab:fr}\\
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Use case} & \textbf{Business rule} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Use case} & \textbf{Business rule} \\ \hline
+\endhead
+FR-1 & \textbf{User Registration.} The system shall let a user create an account with an email address and password and choose the Customer or Business Owner role. & UC-18 & BR-1: the email must be unique. \\ \hline
+FR-2 & \textbf{User Login.} The system shall let a user log in with email and password or with Google Sign-In. Suspended and banned accounts cannot sign in. & UC-1, UC-21 & BR-2: credentials must be validated. \\ \hline
+FR-3 & \textbf{Search Businesses.} The system shall let users search businesses by keyword across names, categories, services, descriptions and addresses, with suggestions and recent searches. & UC-6 & Results rank by relevance. \\ \hline
+FR-4 & \textbf{Filter Businesses.} The system shall let users filter results by category, price, rating, distance, open now, offers and verified only, and sort them. & UC-7 & None. \\ \hline
+FR-5 & \textbf{View Business Details.} The system shall display a business's photos, services, hours, offers, reviews, contact details and location. & UC-8 & BR-3: suspended businesses are not displayed; verified ones carry the Verified badge. \\ \hline
+FR-6 & \textbf{Submit Reviews.} The system shall let a signed-in user, who is not the owner, give one 1 to 5 star review per business with an optional comment and photos, and let the owner reply. & UC-9, UC-28 & BR-4: one active review per business per user. \\ \hline
+FR-7 & \textbf{Save Favorites.} The system shall let users save businesses into named lists. & UC-10 & A business is saved once per list. \\ \hline
+FR-8 & \textbf{Business Registration.} The system shall let owners register a business step by step with name, category, location pin, contact details, photos, description, prices, opening hours and services. & UC-3, UC-25 & BR-7: valid coordinates are required. A business is listed on publication. \\ \hline
+FR-9 & \textbf{Manage Business Profile.} The system shall let owners edit their own business, photos, hours and services. & UC-30 & Only the owner can edit. \\ \hline
+FR-10 & \textbf{Manage Promotions.} The system shall let owners create offers (deal type and value, dates, terms) and promotional campaigns. & UC-5 & An offer is shown only between its dates and while active. \\ \hline
+FR-11 & \textbf{Discovery Feed.} The system shall display new, trending and nearby businesses, with category browsing. & UC-14 & BR-6: new businesses are prioritised. \\ \hline
+FR-12 & \textbf{Map Integration.} The system shall display businesses on an interactive map, let owners set a map pin, and show a route to a business. & UC-31, UC-25 & BR-7: valid GPS coordinates. \\ \hline
+FR-13 & \textbf{AI Chatbot.} The system shall answer business-related questions using Retrieval-Augmented Generation over the platform's data. & UC-11 & BR-8: answers use stored platform data only. \\ \hline
+FR-14 & \textbf{Business Verification.} The system shall give the Verified badge automatically when the owner's email is verified, the listing is complete, a storefront photo is taken in the app and no report or flag is open; other cases are referred to an admin. & UC-4 & BR-9: only the checks or an admin verify; only an admin rejects, revokes or suspends. \\ \hline
+FR-15 & \textbf{Content Moderation.} The admin shall be able to remove spam and inappropriate reviews, conversations and listings. & UC-13 & BR-10: removal follows the Community Guidelines and the affected people are told why. \\ \hline
+FR-16 & \textbf{Manage Profile.} The user shall be able to update name, phone number, profile photo, interests and notification settings. & UC-2, UC-23 & BR-1. \\ \hline
+FR-17 & \textbf{Email Verification and Password Reset.} The system shall verify an email address and let a forgotten password be reset with one-time codes sent by email. & UC-19, UC-22 & BR-11: codes expire after 10 minutes; attempts and resends are limited. \\ \hline
+FR-18 & \textbf{Compare Businesses.} The system shall let users compare two to three businesses side by side on price, rating, services, offers and distance. & UC-7 & BR-12: two to three businesses at a time. \\ \hline
+FR-19 & \textbf{Report Content.} The user shall be able to report a review, a conversation they take part in, or a business, giving a reason. & UC-26 & BR-13: one report per user per item. \\ \hline
+FR-20 & \textbf{Business Analytics.} The system shall show owners basic analytics: profile views, saves, a weekly views chart and message counts. & UC-15 & None. \\ \hline
+FR-21 & \textbf{Push Notifications.} The system shall notify users by push about new businesses, offers, reviews and replies, messages and a trending digest, with per-type settings. & UC-27 & BR-14: sent only to users who allowed them. \\ \hline
+FR-22 & \textbf{Personalized Recommendations.} The system shall recommend businesses from the user's interests and activity (saves, views and searches). & UC-14 & None. \\ \hline
+FR-23 & \textbf{Send Message to Business.} The user shall be able to send a message to a business from its profile or from an existing conversation. & UC-12 & BR-15: only the two participants can read it, unless a participant reports it. \\ \hline
+FR-24 & \textbf{Respond to Customer Messages.} Business owners shall be able to read and reply to customer messages in real time. & UC-29 & BR-16: only the owner replies for the business. \\ \hline
+FR-25 & \textbf{Manage Conversations.} The system shall list each user's conversations with the latest message and unread count, and mark messages read when opened. & UC-12, UC-29 & None. \\ \hline
+FR-26 & \textbf{Account Moderation.} The admin shall be able to warn, suspend, ban or reinstate an account. & UC-16 & BR-17: every action gives a reason; admin accounts cannot be acted on. \\ \hline
+FR-27 & \textbf{Automatic Flagging.} The system shall flag likely spam, scams, adult or prohibited content, fake reviews and duplicate listings for an admin to decide. & UC-13 & BR-18: a flag never hides content; private message text is never scanned. \\ \hline
+FR-28 & \textbf{Block a Conversation.} Either participant shall be able to block a conversation. & UC-12 & BR-19: only the blocker can unblock. \\ \hline
+FR-29 & \textbf{Community Guidelines and Notices.} The system shall publish Community Guidelines and notify users of decisions about their content, accounts and reports. & UC-13, UC-27 & These notices cannot be turned off. \\ \hline
+FR-30 & \textbf{Moderation Audit Log.} The system shall record every verification and moderation decision. & UC-17 & BR-20: entries cannot be edited or deleted from the app. \\ \hline
+FR-31 & \textbf{Privacy Consent.} The system shall show a privacy policy and require agreement before use, recording the version and time. & UC-20 & BR-21: consent is never pre-ticked. \\ \hline
+FR-32 & \textbf{Delete Account.} The user shall be able to permanently delete their account and data from the app. & UC-24 & BR-22: the password is needed (not for Google-only accounts); it cannot be undone. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Detailed Use Case}\label{sec:2.5}
+
+A fully dressed description is given for each main use case. Trivial use cases such as Login and Edit Profile are covered by the summary in \tabref{tab:uclist}. The descriptions are given in \tabref{tab:uc3} (Register Business), \tabref{tab:uc4} (Verify Business), \tabref{tab:uc5} (Manage Offers and Campaigns), \tabref{tab:uc7} (Filter and Compare Businesses), \tabref{tab:uc9} (Submit Review and Rating), \tabref{tab:uc11} (Use AI Chatbot), \tabref{tab:uc12} (Message a Business), \tabref{tab:uc13} (Manage Content) and \tabref{tab:uc26} (Report Content).
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Register Business (UC-3)}\label{tab:uc3}\\
+\hline
+\textbf{Use case ID} & UC-3 \\ \hline
+\textbf{Use case name} & Register Business \\ \hline
+\textbf{Actors} & Primary: Business Owner. Secondary: map provider (UC-25). \\ \hline
+\textbf{Description} & Creates a business listing. The listing is published straight away and the system then checks it for the Verified badge (UC-4). \\ \hline
+\textbf{Preconditions} & The user is logged in. A customer who selects Register becomes a business owner first. \\ \hline
+\textbf{Postconditions} & The business is saved and published. The verification checks have run; the status is Unverified, or Verified if every check passes. \\ \hline
+\textbf{Normal flow} & 1. The owner opens the registration form.\newline 2. The owner enters, step by step, the name, category, location and contact details (address, phone, map pin), photos, description and prices, opening hours and services.\newline 3. The owner reviews and publishes.\newline 4. The system validates and saves the business.\newline 5. The system lists the business and runs the verification checks.\newline 6. The system shows the listing and any check that is still missing. \\ \hline
+\textbf{Alternative flows} & A1: Required fields are missing or invalid, so the system shows validation errors.\newline A2: The category is Other, so the owner describes the business in their own words. \\ \hline
+\textbf{Exceptions} & E1: The server cannot save the data, so the owner is asked to try again.\newline E2: The map pin is not a valid coordinate (BR-7). \\ \hline
+\textbf{Business rules} & Name, category, address and a valid map pin are required. A gallery holds up to 10 photos. The Verified badge is given only through UC-4. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Verify Business (UC-4)}\label{tab:uc4}\\
+\hline
+\textbf{Use case ID} & UC-4 \\ \hline
+\textbf{Use case name} & Verify Business \\ \hline
+\textbf{Actors} & Primary: System (automatic checks). Secondary: Admin, who decides the cases the checks refer. \\ \hline
+\textbf{Description} & Gives the Verified badge to a business that passes the verification checks and lets an administrator decide the businesses that the checks refer. \\ \hline
+\textbf{Trigger} & The owner completes a check (email, listing, storefront photo), or the checks refer a business to an administrator. \\ \hline
+\textbf{Preconditions} & The business is listed. For the administrator: logged in as an admin. \\ \hline
+\textbf{Postconditions} & The status is Verified, Pending review, Needs info or Rejected, and the owner is notified. \\ \hline
+\textbf{Normal flow} & 1. The system runs the checks: owner's email verified, listing complete, storefront photo taken in the app, and no open report or flag.\newline 2. If all pass, the business is marked Verified.\newline 3. If the first three pass and the record has a problem, the business is referred to an administrator.\newline 4. The administrator reviews the details, the storefront photo, the reports and the flags.\newline 5. The administrator approves or rejects, and the owner is notified. \\ \hline
+\textbf{Alternative flows} & A1: The administrator asks for more information and the owner answers.\newline A2: The administrator revokes a badge.\newline A3: Changing the name or location of a verified business removes the badge until a new storefront photo is taken. \\ \hline
+\textbf{Exceptions} & E1: A check fails and the owner is told what is missing. \\ \hline
+\textbf{Business rules} & BR-9. Businesses are listed without waiting for verification; verification is automatic and administrators review only the referred cases. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Manage Offers and Campaigns (UC-5)}\label{tab:uc5}\\
+\hline
+\textbf{Use case ID} & UC-5 \\ \hline
+\textbf{Use case name} & Manage Offers and Campaigns \\ \hline
+\textbf{Actors} & Primary: Business Owner. \\ \hline
+\textbf{Description} & Creates, updates, activates and deactivates promotional offers and groups offers into a promotional campaign. \\ \hline
+\textbf{Preconditions} & The owner is logged in and owns a business. Activating an offer or publishing a campaign needs a verified business. \\ \hline
+\textbf{Postconditions} & The offer or campaign is saved and, when active and within its dates, is shown to customers; followers of the business are notified. \\ \hline
+\textbf{Normal flow} & 1. The owner opens Offers for a business.\newline 2. The owner enters title, description, deal type and value, start date, end date and terms.\newline 3. The system validates the dates and the deal value.\newline 4. The owner activates the offer.\newline 5. The system saves it, checks it for scam wording and notifies customers who saved the business. \\ \hline
+\textbf{Alternative flows} & A1: The owner deactivates or deletes an offer.\newline A2: The owner adds offers to a campaign and publishes it. \\ \hline
+\textbf{Exceptions} & E1: The end date is before the start date.\newline E2: An unrealistic discount (above 90\%) is flagged for an administrator. \\ \hline
+\textbf{Business rules} & An offer is shown only between its start and end dates and while it is active. A business has at most one campaign at a time. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Filter and Compare Businesses (UC-7)}\label{tab:uc7}\\
+\hline
+\textbf{Use case ID} & UC-7 \\ \hline
+\textbf{Use case name} & Filter and Compare Businesses \\ \hline
+\textbf{Actors} & Primary: Customer. \\ \hline
+\textbf{Description} & Narrows search results by category, price, rating, distance, open now, offers and verified status, and compares two or three selected businesses side by side. It extends Search Businesses (UC-6). \\ \hline
+\textbf{Preconditions} & Search results are displayed. \\ \hline
+\textbf{Postconditions} & The filtered list or the comparison view is displayed. \\ \hline
+\textbf{Normal flow} & 1. The customer opens the filters and chooses values.\newline 2. The system returns the matching published businesses, sorted as chosen.\newline 3. The customer selects two or three businesses and chooses Compare.\newline 4. The system shows price, rating, services, offers and distance side by side. \\ \hline
+\textbf{Alternative flows} & A1: The customer clears the filters. \\ \hline
+\textbf{Exceptions} & E1: No business matches, so the system shows an empty result with a hint.\newline E2: A filter combination is invalid (for example distance without a location), so the system explains why. \\ \hline
+\textbf{Business rules} & BR-12: a comparison holds two to three businesses. Only published businesses that are not suspended are returned. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Submit Review and Rating (UC-9)}\label{tab:uc9}\\
+\hline
+\textbf{Use case ID} & UC-9 \\ \hline
+\textbf{Use case name} & Submit Review and Rating \\ \hline
+\textbf{Actors} & Primary: Customer. Secondary: Firebase Cloud Messaging (push to the owner). \\ \hline
+\textbf{Description} & Allows a customer to rate a business from 1 to 5 stars and write a review with up to three photos. \\ \hline
+\textbf{Trigger} & The customer selects Write a review on a business. \\ \hline
+\textbf{Preconditions} & The customer is logged in and the business is published. \\ \hline
+\textbf{Postconditions} & The review is stored, the average rating and the review count of the business are recalculated, and the owner is notified. \\ \hline
+\textbf{Normal flow} & 1. The customer opens the business details and selects Write a review.\newline 2. The customer chooses a rating, optionally writes a comment and adds up to three photos.\newline 3. The customer submits the review.\newline 4. The system checks that the customer is not the owner and has no active review of this business.\newline 5. The system stores the review and recalculates the rating.\newline 6. The system checks the text against the moderation rules and notifies the owner. \\ \hline
+\textbf{Alternative flows} & A1: The customer edits or deletes the review later; the rating is recalculated. \\ \hline
+\textbf{Exceptions} & E1: The customer owns the business, so the system refuses (the owner can reply instead).\newline E2: The customer already reviewed the business, so the system asks to edit the existing review.\newline E3: The rating is outside 1 to 5 or the text is too long.\newline E4: The customer is not signed in. \\ \hline
+\textbf{Business rules} & BR-4: one active review per business per user. The owner cannot review their own business. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Use AI Chatbot (UC-11)}\label{tab:uc11}\\
+\hline
+\textbf{Use case ID} & UC-11 \\ \hline
+\textbf{Use case name} & Use AI Chatbot \\ \hline
+\textbf{Actors} & Primary: Customer. Secondary: AI model API (Claude). \\ \hline
+\textbf{Description} & Answers a question about businesses in natural language, using only data stored in the platform. \\ \hline
+\textbf{Trigger} & The customer opens the chatbot and sends a question. \\ \hline
+\textbf{Preconditions} & The customer is logged in and published businesses exist. \\ \hline
+\textbf{Postconditions} & An answer, or a statement that no information is available, is displayed together with the businesses it is based on. \\ \hline
+\textbf{Normal flow} & 1. The customer types a question or chooses a suggested one.\newline 2. The system retrieves the most relevant published, non-suspended businesses with PostgreSQL full-text search and structured filters.\newline 3. The system sends the question and the retrieved facts to the language model and instructs it to answer only from them.\newline 4. The system displays the answer with links to the businesses used. \\ \hline
+\textbf{Alternative flows} & A1: The customer asks a follow-up question. \\ \hline
+\textbf{Exceptions} & E1: No relevant business data are found, so the system says it has no information instead of guessing.\newline E2: The AI service is unavailable, so the system shows an error and asks the customer to try again. \\ \hline
+\textbf{Business rules} & BR-8: responses are based on stored platform data only (LI-4). \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Message a Business (UC-12)}\label{tab:uc12}\\
+\hline
+\textbf{Use case ID} & UC-12 \\ \hline
+\textbf{Use case name} & Message a Business \\ \hline
+\textbf{Actors} & Primary: Customer. The owner's replies are in UC-29. \\ \hline
+\textbf{Description} & Sends an inquiry about products, services, prices, availability or appointments to a business. \\ \hline
+\textbf{Trigger} & The customer selects Message on a business profile. \\ \hline
+\textbf{Preconditions} & The customer is logged in and the business is published. \\ \hline
+\textbf{Postconditions} & The message is stored in the conversation, marked unread for the receiver and delivered live over a WebSocket; if the receiver is not in the app a push notification is sent. \\ \hline
+\textbf{Normal flow} & 1. The customer opens the business profile and selects Message.\newline 2. The system opens the existing conversation with this business or creates one.\newline 3. The customer types a message or attaches a photo and sends it.\newline 4. The system stores the message and delivers it to the owner. \\ \hline
+\textbf{Alternative flows} & A1: The customer continues a conversation from the Chat tab. \\ \hline
+\textbf{Exceptions} & E1: The message is empty or too long.\newline E2: The conversation is blocked or closed.\newline E3: The customer owns the business, so the system refuses. \\ \hline
+\textbf{Business rules} & BR-15: one conversation per customer and business, readable only by its two participants unless it is reported. BR-19: either participant can block the conversation. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Manage Content (UC-13)}\label{tab:uc13}\\
+\hline
+\textbf{Use case ID} & UC-13 \\ \hline
+\textbf{Use case name} & Manage Content \\ \hline
+\textbf{Actors} & Primary: Admin. \\ \hline
+\textbf{Description} & Decides on reported and automatically flagged reviews, conversations, businesses, offers and campaigns, and removes spam, fake or inappropriate content. \\ \hline
+\textbf{Preconditions} & The administrator is logged in and a report or a flag is open. \\ \hline
+\textbf{Postconditions} & The content is removed or kept, the reports and flags are resolved, the people affected and the reporters are notified, and the decision is logged. \\ \hline
+\textbf{Normal flow} & 1. The administrator opens the reports or flags queue.\newline 2. The administrator opens an item and reviews the content, the reports and the flags.\newline 3. The administrator removes it, giving a reason from the Community Guidelines, or keeps it.\newline 4. The system records the decision in the audit log and notifies the people affected and the reporters. \\ \hline
+\textbf{Alternative flows} & A1: The administrator dismisses the report and the content stays.\newline A2: The administrator also acts on the account (UC-16). \\ \hline
+\textbf{Exceptions} & E1: Another administrator already resolved the item. \\ \hline
+\textbf{Business rules} & BR-10 and BR-13. Only administrators can remove content. A removed review is hidden and kept, and every decision is written to the audit log. Nothing is hidden automatically. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\small\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.20cm}|L{11.70cm}|}
+\caption{Detailed use case: Report Content (UC-26)}\label{tab:uc26}\\
+\hline
+\textbf{Use case ID} & UC-26 \\ \hline
+\textbf{Use case name} & Report Content \\ \hline
+\textbf{Actors} & Primary: Customer or Business Owner. \\ \hline
+\textbf{Description} & Reports a review, a conversation the user takes part in, or a business, giving a reason, so that an administrator can decide (UC-13). \\ \hline
+\textbf{Preconditions} & The user is logged in. \\ \hline
+\textbf{Postconditions} & The report is stored with the status open and appears in the administrator's reports queue. \\ \hline
+\textbf{Normal flow} & 1. The user selects Report on a review, a conversation or a business.\newline 2. The user chooses a reason and adds an optional note.\newline 3. The system stores the report and confirms it. \\ \hline
+\textbf{Alternative flows} & A1: The user reports the same item again and is told that a report already exists. \\ \hline
+\textbf{Exceptions} & E1: The item no longer exists. \\ \hline
+\textbf{Business rules} & BR-13: one report per reporter per item. Reporting a conversation shares it with the moderators, and the report sheet says so (BR-15). \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{System Sequence Diagram (Analysis Level)}\label{sec:2.6}
+
+A system sequence diagram shows one actor and the whole system as a single lifeline, with the events the actor sends and the answers of the system. \figref{fig:ssd} gives an overview of the three roles. \figref{fig:ssdcust}, \figref{fig:ssdowner} and \figref{fig:ssdadmin} then show the important use cases of each role in detail. Their internal objects appear in the design sequence diagrams of Section~\ref{sec:3.5}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{sequence_ssd.jpg}
+  \caption{System sequence diagram of Khojlo: overview of the three roles}
+  \label{fig:ssd}
+\end{figure}
+
+The overview starts with the customer, who logs in, searches, views a business, submits a review and sends a message. The business owner registers a business, creates an offer and replies to a message. The administrator opens the reports, resolves a report and verifies a business. Every event is answered by the system with the data or the confirmation shown in the figure.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{ssd_customer.jpg}
+  \caption{System sequence diagram of the customer: search, compare and review a business}
+  \label{fig:ssdcust}
+\end{figure}
+
+In \figref{fig:ssdcust} the customer logs in and receives a session token. The system returns the search results with new businesses first, then a side-by-side comparison of the chosen businesses and the details of one business with its offers and reviews. When the customer submits a review the system answers in one of three ways: a validation error when the rating or the text is invalid, a refusal when the customer owns the business or has already reviewed it, or the published review with the new average rating.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{ssd_owner.jpg}
+  \caption{System sequence diagram of the business owner: register, verify and promote a business}
+  \label{fig:ssdowner}
+\end{figure}
+
+In \figref{fig:ssdowner} the owner registers a business. The system answers with a validation error when a required field is missing or the map pin is invalid, and otherwise lists the business with its verification status. The owner then sends the storefront photo and the system runs the four checks and returns whether they passed or what is still missing. The owner creates an offer, which the system rejects when the end date is before the start date and saves otherwise, and replies to a customer message, which the system delivers.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{ssd_admin.jpg}
+  \caption{System sequence diagram of the administrator: resolve a report and decide a verification}
+  \label{fig:ssdadmin}
+\end{figure}
+
+In \figref{fig:ssdadmin} the administrator opens the queue of reports and flags and resolves a report: the content is removed or the account suspended, or the report is dismissed. The administrator then reviews a business with its open reports and flags and decides the verification: approve (the status becomes Verified), or reject or ask for more information (the status becomes Rejected or Needs info and the note is saved). The owner is notified of the decision, and the administrator can view the audit log of all decisions.
+
+\section{Non-Functional Requirements}\label{sec:2.7}
+
+Non-functional requirements state the quality attributes of the system. They are specific and measurable, and \tabref{tab:nfr} summarises them; the subsections explain each category.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{1.09cm}|L{2.14cm}|L{11.17cm}|}
+\caption{Non-functional requirements of Khojlo}\label{tab:nfr}\\
+\hline
+\textbf{ID} & \textbf{Category} & \textbf{Requirement} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Category} & \textbf{Requirement} \\ \hline
+\endhead
+USE-1 & Usability & Users shall reach a business search from the home screen in at most three interactions. \\ \hline
+USE-2 & Usability & The user interface shall be consistent across the mobile and web platforms. \\ \hline
+USE-3 & Usability & The system shall show a clear validation message whenever the user enters invalid data. \\ \hline
+USE-4 & Usability & Business details shall open from a search result with a single tap. \\ \hline
+USE-5 & Usability & The AI chatbot shall always be reachable from the main navigation. \\ \hline
+USE-6 & Usability & A new user shall complete account registration within 2 minutes under normal conditions. \\ \hline
+PER-1 & Performance & 95\% of application pages shall load completely within 4 seconds over a 20 Mbps or faster connection. \\ \hline
+PER-2 & Performance & The system shall return search results within 3 seconds for 95\% of requests. \\ \hline
+PER-3 & Performance & Business profile details shall be displayed within 2 seconds of selection. \\ \hline
+PER-4 & Performance & The AI chatbot shall respond within 5 seconds for 90\% of questions. \\ \hline
+PER-5 & Performance & The system shall support at least 200 concurrent users without significant degradation. \\ \hline
+PER-6 & Performance & A chat message shall reach a recipient who has the app open within 2 seconds for 90\% of messages. \\ \hline
+REL-1 & Reliability & The system shall maintain data integrity during all create, update and delete operations. \\ \hline
+REL-2 & Reliability & The system shall recover automatically from temporary server failures without losing stored data. \\ \hline
+REL-3 & Reliability & The system shall successfully process at least 99\% of valid user requests. \\ \hline
+REL-4 & Reliability & Reviews, ratings, messages and business information shall persist across system restarts. \\ \hline
+REL-5 & Reliability & A message sent to an offline recipient shall be stored and shown when the recipient next opens the app. \\ \hline
+SEC-1 & Security & Passwords shall be stored only as one-way bcrypt hashes and never be readable. \\ \hline
+SEC-2 & Security & Only a business's owner shall modify its profile; administrators act on businesses only through the audited admin functions. \\ \hline
+SEC-3 & Security & Administrative functions shall be accessible only to authorised administrators. \\ \hline
+SEC-4 & Security & All client-server communication shall use HTTPS, and real-time features shall use secure WebSockets (WSS). \\ \hline
+SEC-5 & Security & A conversation's messages shall be accessible only to its participants, unless a participant reports the conversation. \\ \hline
+SEC-6 & Security & Suspended and banned accounts shall be refused at sign-in and on every request. \\ \hline
+SEC-7 & Security & The system shall collect only the personal data a feature needs; the device location shall be used only for the request it was sent with. \\ \hline
+SEC-8 & Security & Deleting an account shall remove the user's personal data immediately, and the user's sessions shall stop working. \\ \hline
+SEC-9 & Security & After five wrong passwords for an email from one address, sign-in for that email and address shall be refused for 15 minutes, even with the right password, without revealing whether the email has an account. \\ \hline
+SCA-1 & Scalability & New business categories shall be addable without major modification. \\ \hline
+SCA-2 & Scalability & The system shall support expansion to additional cities and regions. \\ \hline
+SCA-3 & Scalability & The database shall support growth in users, businesses, reviews, ratings and messages without significant performance degradation. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\subsection{Reliability}\label{sec:2.7.1}
+
+Reliability requirements describe how dependable the system is when it is used. A failure is any valid request that the system does not process successfully, for example a review that is lost or a message that is not delivered. The target for valid requests is 99\% (REL-3), and stored data must survive restarts (REL-4). Failures of external services such as push delivery are recovered by retrying: a push token that the provider reports as invalid is forgotten, and a message that could not be pushed stays in the conversation until the recipient opens it (REL-5).
+
+\subsection{Usability}\label{sec:2.7.2}
+
+Usability requirements keep the application easy to learn and use. The most frequent task, finding a business, is limited to three interactions from the home screen (USE-1), details open with one tap (USE-4), and every validation error is explained in words (USE-3). Registration is short so that a new user finishes within two minutes (USE-6).
+
+\subsection{Performance}\label{sec:2.7.3}
+
+Performance requirements give response-time and capacity targets that can be measured. Search and profile pages must respond within 3 and 2 seconds (PER-2, PER-3), chat delivery within 2 seconds for 90\% of messages (PER-6) and chatbot answers within 5 seconds for 90\% of questions (PER-4). The system is designed for at least 200 concurrent users (PER-5).
+
+\subsection{Security}\label{sec:2.7.4}
+
+Security requirements say what must be protected and from whom. Passwords must not be recoverable (SEC-1), the admin functions and private conversations are closed to other users (SEC-3, SEC-5), banned users cannot use the system (SEC-6), guessing passwords is throttled (SEC-9), and users control their own data (SEC-7, SEC-8). The techniques that satisfy these requirements are described in Section~\ref{sec:4.4}.
+
+\subsection{Scalability}\label{sec:2.7.5}
+
+Scalability requirements prepare the system for growth. Categories are rows in a table and not program code (SCA-1), and the data model does not depend on a city, so another city needs only new data (SCA-2).
+
+\section{External Interface Requirements}\label{sec:2.8}
+
+This section describes how the system communicates with its users, with other software and with hardware.
+
+\subsection{User Interface Requirements}\label{sec:2.8.1}
+
+The application follows Material design in Flutter and has five tabs on a floating bottom bar: Home, Explore, Map, Chat and Business. Every screen uses the same colours, icon set and button styles, validation messages appear next to the field that caused them, and the app explains why it needs the location before the device asks for permission. Screens adapt to phone sizes and to the browser window. The mock-ups prepared with Figma communicate the requirements but are not the final screens. The final screens are shown in Section~\ref{sec:4.6}.
+
+\subsection{Software Interfaces}\label{sec:2.8.2}
+
+The mobile and web client talks to the FastAPI backend through REST endpoints under /api/\allowbreak{}v1 and a WebSocket at /ws. The backend uses PostgreSQL 14 or later through SQLAlchemy 2, verifies Google identity tokens, sends email through an SMTP server, sends push messages through the Firebase Cloud Messaging HTTP API, looks up addresses with Photon and Nominatim, requests routes from OpenRouteService, and calls the language-model API for the chatbot. The client loads vector map tiles from OpenFreeMap.
+
+\subsection{Hardware Interfaces}\label{sec:2.8.3}
+
+The system runs on Android 10 or later and on current versions of Chrome, Firefox, Edge and Safari. The application uses the device camera to take the storefront photo and to attach photos, the location sensor for nearby businesses and distance, and the network interface. No special hardware is needed on the server beyond a Linux host.
+
+\subsection{Communications Interfaces}\label{sec:2.8.4}
+
+All client-server traffic uses HTTPS and live chat uses WSS in deployment. One-time codes for email verification and password reset are sent by email. Push notifications are sent through Firebase Cloud Messaging when a notifiable event occurs, for example a new review, an offer from a saved business, a new message to a recipient who is not in the app, or a moderation decision. Users can turn each type of notification off, except notices about moderation decisions.
+

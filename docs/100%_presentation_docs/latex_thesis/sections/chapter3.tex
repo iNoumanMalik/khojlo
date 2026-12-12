@@ -1,0 +1,353 @@
+%% Chapter 3 -- generated from the Khojlo thesis text. Edit freely in Overleaf.
+\chapter{Design and Architecture}\label{ch:3}
+
+This chapter presents the Software Design Description (SDD) of Khojlo: its conceptual architecture, architecture style, data design and design models. The scenario-based models and the analysis-level system sequence diagram are in Chapter 2; this chapter gives the class-based models, the functional models and the behavioural models.
+
+\section{System Architecture}\label{sec:3.1}
+
+The conceptual architecture in \figref{fig:arch} gives the big picture: the main components, where each one runs, the technologies used and how data flow between them.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{architecture_conceptual.jpg}
+  \caption{Conceptual architecture of Khojlo}
+  \label{fig:arch}
+\end{figure}
+\end{landscape}
+
+Khojlo has three tiers. The client tier is the Flutter application on an Android phone or in a web browser. It shows the screens, keeps the user's session in secure storage, draws maps with MapLibre and receives push messages through the Firebase client. The application tier is a FastAPI server. Its REST API serves the discovery, search, review, business, promotion, notification, moderation and account functions, and a realtime hub on a WebSocket carries chat messages, typing signals and read receipts. The data tier is a PostgreSQL database hosted on Supabase that holds all persistent data, including uploaded photos.
+
+Traffic between the tiers is encrypted: HTTPS for REST, WSS for chat and TLS for the database connection. The server also calls external services: Google for the verification of ID tokens, an SMTP server for one-time codes, Firebase Cloud Messaging for push, Photon and Nominatim for address lookup, OpenRouteService for routes, and the Claude API for the chatbot. The phone itself loads map tiles from OpenFreeMap. The AI modules (chatbot and recommender) run inside the application tier and are drawn with dashed lines in the diagram to set them apart as the AI modules. \tabref{tab:components} explains the responsibility of each component, the technology used and the security mechanism that protects it.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{2.14cm}|L{4.08cm}|L{3.55cm}|L{4.13cm}|}
+\caption{Technologies, components and security mechanisms used in the system architecture}\label{tab:components}\\
+\hline
+\textbf{Component} & \textbf{Description} & \textbf{Technology used} & \textbf{Security mechanism} \\ \hline
+\endfirsthead
+\hline
+\textbf{Component} & \textbf{Description} & \textbf{Technology used} & \textbf{Security mechanism} \\ \hline
+\endhead
+Mobile and web app & User-facing interface for customers, owners and administrators. & Flutter, Dart, Riverpod, go\_\allowbreak{}router, dio & TLS; tokens kept in secure storage; role-based navigation guard; input validation. \\ \hline
+REST API & Business logic and the endpoints for all modules. & Python, FastAPI, Pydantic & JWT access and refresh tokens; role checks on every route; request validation; sign-in throttling. \\ \hline
+Realtime hub & Live chat delivery, typing signals and read receipts. & FastAPI WebSocket & The first message must carry a valid access token; refresh tokens are refused; only conversation participants receive events. \\ \hline
+Database & Stores users, businesses, offers, reviews, conversations, notifications, moderation records and photos. & PostgreSQL 14+ on Supabase, SQLAlchemy 2, Alembic & TLS connection; bcrypt password hashes; ORM-bound parameters; constraints and cascades. \\ \hline
+Background jobs & Push delivery, offer expiry and the trending digest. & FastAPI background tasks, Python & Run on the server only; secrets in environment variables. \\ \hline
+Push service & Delivers notifications to devices. & Firebase Cloud Messaging & Device tokens are stored per user; invalid tokens are removed. \\ \hline
+Map services & Map tiles, address lookup and routes. & MapLibre, OpenFreeMap, Photon, Nominatim, OpenRouteService & No user data are sent except the searched text or coordinates. \\ \hline
+Email service & Sends verification and reset codes. & SMTP server & TLS; codes expire after 10 minutes and are limited per day. \\ \hline
+AI services & Chatbot answers and recommendations. & Claude API, PostgreSQL full-text search & API key kept on the server; the model receives only published business data. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Architecture Style/Pattern}\label{sec:3.2}
+
+After the conceptual architecture, this section describes the internal style that divides the software into logical parts.
+
+Khojlo uses a client--server architecture whose server is a layered, modular monolith. \figref{fig:layered} shows five layers. Layers 1 and 2 run on the phone: the presentation layer (screens, state providers, navigation and the design system) and the client data and device layer (repositories, the HTTP and WebSocket clients, location, maps, storage and push). Layers 3 to 5 run on the server: the API layer (routers, schemas and authentication dependencies), the business logic layer (services such as verification, moderation, search, reviews, chat and notifications) and the data access and storage layer (ORM models, sessions, migrations and PostgreSQL). Each layer calls only the layer directly below it. A security layer cuts across all of them: TLS, JWT tokens, bcrypt hashing, role-based access, input validation, secure token storage, rate and size limits and secrets kept in the environment.
+
+The style was chosen for three reasons. First, one deployable backend is simple to build, test and host for a three-person team, while the services layer keeps each module separate enough to change on its own. Second, the layers make the business rules independent of HTTP, so the same service functions serve REST routes, the WebSocket and background jobs, and they can be tested without a web server. Third, the design uses two patterns that keep it extensible: the Strategy pattern \cite{gamma1994} for search, where a SearchEngine applies a list of SearchStrategy objects (keyword, category, location, area, price, rating, offer, verified and open-now filters) so that a new filter needs only a new class, and the Adapter idea for the external services, where maps, push, email and geocoding sit behind small interfaces so that a provider can be replaced, for example Google Maps for OpenStreetMap.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{architecture_layered.jpg}
+  \caption{Layered architecture of Khojlo}
+  \label{fig:layered}
+\end{figure}
+\end{landscape}
+
+The UML package diagrams show how the source code is organised and which packages depend on which. In the backend (\figref{fig:pkgback}) the main package starts the application and depends on the API and database packages, the API package depends on the services and schemas, the services depend on the schemas, and every package depends on the foundation packages (models and core). The dependencies point downwards and there is no cycle. The search package is nested inside the services.
+
+The Flutter application (\figref{fig:pkgflutter}) is split into an app shell, feature packages and core packages. Features depend on the core packages (network, storage, maps, location, push, realtime, theme, models, ui and widgets) and on a few other features, for example the business pages use the reviews and chat features. The router in the core is the composition root that imports all features. The only upward dependency, drawn with a dashed arrow, is from the notifications feature to the router, which opens the right screen when a push notification is tapped.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{package_backend.jpg}
+  \caption{Package diagram of the backend}
+  \label{fig:pkgback}
+\end{figure}
+\end{landscape}
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{package_flutter.jpg}
+  \caption{Package diagram of the Flutter application}
+  \label{fig:pkgflutter}
+\end{figure}
+\end{landscape}
+
+The component diagram in \figref{fig:component} shows the main components with their provided and required interfaces. The mobile app requires the REST API and the realtime hub; the domain services require data access, which requires PostgreSQL, and the adapters for push, email, maps and AI connect the services to the external systems. The two AI components are drawn dashed to set them apart as the AI modules.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{component_diagram.jpg}
+  \caption{Component diagram of Khojlo}
+  \label{fig:component}
+\end{figure}
+\end{landscape}
+
+\section{Data Representation [Diagram + Description]}\label{sec:3.3}
+
+This section explains how the information domain of Khojlo is turned into data structures: the class diagram of the domain, the relational data model of the database, and a data dictionary.
+
+\subsection{Class Diagram}\label{sec:3.3.1}
+
+The class diagram in \figref{fig:class} shows the main classes of the domain, their attributes and operations (a minus sign marks a private member and a plus sign a public one) and the relationships between them. Italic names mark abstract classes and interfaces.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{class_diagram.jpg}
+  \caption{Class diagram of Khojlo}
+  \label{fig:class}
+\end{figure}
+\end{landscape}
+
+The abstract class User holds the attributes common to every user (id, full name, email, hashed password, phone and role) and the operations login, logout, updateProfile and hashPassword. Customer, BusinessOwner and Admin inherit from it; in the database they are the three values of the role column of a single users table. A Customer searches and compares businesses, saves favourites in SavedLists, writes reviews and sends messages, and has interests and a UserPreference object that stores the preferred categories, price range and location used for recommendations. A BusinessOwner registers and updates a business, creates offers, and replies to reviews and messages. An Admin verifies businesses, moderates content and suspends users.
+
+A Business has a name, category, description, address, map position, price level, verification status, rating and review count. It owns its Reviews and Offers: these parts are composed of the business and do not exist without it. In the same way, a Conversation is composed of its Messages, and a SavedList and a UserPreference belong to one Customer. Search follows the Strategy pattern: the SearchEngine applies a SearchStrategy, which KeywordSearch, CategorySearch and LocationSearch implement. The Chatbot interface is realised by RAGChatbot, which reads business data to retrieve context and to generate an answer. MapService is an abstract class that MapLibreService implements to show a location and to give directions.
+
+\subsection{Data Model}\label{sec:3.3.2}
+
+Khojlo uses a relational data model in PostgreSQL. The database has 28 tables. \figref{fig:erd} shows the 13 core tables and their relationships in crow's foot notation, and \tabref{tab:stores} groups all 28 tables into five groups of data, D1 to D5. Every row has an auto-incrementing integer primary key, related rows are linked by foreign keys, and unique constraints keep the data consistent, for example one active review per user and business, and one saved entry per list and business. Photos are stored in the database as processed binary rows in the media table, so no separate file store is needed.
+
+The central table is USER, which holds the account data and a role (customer, business owner or admin); there are no separate tables for the roles. A user with the owner role owns BUSINESS rows. Each business is classified by one CATEGORY, described by SERVICE and OPENING\_\allowbreak{}HOURS rows, and publishes OFFER rows. A user writes REVIEW rows and keeps businesses in named SAVED\_\allowbreak{}LIST rows, each holding SAVED\_\allowbreak{}BUSINESS entries. A CONVERSATION links one customer to one business, and each MESSAGE belongs to a conversation and has a sender and a receiver. Users receive NOTIFICATION rows, and any user can file a BUSINESS\_\allowbreak{}REPORT that an administrator resolves.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{erd_core.jpg}
+  \caption{Entity relationship diagram of Khojlo (13 core tables of 28)}
+  \label{fig:erd}
+\end{figure}
+\end{landscape}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{6.37cm}|L{4.48cm}|}
+\caption{Data stores of Khojlo}\label{tab:stores}\\
+\hline
+\textbf{Data store} & \textbf{Tables} & \textbf{Purpose} \\ \hline
+\endfirsthead
+\hline
+\textbf{Data store} & \textbf{Tables} & \textbf{Purpose} \\ \hline
+\endhead
+D1 Users and favourites & users, otp\_\allowbreak{}codes, saved\_\allowbreak{}lists, saved\_\allowbreak{}businesses, search\_\allowbreak{}queries & Accounts, one-time codes, saved lists, search history \\ \hline
+D2 Businesses and offers & businesses, categories, services, opening\_\allowbreak{}hours, business\_\allowbreak{}photos, media, offers, campaigns, campaign\_\allowbreak{}offers, campaign\_\allowbreak{}services, business\_\allowbreak{}views & Business listings, photos, offers, campaigns, view counts \\ \hline
+D3 Reviews & reviews, review\_\allowbreak{}photos, review\_\allowbreak{}votes, review\_\allowbreak{}reports & Ratings, reviews and their reports \\ \hline
+D4 Messages and notifications & conversations, messages, conversation\_\allowbreak{}reports, notifications, device\_\allowbreak{}tokens & Chat and notifications \\ \hline
+D5 Moderation records & business\_\allowbreak{}reports, moderation\_\allowbreak{}flags, moderation\_\allowbreak{}actions & Reports, automatic flags and the audit log \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\subsection{Data Dictionary}\label{sec:3.3.3}
+
+The main attributes of the entities are listed in \tabref{tab:dUser} to \tabref{tab:dMsg} (including \tabref{tab:dBiz}, \tabref{tab:dRev}, \tabref{tab:dSaved} and \tabref{tab:dOffer}), following the entity relationship diagram. Most tables have a created\_\allowbreak{}at timestamp. Soft deletion (deleted\_\allowbreak{}at) is used only for reviews, offers and campaigns; an administrator hides a review by setting is\_\allowbreak{}approved to false, and deleting an account removes the user's data permanently.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the USER entity}\label{tab:dUser}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+id & integer & Primary key. \\ \hline
+full\_\allowbreak{}name & string & Full name of the user. \\ \hline
+email & string & Unique email address used for login. \\ \hline
+hashed\_\allowbreak{}password & string & bcrypt hash of the password (empty for accounts that only use Google). \\ \hline
+google\_\allowbreak{}id & string & Unique Google account identifier, when the user signs in with Google. \\ \hline
+role & enum & customer, business\_\allowbreak{}owner or admin. \\ \hline
+phone & string & Contact number. \\ \hline
+interests & json & Categories the user is interested in, used for the feed and for recommendations. \\ \hline
+is\_\allowbreak{}verified & boolean & True once the email address is verified. \\ \hline
+is\_\allowbreak{}banned, suspended\_\allowbreak{}until & boolean, datetime & Account standing set by an administrator. \\ \hline
+privacy\_\allowbreak{}consent\_\allowbreak{}at & datetime & When the user agreed to the current privacy policy. \\ \hline
+created\_\allowbreak{}at & datetime & Creation time. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the BUSINESS entity}\label{tab:dBiz}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+id & integer & Primary key. \\ \hline
+owner\_\allowbreak{}id & integer & Foreign key to the owner (USER). \\ \hline
+category\_\allowbreak{}id & integer & Foreign key to CATEGORY (optional; Other uses custom\_\allowbreak{}category). \\ \hline
+name, description, address, phone & string, text & Name, description, postal address and contact number. \\ \hline
+latitude, longitude & float & Map pin used for the map and for distance. \\ \hline
+price\_\allowbreak{}level, price\_\allowbreak{}min, price\_\allowbreak{}max & string, integer & Price level and price range in rupees, used for filtering and comparison. \\ \hline
+is\_\allowbreak{}published & boolean & Whether the business is listed. \\ \hline
+verification\_\allowbreak{}status & enum & unverified, pending\_\allowbreak{}review, needs\_\allowbreak{}info, verified or rejected. \\ \hline
+suspended\_\allowbreak{}at & datetime & Set when an administrator suspends the listing. \\ \hline
+rating, review\_\allowbreak{}count & float, integer & Average rating and number of reviews, recalculated on every review change. \\ \hline
+created\_\allowbreak{}at & datetime & Creation time; used to decide whether the business is new. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+Opening hours are stored in OPENING\_\allowbreak{}HOURS, services in SERVICE and photos in BUSINESS\_\allowbreak{}PHOTO.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the REVIEW entity}\label{tab:dRev}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+id & integer & Primary key. \\ \hline
+business\_\allowbreak{}id, user\_\allowbreak{}id & integer & Foreign keys to the reviewed business and the author. \\ \hline
+rating & integer & 1 to 5. \\ \hline
+comment & text & Written feedback. \\ \hline
+owner\_\allowbreak{}reply & text & The owner's reply. \\ \hline
+is\_\allowbreak{}approved & boolean & False when an administrator has removed the review. \\ \hline
+created\_\allowbreak{}at, deleted\_\allowbreak{}at & datetime & Creation time and soft-deletion time (when the author deletes the review). \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the SAVED\_\allowbreak{}LIST and SAVED\_\allowbreak{}BUSINESS entities}\label{tab:dSaved}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+SAVED\_\allowbreak{}LIST.\allowbreak{}id & integer & Primary key. \\ \hline
+SAVED\_\allowbreak{}LIST.\allowbreak{}user\_\allowbreak{}id & integer & Foreign key to the owner of the list. \\ \hline
+SAVED\_\allowbreak{}LIST.\allowbreak{}name & string & Name of the list. \\ \hline
+SAVED\_\allowbreak{}BUSINESS.\allowbreak{}id & integer & Primary key. \\ \hline
+SAVED\_\allowbreak{}BUSINESS.\allowbreak{}list\_\allowbreak{}id, business\_\allowbreak{}id & integer & Foreign keys to the list and the saved business; the pair is unique. \\ \hline
+SAVED\_\allowbreak{}BUSINESS.\allowbreak{}created\_\allowbreak{}at & datetime & Time of saving. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the OFFER entity}\label{tab:dOffer}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+id & integer & Primary key. \\ \hline
+business\_\allowbreak{}id & integer & Foreign key to the business. \\ \hline
+title, description & string, text & Title and description of the offer. \\ \hline
+deal\_\allowbreak{}type, deal\_\allowbreak{}value & enum, float & Type (percent\_\allowbreak{}off, amount\_\allowbreak{}off, bogo, free\_\allowbreak{}item or other) and value. \\ \hline
+start\_\allowbreak{}date, end\_\allowbreak{}date & date & Period in which the offer is valid. \\ \hline
+terms & text & Terms of the offer. \\ \hline
+is\_\allowbreak{}active & boolean & Whether the owner has switched the offer on. \\ \hline
+deleted\_\allowbreak{}at & datetime & Soft-deletion time. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{1.79cm}|L{9.06cm}|}
+\caption{Attributes of the CONVERSATION and MESSAGE entities}\label{tab:dMsg}\\
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endfirsthead
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\ \hline
+\endhead
+CONVERSATION.\allowbreak{}id & integer & Primary key. \\ \hline
+CONVERSATION.\allowbreak{}customer\_\allowbreak{}id, business\_\allowbreak{}id & integer & Foreign keys to the customer and the business; the pair is unique. \\ \hline
+CONVERSATION.\allowbreak{}last\_\allowbreak{}message\_\allowbreak{}at & datetime & Time of the latest message. \\ \hline
+CONVERSATION.\allowbreak{}blocked\_\allowbreak{}by, closed\_\allowbreak{}at & string, datetime & Set when a participant blocks, or an administrator closes, the conversation. \\ \hline
+MESSAGE.\allowbreak{}id & integer & Primary key. \\ \hline
+MESSAGE.\allowbreak{}conversation\_\allowbreak{}id, sender\_\allowbreak{}id & integer & Foreign keys to the conversation and the sender. \\ \hline
+MESSAGE.\allowbreak{}receiver\_\allowbreak{}id & integer & The user who receives the message, that is the other participant of the conversation. The receiver is always the other participant, so the system finds the receiver through the conversation and does not store it as a separate column; the attribute is shown here to make the intended receiver of a message explicit. \\ \hline
+MESSAGE.\allowbreak{}body, from\_\allowbreak{}business & text, boolean & Message text and whether the business side sent it. \\ \hline
+MESSAGE.\allowbreak{}created\_\allowbreak{}at & datetime & Time sent. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\tabref{tab:rel} summarises the relationships of the entity relationship diagram.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{2.14cm}|L{3.55cm}|L{4.65cm}|}
+\caption{Relationships between entities}\label{tab:rel}\\
+\hline
+\textbf{Entity A} & \textbf{Cardinality} & \textbf{Entity B} & \textbf{Meaning} \\ \hline
+\endfirsthead
+\hline
+\textbf{Entity A} & \textbf{Cardinality} & \textbf{Entity B} & \textbf{Meaning} \\ \hline
+\endhead
+USER & one to many & BUSINESS & A user with the owner role can register several businesses (owner\_\allowbreak{}id). \\ \hline
+CATEGORY & one to many & BUSINESS & A category classifies many businesses; a business has at most one. \\ \hline
+BUSINESS & one to many & SERVICE, OPENING\_\allowbreak{}HOURS, OFFER & A business has several services, opening-hours rows and offers. \\ \hline
+USER, BUSINESS & one to many & REVIEW & A user writes several reviews, one per business; a business receives several. \\ \hline
+USER & one to many & SAVED\_\allowbreak{}LIST & A user keeps several named lists. \\ \hline
+SAVED\_\allowbreak{}LIST, BUSINESS & one to many & SAVED\_\allowbreak{}BUSINESS & A list holds several saved businesses; a business can be in several lists. \\ \hline
+USER, BUSINESS & one to many & CONVERSATION & A customer has one conversation per business. \\ \hline
+CONVERSATION & one to many & MESSAGE & A conversation contains several messages. \\ \hline
+USER & one to many & MESSAGE, NOTIFICATION & A user sends and receives messages and receives notifications. \\ \hline
+BUSINESS & one to many & BUSINESS\_\allowbreak{}REPORT & A business can be reported several times; each report has a reporter and, once decided, an administrator. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Process Flow/Representation}\label{sec:3.4}
+
+The process models show how work flows through the system. Khojlo follows the object-oriented approach, so its core workflow is shown with an activity diagram.
+
+\subsection{Activity Diagram}\label{sec:3.4.1}
+
+The activity diagram in \figref{fig:activity} shows the workflow Verify a business listing (UC-4) with three swimlanes: the business owner, the Khojlo system and the administrator.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{activity_diagram.jpg}
+  \caption{Activity diagram of the business verification workflow}
+  \label{fig:activity}
+\end{figure}
+\end{landscape}
+
+The owner completes the listing and takes a storefront photo in the app. The system re-runs the four checks (email, profile, storefront and record). If all four pass, it marks the business Verified and notifies the owner. If the first three pass and a report or flag is open, it refers the business to the administrator and marks it Pending review. Otherwise it shows what is still missing and the owner fixes it. The administrator reviews the listing, reports and flags and decides: approve (Verified), request more information (Needs info, after which the owner answers and the case returns to the administrator) or reject (Rejected, after which the owner may ask again). An approval forks into two independent activities, writing the audit log entry and notifying the owner, which join before the flow ends.
+
+\section{Design Models [along with descriptions]}\label{sec:3.5}
+
+This section presents the remaining design models: the design sequence diagrams of the three user roles. Each one opens the system box of the corresponding system sequence diagram in Chapter 2 and shows the Flutter application, the FastAPI server, the PostgreSQL database and Firebase Cloud Messaging that take part.
+
+\subsection{Sequence Diagrams}\label{sec:3.5.1}
+
+\figref{fig:seqcust} shows the customer, who logs in, searches and reviews a business. The app posts the login to /auth/\allowbreak{}login, and the server finds the user in PostgreSQL, verifies the password hash and returns a JWT access and refresh token, after which the app shows the home feed. A search sends the keyword and the filters to /search, and the server queries the matching businesses and returns the ranked results. When the customer submits a review, the app posts it to /businesses/\{id\}/reviews. In the alternative fragment, if the customer has already reviewed the business the server answers 409 Conflict and the app says so; otherwise the server inserts the review and recalculates the rating in PostgreSQL, sends a new-review push notification to the owner through Firebase Cloud Messaging and answers 201 Created.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{sequence_customer.jpg}
+  \caption{Design sequence diagram of the customer: search and review a business}
+  \label{fig:seqcust}
+\end{figure}
+
+\figref{fig:seqowner} shows the business owner. The registerBusiness operation posts to /businesses, and the server inserts the business with its services and opening hours, runs the verification checks and answers 201 Created. The createOffer operation posts to /businesses/\{id\}/offers: if the end date is before the start date the server answers 422 Invalid dates; otherwise it inserts the offer and, in the optional fragment, notifies the customers who saved the business when the offer is active. The owner can also reply to a message, which the server stores and pushes to the customer.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{sequence_owner.jpg}
+  \caption{Design sequence diagram of the business owner: register a business and create an offer}
+  \label{fig:seqowner}
+\end{figure}
+
+\figref{fig:seqadmin} shows the administrator. The admin panel loads the open reports from /admin/\allowbreak{}reports. When the administrator resolves a report, the server applies the action (remove or suspend), writes an audit log entry, notifies the affected user and answers that the report is resolved. When the administrator decides a verification, the server sets the status to verified for an approval, or to rejected with the saved note for a rejection, notifies the owner and returns the updated business.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{sequence_admin.jpg}
+  \caption{Design sequence diagram of the administrator: resolve a report and verify a business}
+  \label{fig:seqadmin}
+\end{figure}
+

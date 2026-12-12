@@ -1,0 +1,17 @@
+%% =====================================================================
+%%  PREAMBLE -- extra packages
+%%  The department formatting (fonts, spacing, headings, captions,
+%%  page numbering, checklist) is in styles/comsats-fyp.cls -- do NOT edit it.
+%% =====================================================================
+%% The document class is loaded in main.tex.
+
+%% Extra packages used by the Khojlo report
+\usepackage{pdflscape}      % wide diagrams are placed on landscape pages
+\emergencystretch=3em       % avoids overfull lines with long identifiers
+
+%% Frame used as a placeholder for a screenshot (replace it with \includegraphics)
+\newcommand\shotframe{\setlength{\fboxsep}{0pt}\fbox{\parbox[c][5.5cm][c]{0.86\linewidth}{\centering\small [Insert screenshot]}}}
+
+%% The grey "Guideline" boxes contain instructions and examples.
+%% They are not used in this report; this hides any that remain.
+\hideguidelines

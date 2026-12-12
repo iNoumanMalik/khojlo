@@ -1,0 +1,275 @@
+%% Chapter 5 -- generated from the Khojlo thesis text. Edit freely in Overleaf.
+\chapter{Testing and Evaluation}\label{ch:5}
+
+This chapter describes how Khojlo was tested and what the tests showed. It covers the test approach, unit, functional, business-rule, integration and device tests, and the automated test suites. Every result in the Actual and Result columns was obtained by running the test on the code base on 5 December 2026; results that have not been recorded yet are marked To be recorded.
+
+\section{Manual Testing}\label{sec:5.1}
+
+Manual testing here means test cases that are written down with their input and expected result and then executed and checked against the actual result. The cases were run through the application programming interface of the backend, against an in-memory test database, so that each run starts from a clean state.
+
+\subsection{System Testing}\label{sec:5.1.1}
+
+Four levels of testing are used. Unit testing checks single functions such as the ranking score, the moderation rules and password hashing. Functional testing checks one requirement at a time through the API, including the error cases. Business-rule testing uses decision tables to check that every combination of conditions in a rule gives the right outcome. Integration testing checks that several modules work together, for example a review that changes a rating and notifies the owner. Tests that need a physical phone, such as the camera, the map and push notifications, are listed as device test cases.
+
+The tests ran on Windows 11 with Python 3.10.11, pytest, SQLAlchemy and an in-memory SQLite database, and with Flutter's test runner for the application. Test users, businesses and reviews are created by the tests themselves, so that no real data is used.
+
+\subsection{Unit Testing}\label{sec:5.1.2}
+
+\tabref{tab:unit} lists the unit tests. Each row gives the function, the input and the expected result, and the actual result is the value that the function returned when it was run.
+
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{0.91cm}|L{3.20cm}|L{3.60cm}|L{2.14cm}|L{2.14cm}|L{0.91cm}|}
+\caption{Unit test cases and results}\label{tab:unit}\\
+\hline
+\textbf{ID} & \textbf{Function and purpose} & \textbf{Input} & \textbf{Expected} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Function and purpose} & \textbf{Input} & \textbf{Expected} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endhead
+UT-1 & ranking\_\allowbreak{}score: one very good review must not outrank many & rating 5.0, 1 review & 3.875 & 3.875 & Pass \\ \hline
+UT-2 & ranking\_\allowbreak{}score: many good reviews & rating 4.8, 12 reviews & 4.540 & 4.54 & Pass \\ \hline
+UT-3 & ranking\_\allowbreak{}score: unrated business & rating 0, 0 reviews & $-$1 (ranks last) & $-$1.0 & Pass \\ \hline
+UT-4 & ranking\_\allowbreak{}score: few reviews & rating 4.0, 10 reviews & 3.885 & 3.885 & Pass \\ \hline
+UT-5 & scan\_\allowbreak{}text: harmless review & ``Loved the chai, great service!'' & No flag & No flag & Pass \\ \hline
+UT-6 & scan\_\allowbreak{}text: advance payment request & ``Pay 50\% advance via JazzCash to confirm your order'' & advance\_\allowbreak{}payment & advance\_\allowbreak{}payment & Pass \\ \hline
+UT-7 & scan\_\allowbreak{}text: phone number in a review & ``Call me on 0300 1234567 for a discount'', as a review & phone\_\allowbreak{}in\_\allowbreak{}review & phone\_\allowbreak{}in\_\allowbreak{}review & Pass \\ \hline
+UT-8 & scan\_\allowbreak{}text: the same text outside a review & The same text, not a review & No flag & No flag & Pass \\ \hline
+UT-9 & scan\_\allowbreak{}text: prize scam & ``Congratulations, you have won a lucky draw! Call now to claim'' & prize\_\allowbreak{}scam & prize\_\allowbreak{}scam & Pass \\ \hline
+UT-10 & bcrypt: hash format & Hash of ``Secret123'' & Prefix \$2b\$, 60 characters & Prefix \$2b\$, 60 characters & Pass \\ \hline
+UT-11 & bcrypt: verify the right and the wrong password & ``Secret123'' and ``secret123'' & True and False & True and False & Pass \\ \hline
+UT-12 & bcrypt: no stored hash & Password with a missing hash & False & False & Pass \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+A further unit test checks that the sentence ``The biryani was great, 10/\allowbreak{}10'' in a review raises no flag, so the percent-like pattern does not fire on a normal score.
+
+\subsection{Functional Testing}\label{sec:5.1.3}
+
+\tabref{tab:func} lists the functional test cases. Each case sends a real request to the API of the test application and compares the status code and the message with the expected values. The cases cover registration, sign-in, the throttle, role checks, reviews, search, the feed and chat.
+
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{0.90cm}|L{2.49cm}|L{3.02cm}|L{2.49cm}|L{2.89cm}|L{1.26cm}|}
+\caption{Functional test cases and results}\label{tab:func}\\
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Input} & \textbf{Expected} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Input} & \textbf{Expected} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endhead
+F1 & FR-1 Register & New email and a valid password & 201 Created & 201 Created & Pass \\ \hline
+F2 & FR-1, BR-1 Duplicate email & Register with an email already used & 409 Conflict & 409: ``Email already registered'' & Pass \\ \hline
+F3 & FR-1 Weak password & Password shorter than 8 characters & 422 Rejected & 422: minimum 8 characters & Pass \\ \hline
+F4 & FR-1 Admin sign-up & Register with role admin & 422 Rejected & 422: ``Admin accounts can't be created through sign-up'' & Pass \\ \hline
+F5 & FR-2 Sign in & Correct email and password & 200 and tokens & 200 OK & Pass \\ \hline
+F6 & FR-2, BR-2 Wrong password & Correct email, wrong password & 401 & 401: ``Incorrect email or password'' & Pass \\ \hline
+F7 & SEC-9 Unknown email & Email that has no account & 401, same message as F6 & 401: ``Incorrect email or password'' & Pass \\ \hline
+F8 & SEC-9 Lockout & Five wrong passwords, then the correct one & 429 & 429: ``Too many failed sign-in attempts. Try again in 15 minutes.'' & Pass \\ \hline
+F9 & FR-8, SEC-2 Role check & A customer creates a business & 403 & 403: ``Business owner account required'' & Pass \\ \hline
+F10 & FR-8 Create business & An owner creates a business & 201 Created & 201 Created & Pass \\ \hline
+F11 & FR-6 Own review & The owner reviews their own business & 403 & 403: ``You can't review your own business. You can reply to reviews instead.'' & Pass \\ \hline
+F12 & FR-6 Rating range & Rating 6 & 422 Rejected & 422 Rejected & Pass \\ \hline
+F13 & FR-6 Review & Rating 5 with a comment & 201 Created & 201 Created & Pass \\ \hline
+F14 & FR-6, BR-4 One review & A second review of the same business & 409 Conflict & 409: ``You've already reviewed Brew \& Bloom. Edit your review instead.'' & Pass \\ \hline
+F15 & FR-6 Authentication & Review request without a token & 401 & 401: ``Not authenticated'' & Pass \\ \hline
+F16 & FR-3 Search & Search for the keyword coffee & 200 and results & 200 OK & Pass \\ \hline
+F17 & FR-11 Feed & Open the home feed & 200 and rows & 200 OK & Pass \\ \hline
+F18 & FR-23 Chat & A customer opens a conversation with a business & 200 OK & 200 OK & Pass \\ \hline
+F18b & FR-23 Chat & The customer sends a message & 201 Created & 201 Created & Pass \\ \hline
+F19 & FR-23 Own business & The owner messages their own business & 403 & 403: ``This is your business. Customers' messages appear in your Chat tab.'' & Pass \\ \hline
+F20 & SEC-3 Admin panel & A customer opens the admin overview & 403 & 403: ``Admin account required'' & Pass \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\subsection{Business Rules Testing}\label{sec:5.1.4}
+
+Two rules of Khojlo depend on several conditions at once, so they are tested with decision tables: the automatic verification of a business and the submission of a review. In each table a column is one rule, a Y means that the condition holds and a dash means that it does not matter.
+
+\tabref{tab:dtverify} is the decision table for automatic verification. A business is verified only when all four checks pass; when the first three pass and only the record check fails, it is referred to an administrator; and when any of the first three fails, it stays unverified and the owner is told what is missing.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{4.61cm}|>{\centering\arraybackslash}p{1.61cm}|>{\centering\arraybackslash}p{1.61cm}|>{\centering\arraybackslash}p{1.61cm}|>{\centering\arraybackslash}p{1.61cm}|>{\centering\arraybackslash}p{1.84cm}|}
+\caption{Decision table of the automatic verification rule}\label{tab:dtverify}\\
+\hline
+\textbf{Condition or action} & \textbf{R1} & \textbf{R2} & \textbf{R3} & \textbf{R4} & \textbf{R5} \\ \hline
+\endfirsthead
+\hline
+\textbf{Condition or action} & \textbf{R1} & \textbf{R2} & \textbf{R3} & \textbf{R4} & \textbf{R5} \\ \hline
+\endhead
+Owner's email is verified & Y & Y & N & Y & Y \\ \hline
+Profile is complete & Y & Y & -- & N & Y \\ \hline
+Storefront photo is taken in the app & Y & Y & -- & -- & N \\ \hline
+Record is clean (no open flag or report) & Y & N & -- & -- & -- \\ \hline
+Status becomes Verified & X &  &  &  &  \\ \hline
+Status becomes Pending review &  & X &  &  &  \\ \hline
+Status stays Unverified and the checklist lists what is missing &  &  & X & X & X \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\tabref{tab:dtreview} is the decision table for the submission of a review. A review is stored only when the user is signed in, the business is published, the user is not its owner, the user has no earlier review of it and the rating is from 1 to 5.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{5.14cm}|>{\centering\arraybackslash}p{1.26cm}|>{\centering\arraybackslash}p{1.26cm}|>{\centering\arraybackslash}p{1.26cm}|>{\centering\arraybackslash}p{1.26cm}|>{\centering\arraybackslash}p{1.26cm}|>{\centering\arraybackslash}p{0.96cm}|}
+\caption{Decision table of the review submission rule}\label{tab:dtreview}\\
+\hline
+\textbf{Condition or action} & \textbf{R1} & \textbf{R2} & \textbf{R3} & \textbf{R4} & \textbf{R5} & \textbf{R6} \\ \hline
+\endfirsthead
+\hline
+\textbf{Condition or action} & \textbf{R1} & \textbf{R2} & \textbf{R3} & \textbf{R4} & \textbf{R5} & \textbf{R6} \\ \hline
+\endhead
+User is signed in & Y & N & Y & Y & Y & Y \\ \hline
+Business is published & Y & -- & N & Y & Y & Y \\ \hline
+User is not the owner & Y & -- & -- & N & Y & Y \\ \hline
+User has no earlier review of it & Y & -- & -- & -- & N & Y \\ \hline
+Rating is from 1 to 5 & Y & -- & -- & -- & -- & N \\ \hline
+Review is stored and the rating is updated & X &  &  &  &  &  \\ \hline
+Request is refused (401, 404, 403, 409 or 422) &  & X & X & X & X & X \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\tabref{tab:dtmap} maps each rule to the automated test that covers it. All the tests in the table passed in the run of 5 December 2026.
+
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{1.79cm}|L{7.78cm}|L{2.89cm}|L{1.44cm}|}
+\caption{Decision table rules and the automated tests that cover them}\label{tab:dtmap}\\
+\hline
+\textbf{Rule} & \textbf{Automated test} & \textbf{Test file} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{Rule} & \textbf{Automated test} & \textbf{Test file} & \textbf{Result} \\ \hline
+\endhead
+Verify R1 & test\_\allowbreak{}a\_\allowbreak{}complete\_\allowbreak{}business\_\allowbreak{}is\_\allowbreak{}verified\_\allowbreak{}automatically & test\_\allowbreak{}verification.\allowbreak{}py & Pass \\ \hline
+Verify R2 & test\_\allowbreak{}an\_\allowbreak{}open\_\allowbreak{}report\_\allowbreak{}refers\_\allowbreak{}the\_\allowbreak{}business\_\allowbreak{}to\_\allowbreak{}an\_\allowbreak{}admin & test\_\allowbreak{}verification.\allowbreak{}py & Pass \\ \hline
+Verify R3 (email) & test\_\allowbreak{}verifying\_\allowbreak{}the\_\allowbreak{}email\_\allowbreak{}last\_\allowbreak{}also\_\allowbreak{}verifies & test\_\allowbreak{}verification.\allowbreak{}py & Pass \\ \hline
+Verify R4 (profile) & test\_\allowbreak{}checks\_\allowbreak{}say\_\allowbreak{}what\_\allowbreak{}is\_\allowbreak{}missing & test\_\allowbreak{}verification.\allowbreak{}py & Pass \\ \hline
+Verify R5 (storefront) & test\_\allowbreak{}a\_\allowbreak{}complete\_\allowbreak{}business\_\allowbreak{}is\_\allowbreak{}verified\_\allowbreak{}automatically & test\_\allowbreak{}verification.\allowbreak{}py & Pass \\ \hline
+Review R1 & test\_\allowbreak{}submitting\_\allowbreak{}a\_\allowbreak{}review\_\allowbreak{}stores\_\allowbreak{}it\_\allowbreak{}and\_\allowbreak{}updates\_\allowbreak{}the\_\allowbreak{}rating & test\_\allowbreak{}reviews.\allowbreak{}py & Pass \\ \hline
+Review R2, R3 & test\_\allowbreak{}reviewing\_\allowbreak{}needs\_\allowbreak{}an\_\allowbreak{}account\_\allowbreak{}and\_\allowbreak{}a\_\allowbreak{}published\_\allowbreak{}business & test\_\allowbreak{}reviews.\allowbreak{}py & Pass \\ \hline
+Review R4 & test\_\allowbreak{}owners\_\allowbreak{}cannot\_\allowbreak{}review\_\allowbreak{}their\_\allowbreak{}own\_\allowbreak{}business & test\_\allowbreak{}reviews.\allowbreak{}py & Pass \\ \hline
+Review R5 & test\_\allowbreak{}br4\_\allowbreak{}one\_\allowbreak{}review\_\allowbreak{}per\_\allowbreak{}business\_\allowbreak{}per\_\allowbreak{}user & test\_\allowbreak{}reviews.\allowbreak{}py & Pass \\ \hline
+Review R6 & test\_\allowbreak{}invalid\_\allowbreak{}reviews\_\allowbreak{}are\_\allowbreak{}rejected & test\_\allowbreak{}reviews.\allowbreak{}py & Pass \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\subsection{Integration Testing}\label{sec:5.1.5}
+
+Integration tests check that modules work together. \tabref{tab:integ} lists the scenarios, the modules involved and the automated test that exercises each one.
+
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{0.90cm}|L{4.26cm}|L{3.02cm}|L{3.95cm}|L{1.44cm}|}
+\caption{Integration test scenarios and results}\label{tab:integ}\\
+\hline
+\textbf{ID} & \textbf{Scenario} & \textbf{Modules} & \textbf{Automated test} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Scenario} & \textbf{Modules} & \textbf{Automated test} & \textbf{Result} \\ \hline
+\endhead
+IT-1 & A customer reviews a business; the review is stored, the rating changes and the owner is notified & Reviews, Business, Notifications & test\_\allowbreak{}submitting\_\allowbreak{}a\_\allowbreak{}review\_\allowbreak{}stores\_\allowbreak{}it\_\allowbreak{}and\_\allowbreak{}updates\_\allowbreak{}the\_\allowbreak{}rating; test\_\allowbreak{}owner\_\allowbreak{}is\_\allowbreak{}notified\_\allowbreak{}about\_\allowbreak{}a\_\allowbreak{}new\_\allowbreak{}review & Pass \\ \hline
+IT-2 & A customer messages an offline owner; the message is stored and a push is sent & Chat, Realtime, Push & test\_\allowbreak{}message\_\allowbreak{}is\_\allowbreak{}pushed\_\allowbreak{}to\_\allowbreak{}an\_\allowbreak{}offline\_\allowbreak{}recipient & Pass \\ \hline
+IT-3 & An online owner receives the message live and gets no push & Chat, Realtime & test\_\allowbreak{}owner\_\allowbreak{}receives\_\allowbreak{}a\_\allowbreak{}new\_\allowbreak{}message\_\allowbreak{}live\_\allowbreak{}and\_\allowbreak{}gets\_\allowbreak{}no\_\allowbreak{}push & Pass \\ \hline
+IT-4 & An open report fails the record check and refers the business to an administrator & Reports, Verification, Admin & test\_\allowbreak{}an\_\allowbreak{}open\_\allowbreak{}report\_\allowbreak{}refers\_\allowbreak{}the\_\allowbreak{}business\_\allowbreak{}to\_\allowbreak{}an\_\allowbreak{}admin & Pass \\ \hline
+IT-5 & A saved-by user hears about a new offer & Promotions, Saved, Notifications & test\_\allowbreak{}people\_\allowbreak{}who\_\allowbreak{}saved\_\allowbreak{}a\_\allowbreak{}business\_\allowbreak{}hear\_\allowbreak{}about\_\allowbreak{}its\_\allowbreak{}new\_\allowbreak{}offers & Pass \\ \hline
+IT-6 & A banned user's reviews disappear from ratings and businesses are suspended & Admin, Reviews, Business & test\_\allowbreak{}banning\_\allowbreak{}hides\_\allowbreak{}reviews\_\allowbreak{}and\_\allowbreak{}suspends\_\allowbreak{}businesses\_\allowbreak{}and\_\allowbreak{}can\_\allowbreak{}be\_\allowbreak{}lifted & Pass \\ \hline
+IT-7 & Changing the business name removes the storefront photo and clears the badge & Business, Verification & test\_\allowbreak{}changing\_\allowbreak{}the\_\allowbreak{}name\_\allowbreak{}needs\_\allowbreak{}a\_\allowbreak{}new\_\allowbreak{}storefront\_\allowbreak{}photo & Pass \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\subsection{Device Test Cases}\label{sec:5.1.6}
+
+\tabref{tab:device} lists the test cases that need a physical Android phone. The expected results are fixed. Case D-3 was run on the device and its screen is shown in \figref{fig:uiRoute}; the actual results and verdicts of the other cases are entered when they are run.
+
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{0.90cm}|L{3.55cm}|L{4.61cm}|L{1.79cm}|L{2.72cm}|}
+\caption{Device test cases}\label{tab:device}\\
+\hline
+\textbf{ID} & \textbf{Feature} & \textbf{Steps and expected result} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Feature} & \textbf{Steps and expected result} & \textbf{Actual} & \textbf{Result} \\ \hline
+\endhead
+D-1 & Sign in with Google & Tap Continue with Google and choose an account; the home screen opens. & To be recorded & To be recorded \\ \hline
+D-2 & Location permission & Allow location; Nearby shows businesses sorted by distance. & To be recorded & To be recorded \\ \hline
+D-3 & Map and route & Open Map, tap a pin and Directions; the route and the time show. & Route to Brew \& Bloom drawn on the map; Car 17 min, 14 km, with a Walk option and Start in Google Maps & Pass \\ \hline
+D-4 & Storefront camera & Open the verification checklist and take the storefront photo; the check turns green. & To be recorded & To be recorded \\ \hline
+D-5 & Push notification & Send a message from another account while the app is closed; a notification arrives and opens the chat. & To be recorded & To be recorded \\ \hline
+D-6 & Photo message & Attach a photo in a conversation; it appears for both users. & To be recorded & To be recorded \\ \hline
+D-7 & Offline behaviour & Turn the network off and open a screen; a clear message is shown and no crash happens. & To be recorded & To be recorded \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Automated Testing}\label{sec:5.2}
+
+This section presents the automated testing carried out on the system.
+
+\subsection{Tools Used}\label{sec:5.2.1}
+
+The backend and the Flutter application each have an automated test suite that is run before every merge. \tabref{tab:testtools} lists the tools and the result of the latest full run.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.02cm}|L{4.08cm}|L{4.61cm}|L{2.19cm}|}
+\caption{Automated testing tools and results of the latest run}\label{tab:testtools}\\
+\hline
+\textbf{Tool} & \textbf{Used for} & \textbf{Scope} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{Tool} & \textbf{Used for} & \textbf{Scope} & \textbf{Result} \\ \hline
+\endhead
+pytest with FastAPI TestClient & Backend unit, functional and integration tests & 25 test files; in-memory SQLite database; Python 3.10.11 & 341 passed in about 257 seconds \\ \hline
+flutter test & Widget and unit tests of the application & 20 test files & 148 passed \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\tabref{tab:perfile} shows how the 341 backend tests are spread over the test files, which follow the modules of the system.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{4.96cm}|L{1.26cm}|L{4.96cm}|L{1.26cm}|}
+\caption{Number of automated backend tests per test file}\label{tab:perfile}\\
+\hline
+\textbf{Test file} & \textbf{Tests} & \textbf{Test file} & \textbf{Tests} \\ \hline
+\endfirsthead
+\hline
+\textbf{Test file} & \textbf{Tests} & \textbf{Test file} & \textbf{Tests} \\ \hline
+\endhead
+test\_\allowbreak{}admin & 23 & test\_\allowbreak{}privacy & 8 \\ \hline
+test\_\allowbreak{}become\_\allowbreak{}owner & 4 & test\_\allowbreak{}promotions & 24 \\ \hline
+test\_\allowbreak{}business\_\allowbreak{}price\_\allowbreak{}hours & 11 & test\_\allowbreak{}push\_\allowbreak{}sender & 7 \\ \hline
+test\_\allowbreak{}categories\_\allowbreak{}contact\_\allowbreak{}profile & 9 & test\_\allowbreak{}realtime & 9 \\ \hline
+test\_\allowbreak{}chat & 21 & test\_\allowbreak{}reviews & 22 \\ \hline
+test\_\allowbreak{}compare & 9 & test\_\allowbreak{}routes & 8 \\ \hline
+test\_\allowbreak{}email\_\allowbreak{}and\_\allowbreak{}password\_\allowbreak{}flows & 6 & test\_\allowbreak{}schema\_\allowbreak{}check & 3 \\ \hline
+test\_\allowbreak{}flows & 12 & test\_\allowbreak{}search & 34 \\ \hline
+test\_\allowbreak{}hours & 7 & test\_\allowbreak{}search\_\allowbreak{}history & 8 \\ \hline
+test\_\allowbreak{}maps & 23 & test\_\allowbreak{}security\_\allowbreak{}hardening & 21 \\ \hline
+test\_\allowbreak{}moderation\_\allowbreak{}rules & 26 & test\_\allowbreak{}seed & 7 \\ \hline
+test\_\allowbreak{}notifications & 12 & test\_\allowbreak{}verification & 8 \\ \hline
+test\_\allowbreak{}photos & 19 & Total & 341 \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+The search tests include a performance check that a combined search returns within 3 seconds on a larger set of generated test businesses. These counts are from the run of 5 December 2026.
+
+\subsection{Response times}\label{sec:5.2.2}
+
+The response times of search and of live chat delivery were measured on the development machine (Windows 11, Python 3.10.11) with the same test client and the in-memory database as the automated tests. Search was run against 500 generated businesses, 30 times per query, and chat delivery was timed from the moment a customer sends a message until the owner's open WebSocket receives it, 40 times. \tabref{tab:timing} gives the median, the 95th percentile and the maximum. Network delay and the phone are not included, so the figures are the processing time of the server.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{6.37cm}|L{1.26cm}|L{1.97cm}|L{1.79cm}|L{2.01cm}|}
+\caption{Measured response times of search and chat delivery}\label{tab:timing}\\
+\hline
+\textbf{Operation} & \textbf{Runs} & \textbf{Median (ms)} & \textbf{95th pct. (ms)} & \textbf{Maximum (ms)} \\ \hline
+\endfirsthead
+\hline
+\textbf{Operation} & \textbf{Runs} & \textbf{Median (ms)} & \textbf{95th pct. (ms)} & \textbf{Maximum (ms)} \\ \hline
+\endhead
+Keyword search (q = coffee) & 30 & 56 & 117 & 118 \\ \hline
+Combined search (keywords, open now, 10 km radius, sorted by distance) & 30 & 59 & 121 & 126 \\ \hline
+Filters only (rating 3.5 or more, open now, sorted by rating) & 30 & 190 & 204 & 212 \\ \hline
+Chat message: send to live delivery & 40 & 16 & 18 & 42 \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+All search operations stay far below the 3-second target of PER-2, and a chat message reaches the receiver's open connection in well under the 2-second target of PER-6.
+
+\subsection{Evaluation Summary}\label{sec:5.2.3}
+
+This section relates the test results to the objectives of the project. The behaviour of accounts, businesses, search, reviews, offers, chat, notifications, verification, moderation and administration is covered by 341 passing backend tests and 148 passing application tests, and the 20 functional cases in \tabref{tab:func} all gave the expected result. The measured response times in \tabref{tab:timing} are within the targets. The remaining device test cases in \tabref{tab:device} and the evaluation of the AI modules in \tabref{tab:aieval} are entered after they have been run, so that only measured results are reported.
+

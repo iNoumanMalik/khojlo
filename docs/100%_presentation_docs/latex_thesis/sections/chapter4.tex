@@ -1,0 +1,374 @@
+%% Chapter 4 -- generated from the Khojlo thesis text. Edit freely in Overleaf.
+%% User interface figures: upload each screenshot to figures/ and replace \shotframe in a figure by
+%% \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{your-screenshot.png}
+\chapter{Implementation}\label{ch:4}
+
+This chapter discusses how Khojlo was implemented. It describes the implementation pipeline, the core algorithms in pseudocode, the two AI modules, the security techniques, the external services, the user interface and the deployment. No source code is given; the core logic is documented with pseudocode.
+
+\section{Project Methodology}\label{sec:4.1}
+
+The implementation follows the same pipeline for every module, so that each module is built, tested and integrated in the same way.
+
+The first stage is the data model. The tables of a module are written as SQLAlchemy models and each schema change is committed as an Alembic migration, so that every environment can be brought to the same schema with one command. The second stage is the service layer: all business rules of the module are written as plain Python functions that do not depend on HTTP, for example the verification checks, the moderation rules, the search engine and the review rating. This keeps the rules testable and lets REST routes, the WebSocket and background jobs share them. The third stage is the API: thin FastAPI routers validate the request with Pydantic schemas, check the user's role, call the service and return a typed response.
+
+The fourth stage is the Flutter feature. Each feature has a data layer (repositories that call the API), Riverpod providers that hold the state, and presentation widgets, which mirrors the layers of \figref{fig:layered}. The fifth stage is testing: backend tests run against an in-memory database and the Flutter tests render widgets, and both are written together with the module (Chapter 5). The sixth stage is integration. Work is done on branches, merged into the dev branch through pull requests, and merged into the main branch at each evaluation. A sprint review demonstrates the integrated increment to the supervisor.
+
+The two AI modules use the same pipeline but need no model training. The chatbot builds its knowledge from the published business rows that are already in the database, and the recommender computes scores from the user's interests and activity. Their design is described in Section~\ref{sec:4.3}.
+
+\tabref{tab:structure} lists the main source folders of the repository, which follow the layers of the architecture.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{4.78cm}|L{10.12cm}|}
+\caption{Main source folders of the Khojlo repository}\label{tab:structure}\\
+\hline
+\textbf{Folder} & \textbf{Content} \\ \hline
+\endfirsthead
+\hline
+\textbf{Folder} & \textbf{Content} \\ \hline
+\endhead
+backend/\allowbreak{}app/\allowbreak{}api & FastAPI routers: auth, users, businesses, feed, search, compare, reviews, promotions, chat, notifications, media, geo, admin. \\ \hline
+backend/\allowbreak{}app/\allowbreak{}services & Business rules: verification, moderation rules, search (engine, strategies, ranking), reviews, chat, notifications, push, email, geocoding, routing, media. \\ \hline
+backend/\allowbreak{}app/\allowbreak{}models, schemas, core & SQLAlchemy models, Pydantic schemas, configuration, security and database session. \\ \hline
+backend/\allowbreak{}alembic, backend/\allowbreak{}tests & Database migrations and the automated backend tests. \\ \hline
+frontend/\allowbreak{}lib/\allowbreak{}features & One folder per feature: account, admin, auth, business, chat, discovery, legal, maps, notifications, promotions, reviews, search. \\ \hline
+frontend/\allowbreak{}lib/\allowbreak{}core & Shared code: network, realtime, storage, push, maps, location, media, router, theme and widgets. \\ \hline
+frontend/\allowbreak{}test & Automated Flutter widget and unit tests. \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Algorithms}\label{sec:4.2}
+
+Three algorithms represent the core logic of Khojlo: the ranking of search results, the automatic verification of a business and the rating score. Each is given with its input, output and pseudocode.
+
+\subsection{Search relevance ranking}\label{sec:4.2.1}
+
+After the filter strategies have selected the matching businesses, \algoref{alg:rank} orders them. The relevance of a business is the sum of points that each query token earns, by the place where it matches. A whole-query match on the name earns the most. Ties are broken in favour of newer businesses, then nearer ones, then better-rated ones, so that popularity never outranks a better text match.
+
+\begin{algorithm}[H]
+  \caption{Search relevance ranking}
+  \label{alg:rank}
+  \begin{algorithmic}[1]
+    \Require query q, tokens T of q, filtered businesses B, current time, user location (optional)
+    \Ensure businesses ordered by relevance
+    \State \textbf{for each} business b \textbf{in} B \textbf{do}
+    \State \hspace*{1.2em}score(b) $\gets$ 0
+    \State \hspace*{1.2em}\textbf{if} name(b) equals q \textbf{then} score(b) $\gets$ score(b) + 100
+    \State \hspace*{1.2em}\textbf{for each} token t \textbf{in} T \textbf{do}
+    \State \hspace*{2.4em}\textbf{if} a word of name(b) starts with t \textbf{then} score(b) $\gets$ score(b) + 60
+    \State \hspace*{2.4em}\textbf{else if} t occurs in name(b) \textbf{then} score(b) $\gets$ score(b) + 40
+    \State \hspace*{2.4em}\textbf{if} t occurs in the category \textbf{then} score(b) $\gets$ score(b) + 30
+    \State \hspace*{2.4em}\textbf{if} t occurs in a service name \textbf{then} score(b) $\gets$ score(b) + 20
+    \State \hspace*{2.4em}\textbf{if} t occurs in the tagline \textbf{then} score(b) $\gets$ score(b) + 15
+    \State \hspace*{2.4em}\textbf{if} t occurs in the address \textbf{then} score(b) $\gets$ score(b) + 10
+    \State \hspace*{2.4em}\textbf{if} t occurs in the description \textbf{then} score(b) $\gets$ score(b) + 8
+    \State isNew(b) $\gets$ (age of b $\leq$ 30 days)
+    \State \textbf{sort} B by ($-$score, not isNew, distance, $-$ratingScore, name)
+    \State \textbf{return} B
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Automatic business verification}\label{sec:4.2.2}
+
+\algoref{alg:verify} decides the verification status of a business after anything that is relevant to it has changed, for example the owner's email, the listing, the storefront photo or a report. Only an unverified business moves; a verified business keeps its badge until an administrator revokes it, and the statuses that wait for an administrator or the owner are left alone.
+
+\begin{algorithm}[H]
+  \caption{Automatic business verification}
+  \label{alg:verify}
+  \begin{algorithmic}[1]
+    \Require business b with its owner
+    \Ensure verification status of b
+    \State \textbf{if} b is suspended \textbf{or} status(b) $\neq$ Unverified \textbf{then return} status(b)
+    \State emailOK $\gets$ owner's email is verified
+    \State profileOK $\gets$ category, description (30 characters or more), address, map pin, phone, a photo and opening hours are present
+    \State storefrontOK $\gets$ a storefront photo was taken in the app
+    \State recordOK $\gets$ no open flag, no open report and no upheld report concern b
+    \State \textbf{if} emailOK \textbf{and} profileOK \textbf{and} storefrontOK \textbf{and} recordOK \textbf{then}
+    \State \hspace*{1.2em}status(b) $\gets$ Verified; write an audit-log entry; notify the owner
+    \State \textbf{else if} emailOK \textbf{and} profileOK \textbf{and} storefrontOK \textbf{then}
+    \State \hspace*{1.2em}status(b) $\gets$ Pending review; write an audit-log entry; notify the owner
+    \State \textbf{return} status(b)
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Count-weighted rating score}\label{sec:4.2.3}
+
+Sorting by the plain average rating would put a business with a single five-star review above one with 4.8 stars from 12 reviews. \algoref{alg:rating} therefore ranks by a score that pulls the average towards a prior mean when there are few reviews, as in \eqnref{eq:score}. The prior mean is C = 3.5 and its weight is m = 3 reviews; r is the average rating and n the number of reviews.
+
+\begin{equation}
+  S = \frac{m \times C + r \times n}{m + n}
+  \label{eq:score}
+\end{equation}
+
+\begin{algorithm}[H]
+  \caption{Count-weighted rating score}
+  \label{alg:rating}
+  \begin{algorithmic}[1]
+    \Require average rating r, review count n, prior mean C = 3.5, prior weight m = 3
+    \Ensure ranking score S
+    \State \textbf{if} n $\leq$ 0 \textbf{then return} $-$1 (unrated businesses come last)
+    \State S $\gets$ (m $\times$ C + r $\times$ n) / (m + n)
+    \State \textbf{return} S
+  \end{algorithmic}
+\end{algorithm}
+
+For example, one five-star review gives S = (3 $\times$ 3.5 + 5 $\times$ 1) / 4 = 3.875, while 4.8 stars from 12 reviews gives S = (3 $\times$ 3.5 + 4.8 $\times$ 12) / 15 = 4.540; the second business ranks first. These two values are reproduced by the unit tests in Section~\ref{sec:5.1.2}.
+
+\section{Training Results and Model Evaluation}\label{sec:4.3}
+
+Khojlo has two AI modules, the RAG chatbot (Module 7) and the recommender (Module 10). Neither trains a model: the chatbot uses a hosted language model through an API and the recommender is a content-based scoring function. This section therefore describes how each module works, the data it uses and how it is evaluated.
+
+\subsection{RAG chatbot}\label{sec:4.3.1}
+
+The chatbot answers questions such as `Which cafe near me is open now?' or `Does this salon offer a discount?'. Its knowledge source is the platform's own database. Only published businesses that are not suspended are used, and only public fields: name, category, tagline, description, address, services and prices, opening hours, active offers and rating. Private data such as messages and email addresses are never retrieved.
+
+The pipeline has four steps. In the retrieval step the question is turned into a PostgreSQL full-text query, combined with structured filters that the question implies (category, price, open now, distance), and the best matching businesses are selected. In the augmentation step their facts are formatted as a short context. In the generation step the question and the context are sent to the Claude API with an instruction to answer only from the context and to cite the businesses used. In the response step the answer is shown with links to those businesses. If the retrieval step finds nothing relevant, the system does not call the model and replies that it has no information, so the chatbot refuses instead of guessing (BR-8). The API key stays on the server.
+
+\subsection{Recommender}\label{sec:4.3.2}
+
+The recommender is content-based \cite{lops2011}, \cite{ricci2015}. For a user u and a business b it computes a score from the match between b and the profile of u: whether the category of b is among the interests that u selected, how often u saved, viewed or searched for businesses of that category or with similar services, and a small bonus for new businesses so that new listings are not buried. The weights of these parts are constants in the configuration. Already saved businesses are excluded, and the top K businesses are shown in the Curated for You row with the reason, for example because you like cafes. A user with no interests and no activity receives the general feed. The scoring needs no training data and works for businesses that have no reviews yet.
+
+\subsection{Evaluation method}\label{sec:4.3.3}
+
+The chatbot is evaluated with a fixed set of questions in six groups: opening hours, services, prices, offers, location and questions outside the data. A question is correct when the answer agrees with the stored data, and a question outside the data is correct when the chatbot refuses. Response time is measured against PER-4. The recommender is evaluated offline on held-out activity: the saves of each test user are hidden, K recommendations are produced, and Precision@K and Recall@K are computed as in \eqnref{eq:prec} and \eqnref{eq:rec}, where R\textsubscript{K} is the set of K recommended businesses and L is the set of businesses that the user actually saved.
+
+\begin{equation}
+  \text{Precision@}K = \frac{|R_K \cap L|}{K}
+  \label{eq:prec}
+\end{equation}
+
+\begin{equation}
+  \text{Recall@}K = \frac{|R_K \cap L|}{|L|}
+  \label{eq:rec}
+\end{equation}
+
+\tabref{tab:aieval} holds the results of the evaluation run. The values are entered after the final run, so that the table reports measured values only.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{5.31cm}|L{5.31cm}|L{3.77cm}|}
+\caption{Evaluation results of the AI modules}\label{tab:aieval}\\
+\hline
+\textbf{Module and metric} & \textbf{Target} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline
+\textbf{Module and metric} & \textbf{Target} & \textbf{Result} \\ \hline
+\endhead
+Chatbot: answers that agree with the stored data & Reported as a percentage of the question set & To be recorded \\ \hline
+Chatbot: correct refusals for questions outside the data & Reported as a percentage of the question set & To be recorded \\ \hline
+Chatbot: response time & 5 seconds or less for 90\% of questions (PER-4) & To be recorded \\ \hline
+Recommender: Precision@K & Reported for K = 5 and K = 10 & To be recorded \\ \hline
+Recommender: Recall@K & Reported for K = 5 and K = 10 & To be recorded \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{Security Techniques}\label{sec:4.4}
+
+This section describes the techniques that protect the accounts, the data and the communication of Khojlo. \tabref{tab:security} lists each threat with the technique that counters it and the automated test that checks it.
+
+Authentication is handled by Khojlo's own backend. A password is stored only as a bcrypt hash \cite{provos1999}, which is slow to compute and salted, so stolen hashes are hard to reverse. After a successful sign-in the backend issues a short-lived JSON Web Token \cite{rfc7519} as an access token (30 minutes) and a longer-lived refresh token (14 days). The Google Sign-In alternative sends a Google ID token, which the server verifies before it signs the user in. One-time codes for email verification and password reset expire after 10 minutes and are limited by attempts and by day.
+
+Authorisation is role-based. Every protected route depends on the current user and, for owner and admin functions, on the role; an owner can edit only their own business and a conversation can be read only by its two participants. Suspended and banned accounts are refused at sign-in and on every request. Failed sign-ins are throttled: after five wrong passwords for an email from one address, that email and address are refused for 15 minutes even with the right password, and an address that fails for many different emails is refused as well. Unknown emails are counted like real ones and the error message is the same, so the response does not reveal which accounts exist.
+
+Input validation uses Pydantic schemas, which reject malformed data, short passwords, admin sign-up and ratings outside 1 to 5. The ORM binds parameters, which prevents SQL injection. In production the server refuses to start with a placeholder or short signing key and serves no interactive API documentation. Privacy is protected by asking for consent before use, by never scanning private message text during moderation, by using the device location only for the request it was sent with, and by deleting all of a user's data when the account is deleted. In deployment all traffic uses HTTPS, WSS and TLS.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{3.55cm}|L{6.02cm}|L{4.83cm}|}
+\caption{Security techniques and the tests that check them}\label{tab:security}\\
+\hline
+\textbf{Threat} & \textbf{Technique} & \textbf{Automated test} \\ \hline
+\endfirsthead
+\hline
+\textbf{Threat} & \textbf{Technique} & \textbf{Automated test} \\ \hline
+\endhead
+Stolen password data & bcrypt hashing with a salt & Unit tests UT-10 to UT-12 (Section~\ref{sec:5.1.2}) \\ \hline
+Password guessing & Throttle: 5 failures lock an email and address for 15 minutes & test\_\allowbreak{}repeated\_\allowbreak{}failures\_\allowbreak{}lock\_\allowbreak{}the\_\allowbreak{}sign\_\allowbreak{}in; test\_\allowbreak{}correct\_\allowbreak{}password\_\allowbreak{}is\_\allowbreak{}refused\_\allowbreak{}during\_\allowbreak{}a\_\allowbreak{}lockout \\ \hline
+Account enumeration & Same message for wrong password and unknown email; unknown emails are counted & test\_\allowbreak{}unknown\_\allowbreak{}emails\_\allowbreak{}are\_\allowbreak{}counted\_\allowbreak{}like\_\allowbreak{}real\_\allowbreak{}ones \\ \hline
+Privilege escalation & Role checks; admin sign-up refused & test\_\allowbreak{}cannot\_\allowbreak{}register\_\allowbreak{}as\_\allowbreak{}admin; test\_\allowbreak{}only\_\allowbreak{}admins\_\allowbreak{}reach\_\allowbreak{}the\_\allowbreak{}admin\_\allowbreak{}panel \\ \hline
+Reading another user's chat & Participant check; admin access only after a report & test\_\allowbreak{}other\_\allowbreak{}people\_\allowbreak{}cant\_\allowbreak{}see\_\allowbreak{}or\_\allowbreak{}use\_\allowbreak{}a\_\allowbreak{}conversation; test\_\allowbreak{}admins\_\allowbreak{}read\_\allowbreak{}a\_\allowbreak{}conversation\_\allowbreak{}only\_\allowbreak{}once\_\allowbreak{}it\_\allowbreak{}is\_\allowbreak{}reported \\ \hline
+Hijacked WebSocket & First message must carry an access token; refresh tokens refused & test\_\allowbreak{}sockets\_\allowbreak{}must\_\allowbreak{}authenticate\_\allowbreak{}first; test\_\allowbreak{}a\_\allowbreak{}refresh\_\allowbreak{}token\_\allowbreak{}is\_\allowbreak{}not\_\allowbreak{}enough \\ \hline
+Weak server key & Production refuses a placeholder or short key and serves no API docs & test\_\allowbreak{}production\_\allowbreak{}refuses\_\allowbreak{}an\_\allowbreak{}insecure\_\allowbreak{}key; test\_\allowbreak{}production\_\allowbreak{}serves\_\allowbreak{}no\_\allowbreak{}api\_\allowbreak{}docs \\ \hline
+Banned user keeps access & Account standing checked on every request & test\_\allowbreak{}banning\_\allowbreak{}hides\_\allowbreak{}reviews\_\allowbreak{}and\_\allowbreak{}suspends\_\allowbreak{}businesses\_\allowbreak{}and\_\allowbreak{}can\_\allowbreak{}be\_\allowbreak{}lifted \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{External APIs/SDKs}\label{sec:4.5}
+
+\tabref{tab:apis} lists the third-party APIs and SDKs used in the project, with the purpose of each and the place where it is used.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{2.85cm}|L{3.02cm}|L{3.38cm}|L{4.65cm}|}
+\caption{Details of the APIs and SDKs used in the project}\label{tab:apis}\\
+\hline
+\textbf{Name and version} & \textbf{Description of API} & \textbf{Purpose of usage} & \textbf{Where used} \\ \hline
+\endfirsthead
+\hline
+\textbf{Name and version} & \textbf{Description of API} & \textbf{Purpose of usage} & \textbf{Where used} \\ \hline
+\endhead
+Google Sign-In \cite{gsignin} (google\_\allowbreak{}sign\_\allowbreak{}in 7.x; google-auth) & Identity service of Google & Sign in with a Google account & Flutter sign-in screen; verify\_\allowbreak{}google\_\allowbreak{}id\_\allowbreak{}token() in core/\allowbreak{}security \\ \hline
+Firebase Cloud Messaging \cite{fcm} (firebase\_\allowbreak{}messaging 16.x; HTTP API) & Push notification service & Deliver notifications to devices & Flutter push client; FcmSender in services/\allowbreak{}push \\ \hline
+SMTP email service \cite{rfc5321} & Outgoing email & One-time codes for verification and reset & services/\allowbreak{}email\_\allowbreak{}service \\ \hline
+Photon and Nominatim (OpenStreetMap) \cite{osm} & Geocoding services & Address search and reverse lookup of the map pin & OsmGeocoder in services/\allowbreak{}geocoding \\ \hline
+OpenRouteService \cite{ors} (API v2) & Routing service & Route and travel time to a business & OrsRouter in services/\allowbreak{}routing \\ \hline
+MapLibre GL \cite{maplibre} (maplibre\_\allowbreak{}gl 0.27.x) with OpenFreeMap tiles & Vector map renderer and tile server & Draw the maps in the app & Flutter core/\allowbreak{}maps \\ \hline
+Google Geocoding API \cite{gmaps} (optional) & Geocoding service of Google & Alternative geocoder when GEOCODING\_\allowbreak{}PROVIDER is google & GoogleGeocoder in services/\allowbreak{}geocoding \\ \hline
+Claude API (Anthropic) \cite{claude} & Hosted language model & Generate chatbot answers from retrieved facts & Chatbot service (Module 7) \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
+\section{User Interface}\label{sec:4.6}
+
+This section presents the user interface of each part of the application and describes the screens. The application has five tabs on a floating bottom bar: Home, Explore, Map, Chat and Business.
+
+\subsection{Customer screens}\label{sec:4.6.1}
+
+The sign-in and registration screens ask for email and password or offer Google Sign-In, and registration shows the privacy policy with a consent box that is never pre-ticked. The home screen greets the user, shows the current location, a search bar and category chips, and the rows New This Week, Trending, Nearby and Curated for You. The Explore tab holds the search field with suggestions, the filter and sort controls, the result cards and the Compare button that opens the side-by-side view. The business page shows the photos, the Verified badge, the opening state, buttons to call, get directions or send a message, the offers and the reviews. The Map tab shows the businesses on the map with a nearby carousel and the route preview. \figref{fig:uiRegister} and \figref{fig:uiSignin} show registration and sign-in, \figref{fig:uiHome} the home screen, \figref{fig:uiExplore} and \figref{fig:uiCompare} the search and the comparison, \figref{fig:uiBiz} and \figref{fig:uiReviews} the business page, and \figref{fig:uiMap} and \figref{fig:uiRoute} the map and the route.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_register.jpg}
+    \caption{Registration}\label{fig:uiRegister}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_signin.jpg}
+    \caption{Sign-in}\label{fig:uiSignin}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_home.jpg}
+    \caption{Home and discovery feed}\label{fig:uiHome}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_explore.jpg}
+    \caption{Search, filters and results}\label{fig:uiExplore}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_compare.jpg}
+    \caption{Comparison of businesses}\label{fig:uiCompare}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_business.jpg}
+    \caption{Business details}\label{fig:uiBiz}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_reviews.jpg}
+    \caption{Services and reviews}\label{fig:uiReviews}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_map.jpg}
+    \caption{Map tab}\label{fig:uiMap}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth,height=8cm,keepaspectratio]{ui_route.jpg}
+    \caption{Route preview}\label{fig:uiRoute}
+  \end{minipage}
+\end{figure}
+
+\subsection{Chat and chatbot screens}\label{sec:4.6.2}
+
+The Chat tab lists the conversations with the latest message and the unread count. A conversation shows the messages with seen receipts and typing signals, lets the user attach a photo, and offers Block and Report. The chatbot screen presents the conversation with suggested questions, a text field and a send button, and every answer links to the businesses it used. \figref{fig:uiChatList} and \figref{fig:uiChat} show the chat screens, and \figref{fig:uiBot} and \figref{fig:uiBotPlace} show the chatbot.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_chatlist.jpg}
+    \caption{Conversation list}\label{fig:uiChatList}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_chat.jpg}
+    \caption{Conversation}\label{fig:uiChat}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_kai.jpg}
+    \caption{AI chatbot}\label{fig:uiBot}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_kaiplace.jpg}
+    \caption{Chatbot on a business}\label{fig:uiBotPlace}
+  \end{minipage}
+\end{figure}
+
+\subsection{Business owner and administrator screens}\label{sec:4.6.3}
+
+In the Business tab an owner registers a business step by step, edits it, manages photos, services, hours, offers and campaigns, and sees analytics. A verification checklist lists the four checks and says what is still missing, and offers the storefront camera. The admin panel opens with an overview of the queues and the activity of the last 14 days, and has pages for referred businesses, reports, flags, users and the audit log. \figref{fig:uiOwner} shows the owner dashboard, \figref{fig:uiVerify} the verification checklist, and \figref{fig:uiAdmin}, \figref{fig:uiAdminReports}, \figref{fig:uiAdminFlags}, \figref{fig:uiAdminUsers}, \figref{fig:uiAdminBiz} and \figref{fig:uiAdminLog} the admin pages.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_owner.jpg}
+    \caption{Owner dashboard and analytics}\label{fig:uiOwner}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_verify.jpg}
+    \caption{Verification and storefront photo}\label{fig:uiVerify}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_overview.jpg}
+    \caption{Admin overview}\label{fig:uiAdmin}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_reports.jpg}
+    \caption{Reports queue}\label{fig:uiAdminReports}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_flags.jpg}
+    \caption{Spam and flags}\label{fig:uiAdminFlags}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_users.jpg}
+    \caption{Users}\label{fig:uiAdminUsers}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_businesses.jpg}
+    \caption{Businesses}\label{fig:uiAdminBiz}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.24\textwidth}\centering
+    \includegraphics[width=\linewidth,height=7cm,keepaspectratio]{ui_admin_activity.jpg}
+    \caption{Activity log}\label{fig:uiAdminLog}
+  \end{minipage}
+\end{figure}
+
+\section{Deployment}\label{sec:4.7}
+
+This section specifies the environment in which Khojlo runs and shows the physical deployment with the UML deployment diagram in \figref{fig:deploy}.
+
+The application server is a Linux host that runs Python 3 with Uvicorn (ASGI), the FastAPI application, the Alembic migrations and the background jobs. The team uses one of two popular hosting platforms for it, Render (as a web service) or AWS EC2 (as a Linux instance); the choice is made at release and the deployment steps are the same on both (\tabref{tab:stack} lists the software stack). The database is a managed PostgreSQL database on Supabase, reached through its session pooler over TLS. The Android application is built as an APK with Flutter, and the web build is served as static files.
+
+A release has four steps. The environment variables (database URL, signing key, SMTP, Firebase and routing keys, and the language-model key) are set on the host and never committed to the repository. The command alembic upgrade head brings the database schema up to date. Uvicorn starts the application behind HTTPS. The Flutter clients are built with the address of the server.
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{deployment_diagram.jpg}
+  \caption{Deployment diagram of Khojlo}
+  \label{fig:deploy}
+\end{figure}
+\end{landscape}
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{4.78cm}|L{10.12cm}|}
+\caption{Software stack of the deployment}\label{tab:stack}\\
+\hline
+\textbf{Part} & \textbf{Technology} \\ \hline
+\endfirsthead
+\hline
+\textbf{Part} & \textbf{Technology} \\ \hline
+\endhead
+Client & Flutter \cite{flutter} 3.41+ and Dart 3.11+; Android 10 or later and current web browsers \\ \hline
+Application server & Linux; Python 3 and Uvicorn; FastAPI \cite{fastapi} 0.115+; SQLAlchemy 2; Alembic \\ \hline
+Database & PostgreSQL \cite{postgresql} 14+ on Supabase (session pooler) \\ \hline
+Hosting platform & Render web service or AWS EC2 instance \\ \hline
+External services & Firebase Cloud Messaging, Google Sign-In, SMTP, OpenFreeMap, Photon, Nominatim, OpenRouteService, Claude API \\ \hline
+\end{longtable}}
+\vspace{2pt}
+
