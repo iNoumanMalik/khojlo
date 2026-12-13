@@ -2,7 +2,7 @@
 
 Khojlo is a final-year project: an app for discovering new and small local businesses.
 Monorepo: `backend/` (FastAPI, SQLAlchemy, PostgreSQL), `frontend/` (Flutter, Riverpod), `docs/`.
-The 100% evaluation is on 15 Jan 2027. The GitHub repo is **public**.
+The 100% evaluation is on 14 Dec 2026. The GitHub repo is **public**.
 
 ## Rules (the user's own)
 

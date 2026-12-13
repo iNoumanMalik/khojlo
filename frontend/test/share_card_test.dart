@@ -93,10 +93,17 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> share(WidgetTester tester) async {
+  Future<void> share(WidgetTester tester, FakeSharer sharer) async {
     await tester.tap(find.text('Share'));
-    // Making the picture is real work, outside the test's clock.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    // Making the picture is real work, outside the test's clock: wait until the sheet is
+    // called (a slow machine needs longer than a fixed pause), then let any retry finish.
+    await tester.runAsync(() async {
+      final limit = DateTime.now().add(const Duration(seconds: 20));
+      while (sharer.calls.isEmpty && DateTime.now().isBefore(limit)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
@@ -155,7 +162,7 @@ void main() {
   testWidgets('sharing sends a 1080 × 1350 picture with the words', (tester) async {
     final sharer = FakeSharer();
     await open(tester, sharer);
-    await share(tester);
+    await share(tester, sharer);
 
     final sent = sharer.calls.single;
     expect(sent.text, shareText(place()));
@@ -172,21 +179,23 @@ void main() {
   testWidgets('if the picture can’t be shared, the words are', (tester) async {
     final sharer = FakeSharer(failures: 1);
     await open(tester, sharer);
-    await share(tester);
+    await share(tester, sharer);
     expect(sharer.calls, hasLength(2));
     expect(sharer.calls.last.files, isNull);
     expect(sharer.calls.last.text, shareText(place()));
   });
 
   testWidgets('a device that can’t share says so', (tester) async {
-    await open(tester, FakeSharer(failures: 2));
-    await share(tester);
+    final sharer = FakeSharer(failures: 2);
+    await open(tester, sharer);
+    await share(tester, sharer);
     expect(find.text('Couldn’t open sharing on this device.'), findsOneWidget);
   });
 
   testWidgets('backing out of the share sheet keeps the preview', (tester) async {
-    await open(tester, FakeSharer(status: ShareResultStatus.dismissed));
-    await share(tester);
+    final sharer = FakeSharer(status: ShareResultStatus.dismissed);
+    await open(tester, sharer);
+    await share(tester, sharer);
     expect(find.text('Share this place'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget); // ready for another go
   });
