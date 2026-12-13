@@ -90,7 +90,7 @@ Set in `backend/.env` (placeholders in `backend/.env.example`, steps in `docs/te
 
 ## SRS and SDD changes (do as small updates when each feature lands)
 
-**Done in `SRS.md` (v1.4, 6 Dec 2026):** FR-13 detail, FR-33 (owner Kai notes), BR-8 clarified, BR-23 (30-day retention), SEC-10 (what goes to the AI providers), CO-6 read plainly (the model's own knowledge is never used for facts about businesses, only database rows returned by tools), CO-12 (the provider chain), UC-8 and the traceability table. Teammates' branches were checked first: none uses ids past FR-32, BR-22, SEC-9, CO-11. **SDD:** only `SDD.pdf` exists (read-only, submitted), so the Kai wording is listed in `docs/requirements/document_review.md` to apply to the Word file.
+**Done in `SRS.md` (v1.4, 6 Dec 2026):** FR-13 detail, FR-33 (owner Kai notes), BR-8 clarified, BR-23 (30-day retention), SEC-10 (what goes to the AI providers), CO-6 read plainly (the model's own knowledge is never used for facts about businesses, only database rows returned by tools), CO-12 (the provider chain), UC-8 and the traceability table. Teammates' branches were checked first: none uses ids past FR-32, BR-22, SEC-9, CO-11. **SDD:** the SDD PDF is no longer in the repo, so the Kai wording is listed in `docs/requirements/document_review.md` to apply to the Word file.
 
 ## Open points
 

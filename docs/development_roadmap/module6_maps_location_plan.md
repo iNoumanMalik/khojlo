@@ -4,13 +4,13 @@ Status: **implemented** (September 2026). The plan below is kept as written; wha
 
 ## Sources
 
-- `docs/requirements/SRS.pdf`: OE-8, CO-5, UC-9 (View Maps), FR-12 (Map Integration, BR-7)
-- `docs/requirements/SDD.pdf`:
+- the SRS (`docs/requirements/SRS.md`): OE-8, CO-5, UC-9 (View Maps), FR-12 (Map Integration, BR-7)
+- the SDD (the PDF is no longer in the repo):
   - §4.1 class diagram (`MapService` interface, `GoogleMapsService`)
   - §5.1 data storage (Google Maps stores no application data)
   - Algorithm 12 `GoogleMapsService.displayLocation()`
   - §8 screens: Home "Location Indicator"; Business Profile "location on Google Maps" and "Directions Button: opens Google Maps navigation"
-- `docs/requirements/Feasibility_Report.pdf`: Module 6 description; Concept-2 "Geolocation and Map Integration"; Google Maps API and SDK in the tools list
+- the Feasibility Report (the PDF is no longer in the repo): Module 6 description; Concept-2 "Geolocation and Map Integration"; Google Maps API and SDK in the tools list
 - `docs/design/modules_layout.md` (Module 6 "Maps"; Module 4 "Map Toggle"; business page "Map" section) and `ui_design_direction.md` ("Maps Experience")
 - Existing code:
   - Module 4: device location, distances, radius filter, "Use my current location" pin in registration

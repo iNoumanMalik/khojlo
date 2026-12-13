@@ -7,8 +7,8 @@ Module 8 covers SRS FR-14, FR-15, FR-19, UC-12, SEC-2 and SEC-3, and the SRS v1.
 ## Sources
 
 - **`docs/requirements/SRS.md`:** FR-14, FR-15, FR-19, BR-9, BR-10, BR-13, BR-15, UC-10 step 2, UC-12, SEC-2, SEC-3, SEC-5.
-- **`docs/requirements/SDD.pdf`:** the Admin class (`verifyBusiness()`, `moderateContent()`); Algorithms 4, 5, 9 and 10; the business lifecycle (Draft, Pending, Verified, Rejected, Suspended, Archived) cited by the traceability matrix; the Screen 3 "Trust Score".
-- **`docs/requirements/Feasibility_Report.pdf`, Module 8:** "verify business profiles, monitor user-generated content, and remove spam or fake information".
+- **the SDD (the PDF is no longer in the repo):** the Admin class (`verifyBusiness()`, `moderateContent()`); Algorithms 4, 5, 9 and 10; the business lifecycle (Draft, Pending, Verified, Rejected, Suspended, Archived) cited by the traceability matrix; the Screen 3 "Trust Score".
+- **the Feasibility Report (the PDF is no longer in the repo), Module 8:** "verify business profiles, monitor user-generated content, and remove spam or fake information".
 - **`docs/design/modules_layout.md`, Module 8:** "Should feel enterprise." Overview, Today's Stats, Business Verification Queue, Reports, Spam, Analytics, Users, Businesses, AI Insights; cards, charts, a timeline and an activity feed.
 
 ## Decisions (30 Sep 2026)

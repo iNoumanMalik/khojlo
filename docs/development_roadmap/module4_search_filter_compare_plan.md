@@ -2,7 +2,7 @@
 
 **Owner:** Sayyam Tahir (SP23-BSE-014) · **Branch:** `dev` · **Status:** Implemented, not yet committed. Decisions D1–D4 confirmed on 26 Sep 2026.
 
-**Sources:** `docs/requirements/SRS.pdf`, `SDD.pdf` and `Feasibility_Report.pdf` (the updated versions), plus `docs/design/` and the design bundle `docs/design/Khojlo App.dc.html`.
+**Sources:** the SRS (`docs/requirements/SRS.md`), the SDD and the Feasibility Report (the updated versions; the PDFs are no longer in the repo), plus `docs/design/` and the design bundle `docs/design/Khojlo App.dc.html`.
 
 Goal: replace the Module 4 prototype (mock data only) with a production feature at the same bar as Modules 1–3. That means a real backend search engine, filters, comparison and search history, a Flutter UI wired to the API, validation, database changes, and tests.
 

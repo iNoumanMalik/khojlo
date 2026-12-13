@@ -1,7 +1,7 @@
 # Documentation Review
 
 **Reviewed:** 28 Sep 2026, against the code on `dev`.
-**Documents:** `SRS.pdf`, `SDD.pdf` and `Feasibility_Report.pdf` (version 1.0), the development roadmap, and the repository's folder structure.
+**Documents:** the SRS, SDD and Feasibility Report (version 1.0; the PDFs are no longer in the repository), the development roadmap, and the repository's folder structure.
 
 The documents describe the intended system, not necessarily what's built. Where they disagree with the code, this review says which one should change.
 
@@ -44,7 +44,7 @@ The corrected text is in [SRS.md](SRS.md) (version 1.1, plus Module 8's version 
 | R7 | CO-1 says Flutter 3.24+ / Dart 3.5+; the project needs Dart 3.11 (`pubspec.yaml`). | "Flutter 3.41+ and Dart 3.11+". |
 | R8 | CO-4 allows only REST, which rules out a real-time chat channel. | REST, plus WebSocket for real-time features. |
 | R9 | No environment entry or constraint for push notifications. | OE-10 and CO-11 (Firebase Cloud Messaging; iOS out of scope). |
-| R10 | Use case diagram: Verify Business is linked to the Business Owner, but UC-12 says Admin. | Linked to Admin. See [diagrams/use_case.puml](diagrams/use_case.puml). |
+| R10 | Use case diagram: Verify Business is linked to the Business Owner, but UC-12 says Admin. | Linked to Admin. See [diagrams/use_case.png](diagrams/use_case.png). |
 | R11 | Use case diagram: "FireBase API" is linked to Login and Manage Profile, but login uses Google Sign-In and the system's own accounts. | Login → Google Sign-In; Firebase Cloud Messaging → Receive Notifications. |
 | R12 | Use case diagram: "Googel Maps API" typo; "User" actor vs "Customer" in the tables; Admin not linked to Login. | Fixed. |
 | R13 | No use cases for chat or notifications. | UC-13 Message a Business, UC-14 Respond to Customer Messages, UC-15 Receive Notifications. |
@@ -55,7 +55,7 @@ The corrected text is in [SRS.md](SRS.md) (version 1.1, plus Module 8's version 
 | R18 | References: "McGrew-Hill"; no Firebase reference. | Fixed and added. |
 | R19 | Nothing maps the ten modules to the requirements. | Appendix A. |
 
-The Module 5 record reported that the UC-7 table in `SRS.pdf` is misaligned. It isn't: the tables render correctly, and the misalignment came from the PDF's extracted text. That note is now corrected.
+The Module 5 record reported that the UC-7 table in the SRS is misaligned. It isn't: the tables render correctly, and the misalignment came from the PDF's extracted text. That note is now corrected.
 
 ---
 
@@ -68,7 +68,7 @@ The Module 5 record reported that the UC-7 table in `SRS.pdf` is misaligned. It 
 | D3 | 📝 Architecture (3.1, Figure 3.1) and data design (5) mention only REST and have no push notification service. | Ready-to-paste text and diagram changes are in `development_roadmap/module9_chat_and_push_plan.md` → "SDD additions". |
 | D4 | 📝 Chat design is incomplete. There is no Conversation, Notification or device token entity. The data dictionary's Message has only content, sentAt and isRead, while the ER diagram's MESSAGE has sender, receiver and business. The class diagram's `BusinessOwner.sendMessageToUser()` doesn't match the dictionary's `replyMessage()`. | Data dictionary tables, class diagram changes and Algorithms 8, 14 and 15 are in the Module 9 record → "SDD additions". |
 | D5 | 📝 IDs are UUIDs in the dictionary and ER diagram; the implementation uses integer IDs throughout. | Change the types to Integer, or add a note that the implementation uses auto-increment integers. |
-| D6 | 📝 The ER diagram (Figure 5.1) has separate ADMIN, CUSTOMER and BUSINESS_OWNER tables. The section 5 text and the implementation use one USER table with a role. | ✅ Redrawn from the models (5 Oct 2026, Crow's Foot): core view for the report, 13 tables, [diagrams/erd_core.png](diagrams/erd_core.png) (source [erd_core.html](diagrams/erd_core.html)); full view, 28 tables, [diagrams/erd.png](diagrams/erd.png) (source [erd.html](diagrams/erd.html)). The figure also fixes D5 (integer IDs) and shows the entities D7 lists and the chat and offer attributes from D4/D8; the data dictionary tables still need the same updates. 📝 Replace Figure 5.1 in the Word file. |
+| D6 | 📝 The ER diagram (Figure 5.1) has separate ADMIN, CUSTOMER and BUSINESS_OWNER tables. The section 5 text and the implementation use one USER table with a role. | ✅ Redrawn from the models (5 Oct 2026, Crow's Foot): core view for the report, 13 tables, [diagrams/erd_core.png](diagrams/erd_core.png); full view, 28 tables, [diagrams/erd.png](diagrams/erd.png). The figure also fixes D5 (integer IDs) and shows the entities D7 lists and the chat and offer attributes from D4/D8; the data dictionary tables still need the same updates. 📝 Replace Figure 5.1 in the Word file. |
 | D7 | 📝 The data dictionary misses implemented entities: Category, Service, OpeningHours, SavedList (named favourite lists), BusinessView (analytics), Media and BusinessPhoto, ReviewPhoto, ReviewVote, ReviewReport, SearchQuery and OtpCode. | Add them, or list them in an appendix. |
 | D8 | 📝 Offer: `discount` is Decimal in the dictionary and string in the ER diagram. The implementation has neither discount nor description, and stores dates as text. | Settle this with decision 3, then make the dictionary, the ER diagram and the code match. |
 | D9 | 📝 Section 4.3: the text describes LoggedOut and LoggedIn states, but Figure 4.3 shows LoginPage, DiscoveryFeed, ViewingBusiness and so on. The caption is also repeated as body text. | Describe the states the figure shows; remove the duplicate line. |
@@ -130,7 +130,7 @@ Uses the SRS v1.1 IDs. "Not yet designed" marks requirements whose design the SD
 | F5 | 📝 "Software Process Methodology" describes Object-Oriented Methodology, which is a design methodology. The process model is Agile Scrum (Concept-9, SDD 2.1, SRS CO-8). | Rename the section "Design and Process Methodology" and add a Scrum paragraph. |
 | F6 | 📝 Tools table: "MS Visual Studio 1.96+" (Visual Studio Code is meant); FastAPI "0.13" (the project uses 0.115 or later); Python 3.12; PostgreSQL 18.3; no Firebase or chatbot API, although the references list Firebase. | Visual Studio Code 1.96+, FastAPI 0.115+, Python 3.12+, PostgreSQL 14+, and add Firebase Cloud Messaging and the chatbot's model API (decision 6). |
 | F7 | 📝 Table 4 headings say "Module 1 – Module 3" and "Module 7 – Module 8" but also list Modules 9 and 10. | Fix the headings along with decision 2. |
-| F8 | 📝 The Gantt chart doesn't match the actual iterations. It puts messaging (Sprint 6) before the 30% increment and admin (Sprint 8) before 60%, and it has no push notifications or personalization. Its 60% milestone is 6 October 2026. | ✅ Redrawn (5 Oct 2026) from the repository history: [diagrams/gantt_chart.png](diagrams/gantt_chart.png), source [diagrams/gantt_chart_figure.html](diagrams/gantt_chart_figure.html) (detailed interactive version: [diagrams/gantt_chart.html](diagrams/gantt_chart.html)). 30% evaluation 15 Jul 2026, 60% 6 Oct 2026, 100% 15 Jan 2027; module rows with arrows where a sprint reopened an earlier module. 📝 Paste the PNG into the Word file (Figure 1) and fix the "KHOLJO" title (F1). |
+| F8 | 📝 The Gantt chart doesn't match the actual iterations. It puts messaging (Sprint 6) before the 30% increment and admin (Sprint 8) before 60%, and it has no push notifications or personalization. Its 60% milestone is 6 October 2026. | ✅ Redrawn (5 Oct 2026) from the repository history: [diagrams/gantt_chart.png](diagrams/gantt_chart.png). 30% evaluation 15 Jul 2026, 60% 6 Oct 2026, 100% 15 Jan 2027; module rows with arrows where a sprint reopened an earlier module. 📝 Paste the PNG into the Word file (Figure 1) and fix the "KHOLJO" title (F1). |
 | F9 | 📝 The mockups show an early purple concept, not the current design (cream, gold and emerald; `docs/design/`). | Replace them with current screens. |
 | F10 | 📝 Concept-1 describes only REST; Concept-3 describes intent handling rather than RAG. | Mention the real-time chat channel; describe RAG. |
 

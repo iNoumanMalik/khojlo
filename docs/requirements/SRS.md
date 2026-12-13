@@ -12,7 +12,7 @@ Bachelor of Science in Software Engineering (2023–2027)
 
 **Supervisor:** Muhammad Tariq Baloch
 
-> This is the editable copy of `SRS.pdf` (version 1.0). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, in version 1.5 **(v1.5)**, in version 1.6 **(v1.6)**, and in version 1.7 **(v1.7)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
+> This is the editable copy of the SRS (version 1.0 was submitted as a PDF, which is no longer in the repository). Items changed or added in version 1.1 are marked **(v1.1)**, in version 1.2 **(v1.2)**, in version 1.3 **(v1.3)**, in version 1.4 **(v1.4)**, in version 1.5 **(v1.5)**, in version 1.6 **(v1.6)**, and in version 1.7 **(v1.7)**. Paste the changes into the Word file before exporting the next PDF. Every issue found in the review, including the ones that need a team decision, is listed in [document_review.md](document_review.md).
 
 ## Revision History
 
@@ -98,7 +98,7 @@ The Khojlo system will operate in the following environment:
 
 The requirements for the Khojlo system were identified using the Use Case Modeling technique. This technique was selected because Khojlo is an interactive mobile and web-based application that involves direct interaction between different types of users and the system. Use cases help in understanding user goals, system behavior, and the functional requirements needed to achieve those goals. Figure 3.1 represents the use case diagram of the Khojlo system.
 
-**Figure 3.1 Use case diagram of Khojlo.** The corrected diagram's source is [diagrams/use_case.puml](diagrams/use_case.puml). It can be rendered at plantuml.com, or imported into draw.io (Arrange → Insert → Advanced → PlantUML). Changes from version 1.0 **(v1.1)**:
+**Figure 3.1 Use case diagram of Khojlo.** The corrected diagram is [diagrams/use_case.png](diagrams/use_case.png). Changes from version 1.0 **(v1.1)**:
 
 - **Verify Business** is connected to the **Admin**, as UC-12 states, instead of the Business Owner. The owner's part (uploading documents) is covered by Register Business (UC-10).
 - The "FireBase API" actor was connected to Login and Manage Profile, but login uses Google Sign-In and the system's own accounts, not Firebase. Login now connects to **Google Sign-In**, and **Firebase Cloud Messaging** connects to the new Receive Notifications use case.

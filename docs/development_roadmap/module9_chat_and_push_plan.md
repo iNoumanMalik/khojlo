@@ -28,13 +28,13 @@ Defaults, unless the team says otherwise:
   - UC-13 Message a Business, UC-14 Respond to Customer Messages
   - FR-21 Push Notifications, UC-15 Receive Notifications
   - BR-14, BR-15, BR-16; PER-6, REL-4, REL-5, SEC-4, SEC-5; OE-10, CO-4, CO-11
-- `docs/requirements/SDD.pdf`:
+- the SDD (the PDF is no longer in the repo):
   - §3.1 (Chat and Messaging module; messages stored in PostgreSQL)
   - §4.1 class diagram (`Message`, `Customer.sendMessage()`, `BusinessOwner.replyMessage()`)
   - §4.2 sequence diagram "Message Business" (steps 23–28), §4.3 state diagram "Chatting"
   - §5.2 data dictionary and Figure 5.1 (`MESSAGE`), Algorithm 8 `Customer.sendMessage()` ("notify business owner")
   - Screen 3 "Message Button"
-- `docs/requirements/Feasibility_Report.pdf`: Module 3 (push notifications about new businesses, trending listings and offers) and Module 9 (inquiries about products, services, pricing, availability or appointments; owners respond in real time).
+- the Feasibility Report (the PDF is no longer in the repo): Module 3 (push notifications about new businesses, trending listings and offers) and Module 9 (inquiries about products, services, pricing, availability or appointments; owners respond in real time).
 - `docs/design/modules_layout.md`:
   - Module 9 layout: business header → quick actions → messages → suggested replies → offers → booking shortcut → attachment; "Messages animate. Business profile collapses while scrolling."
   - Notifications: a grouped timeline with Offers, Messages and Trending.

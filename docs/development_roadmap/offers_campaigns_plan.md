@@ -11,7 +11,7 @@ Module 2 (Business Registration and Management): SRS FR-10 "Manage Promotions" a
   - UC-11: open offers → add/edit → save; alternative flow "Deactivate offer"; exception "Invalid dates"; business rule "Offer dates valid"; precondition "Business verified"
   - FR-10 "Business owners shall create promotional offers"
   - FR-21: push notifications about promotional offers
-- **`docs/requirements/SDD.pdf`:**
+- **the SDD (the PDF is no longer in the repo):**
   - class diagram `Offer(id, title, description, discount: Double, expiryDate, status: Boolean)` with create / update / delete
   - data dictionary (discount Decimal, start and end dates)
   - ER diagram (`title`, `description`, `discount`, `start_date`, `end_date`, `terms_conditions`, `usage_count`, `is_active`, `deleted_at`)

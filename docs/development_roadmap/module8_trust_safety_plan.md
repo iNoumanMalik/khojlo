@@ -500,7 +500,7 @@ BR-24 (the "new" boost follows business trust instead of "halved while reports a
 (see SEC-13), UC-16 (bulk actions, appeals), UC-18 (trust metrics), Appendix A (the Module 8 row), the revision
 history, and the header, which still says Version 1.4.
 
-**SDD** (only `SDD.pdf` exists, so list the wording in `docs/requirements/document_review.md` when built): data
+**SDD** (the SDD PDF is no longer in the repo, so list the wording in `docs/requirements/document_review.md` when built): data
 dictionary rows for CheckIn, Brand, Tombstone, DeviceLink, BlockedIdentifier, Strike, Appeal and the new Business
 fields; classes TrustService, TextNormalizer and PatternDetectors; Algorithm 10 revised with harm classes and strikes;
 a new algorithm for the trust-weighted rating; a "Held" state before "Listed" in the business lifecycle.

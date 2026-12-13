@@ -16,20 +16,20 @@ Status: **implemented** (27 Sep 2026). The decisions are below, the original pla
 
 ## Sources
 
-- `docs/requirements/SRS.pdf`:
+- the SRS (`docs/requirements/SRS.md`):
   - UC-7 Submit Reviews and Ratings
   - FR-6 Submit Reviews (**BR-4:** one review per business per user)
   - UC-6 exception "Open map/reviews"
   - FR-15 Content Moderation, REL-4 (persistence), SCA-3 (growth)
   - Figure 3.1 use case diagram: "Review & Ratings" extends "View Business Details"
-- `docs/requirements/SDD.pdf`:
+- the SDD (the PDF is no longer in the repo):
   - §3.1.1 (the Reviews and Ratings Module stores and displays customer feedback; the Admin Module moderates reviews)
   - §4.1 class diagram: `Review` with `createReview()`, `updateReview()`, `deleteReview()`; `Customer.writeReview()`; `Admin.moderateContent(review)`
   - §4.3 state diagram: a "Reviewing" state reached from the business view
   - §5 data dictionary and Figure 5.1 ER diagram (`REVIEW`: customer_id, business_id, rating, comment, is_approved, created_at, updated_at, deleted_at)
   - Algorithm 7 `Customer.submitReview()`, Algorithm 10 `Admin.moderateContent()`
   - §8 text and Screen 3: Reviews Section, See All Button, Trust Score; Figure 8.3 mockup
-- `docs/requirements/Feasibility_Report.pdf`:
+- the Feasibility Report (the PDF is no longer in the repo):
   - Module 5 description (feedback on services, pricing and overall satisfaction; owners can view feedback)
   - Module 8 description (removing fake reviews)
 - `docs/design/modules_layout.md`:
@@ -114,7 +114,7 @@ Smaller defaults, unless you say otherwise:
 
 ## Documentation issues found
 
-1. ~~**SRS UC-7 table is misaligned.**~~ *Correction (28 Sep 2026):* the use-case tables in `SRS.pdf` are laid out correctly. The shifted rows came from the PDF's extracted text, not from the document itself.
+1. ~~**SRS UC-7 table is misaligned.**~~ *Correction (28 Sep 2026):* the use-case tables in the SRS are laid out correctly. The shifted rows came from the PDF's extracted text, not from the document itself.
 2. **Actor naming.** UC-7 names the Customer, while Figure 3.1 links "Review & Ratings" to "User". Owners viewing feedback (Feasibility Report) has no use case or FR.
 3. **Traceability numbering.** The SDD matrix numbers "Submit Reviews and Ratings" FR11, but it is SRS **FR-6**. This is the same numbering drift noted in Module 6.
 4. **IDs.** The SDD gives `Review.id` as a UUID; the implementation uses integer IDs throughout, as in every earlier module.
