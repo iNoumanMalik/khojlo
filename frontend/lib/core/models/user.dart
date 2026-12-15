@@ -1,3 +1,5 @@
+import 'photo.dart';
+
 enum UserRole { customer, businessOwner, admin }
 
 UserRole roleFromString(String s) => switch (s) {
@@ -22,6 +24,11 @@ class AppUser {
     required this.initials,
     required this.interests,
     required this.isVerified,
+    this.hasPassword = true,
+    this.needsPrivacyConsent = false,
+    this.personalizedFeed = true,
+    this.avatar,
+    this.phone,
   });
 
   final int id;
@@ -33,7 +40,23 @@ class AppUser {
   final List<String> interests;
   final bool isVerified;
 
+  /// False for Google-only accounts.
+  final bool hasPassword;
+
+  /// The app shows the privacy consent screen until this is false.
+  final bool needsPrivacyConsent;
+
+  /// Module 10: the "Personalised feed" switch (Account › Your feed).
+  final bool personalizedFeed;
+
+  /// Profile photo; null → initials on [avatarTone].
+  final Photo? avatar;
+  final String? phone;
+
   bool get isOwner => role == UserRole.businessOwner || role == UserRole.admin;
+
+  /// Module 8: can open the admin panel (SEC-3).
+  bool get isAdmin => role == UserRole.admin;
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
         id: j['id'] as int,
@@ -44,5 +67,10 @@ class AppUser {
         initials: j['initials'] as String? ?? '?',
         interests: (j['interests'] as List?)?.cast<String>() ?? const [],
         isVerified: j['is_verified'] as bool? ?? false,
+        hasPassword: j['has_password'] as bool? ?? true,
+        needsPrivacyConsent: j['needs_privacy_consent'] as bool? ?? false,
+        personalizedFeed: j['personalized_feed'] as bool? ?? true,
+        avatar: Photo.maybe(j['avatar']),
+        phone: j['phone'] as String?,
       );
 }

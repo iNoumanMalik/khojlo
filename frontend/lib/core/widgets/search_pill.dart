@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -17,6 +17,7 @@ class SearchPill extends StatelessWidget {
   final String text;
   final VoidCallback? onTap;
   final bool active;
+
 
   @override
   Widget build(BuildContext context) {

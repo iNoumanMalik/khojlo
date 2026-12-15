@@ -1,17 +1,16 @@
-# khojlo
+# Khojlo app (Flutter)
 
-Khojlo — discover local businesses
+The Khojlo mobile and web app: Flutter + Riverpod, using the `material_ui` and `cupertino_ui`
+packages (Flutter 3.47+). Setup, running on a phone, maps and push notifications are in the
+[root README](../README.md); private settings (`dart_defines.json`) are in
+[docs/team_setup.md](../docs/team_setup.md).
 
-## Getting Started
+```bash
+flutter pub get
+flutter run --dart-define-from-file=dart_defines.json   # add -d chrome for the web
+flutter analyze                                         # keep it at zero issues
+flutter test
+```
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Code layout: `lib/core/` (theme, widgets, models, network, router, activity tracker) and
+`lib/features/<area>/` (data, providers and screens per feature).

@@ -1,11 +1,15 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/models/user.dart';
 import '../../core/network/api_client.dart';
+import '../notifications/push_controller.dart';
 import 'data/auth_repository.dart';
 
-enum AuthStatus { unknown, authenticated, unauthenticated }
+/// [offline]: a session is saved but the server couldn't be reached to confirm it
+/// (no network, a timeout, a server error). The user is not signed out.
+enum AuthStatus { unknown, authenticated, unauthenticated, offline }
 
 class AuthState {
   const AuthState({
@@ -44,27 +48,50 @@ class AuthState {
 
 final authControllerProvider =
     StateNotifierProvider<AuthController, AuthState>((ref) {
-  return AuthController(ref.watch(authRepositoryProvider))..bootstrap();
+  return AuthController(
+    ref.watch(authRepositoryProvider),
+    // While still signed in: stop push notifications to this device.
+    beforeLogout: () => ref.read(pushControllerProvider.notifier).unregister(),
+  )..bootstrap();
 });
 
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._repo) : super(const AuthState());
+  AuthController(this._repo, {this._beforeLogout}) : super(const AuthState());
 
   final AuthRepository _repo;
+  final Future<void> Function()? _beforeLogout;
 
-  /// Restore a session from a stored token on launch.
+  /// Restore a session from a stored token on launch (and on "Try again" from the
+  /// offline screen). Only a rejected session signs the user out; if the server can't
+  /// be reached the token is kept and the status becomes [AuthStatus.offline].
   Future<void> bootstrap() async {
     if (!await _repo.hasToken()) {
       state = state.copyWith(status: AuthStatus.unauthenticated);
       return;
     }
+    state = state.copyWith(loading: true);
     try {
       final user = await _repo.me();
-      state = state.copyWith(status: AuthStatus.authenticated, user: user);
-    } catch (_) {
-      await _repo.logout();
-      state = state.copyWith(status: AuthStatus.unauthenticated);
+      state = state.copyWith(
+          status: AuthStatus.authenticated, user: user, loading: false);
+    } catch (e) {
+      if (await _sessionRejected(e)) {
+        await _repo.logout();
+        state = state.copyWith(status: AuthStatus.unauthenticated, loading: false);
+      } else {
+        state = state.copyWith(status: AuthStatus.offline, loading: false);
+      }
     }
+  }
+
+  /// True when the server says this session is over: the account is suspended or
+  /// banned (403), or the access token expired and the refresh token was refused
+  /// too (401, after which the API client has already cleared the tokens).
+  Future<bool> _sessionRejected(Object error) async {
+    if (error is! DioException) return false;
+    final code = error.response?.statusCode;
+    if (code == 403) return true;
+    return code == 401 && !await _repo.hasToken();
   }
 
   Future<bool> login(String email, String password) async {
@@ -151,6 +178,39 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(user: user);
   }
 
+  /// A customer taps "Register your business": they become a business owner first
+  /// (UC-10). Throws so the caller can show what went wrong; on success
+  /// [state.user] has the new role.
+  Future<void> becomeOwner() async {
+    final user = await _repo.becomeOwner();
+    state = state.copyWith(user: user);
+  }
+
+  /// Records agreement to the current privacy policy; throws so the consent
+  /// screen can show what went wrong.
+  Future<void> acceptPrivacyPolicy() async {
+    final user = await _repo.acceptPrivacyPolicy();
+    state = state.copyWith(user: user);
+  }
+
+  /// Deletes the account for good, then signs out. Throws (e.g. wrong
+  /// password) so the confirmation sheet can show the error.
+  Future<void> deleteAccount({String? password}) async {
+    await _repo.deleteAccount(password: password);
+    try {
+      // The server already forgot this device; this also drops its push token.
+      await _beforeLogout?.call();
+    } catch (_) {}
+    await _repo.logout();
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// Turns the personalised feed on or off; throws so the screen can say why.
+  Future<void> setPersonalizedFeed(bool on) async {
+    final user = await _repo.setPersonalizedFeed(on);
+    state = state.copyWith(user: user);
+  }
+
   Future<void> setInterests(List<String> interests) async {
     try {
       final user = await _repo.setInterests(interests);
@@ -158,12 +218,33 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (_) {/* non-fatal */}
   }
 
-  Future<void> updateProfile({String? fullName, String? avatarTone}) async {
-    final user = await _repo.updateProfile(fullName: fullName, avatarTone: avatarTone);
+  /// Saves the edit-profile screen; throws so the screen can show what went wrong.
+  Future<void> saveProfile({
+    required String fullName,
+    required String avatarTone,
+    required String? phone,
+    required String? avatarKey,
+    required List<String> interests,
+  }) async {
+    var user = await _repo.saveProfile(
+      fullName: fullName,
+      avatarTone: avatarTone,
+      phone: phone,
+      avatarKey: avatarKey,
+    );
+    if (!_sameItems(user.interests, interests)) {
+      user = await _repo.setInterests(interests);
+    }
     state = state.copyWith(user: user);
   }
 
+  static bool _sameItems(List<String> a, List<String> b) =>
+      a.length == b.length && a.toSet().containsAll(b);
+
   Future<void> logout() async {
+    try {
+      await _beforeLogout?.call();
+    } catch (_) {/* never block signing out */}
     await _repo.logout();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }

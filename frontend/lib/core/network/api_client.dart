@@ -67,8 +67,13 @@ class ApiClient {
         refresh: res.data['refresh_token'] as String,
       );
       return true;
+    } on DioException catch (e) {
+      // Only a refresh token the server rejected ends the session. A dropped
+      // connection or a server hiccup must not sign the user out.
+      final code = e.response?.statusCode;
+      if (code == 401 || code == 403) await _tokens.clear();
+      return false;
     } catch (_) {
-      await _tokens.clear();
       return false;
     } finally {
       _refreshing = false;

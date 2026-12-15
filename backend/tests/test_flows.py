@@ -26,6 +26,13 @@ def test_short_password_rejected(client):
     assert r.status_code == 422
 
 
+def test_cannot_register_as_admin(client):
+    # SEC-3: public sign-up must not hand out the admin role.
+    r = register(client, "sneaky@khojlo.app", role="admin")
+    assert r.status_code == 422, r.text
+    assert register(client, "sneaky@khojlo.app", role="business_owner").status_code == 201
+
+
 def test_interests_update(client):
     register(client, "i@khojlo.app")
     token = login(client, "i@khojlo.app")
@@ -76,7 +83,8 @@ def test_business_lifecycle_and_feed(client):
     offer = client.post(
         f"{PREFIX}/businesses/{biz_id}/offers",
         headers=auth(otoken),
-        json={"title": "20% off", "status": "Active"},
+        json={"title": "20% off", "deal_type": "percent_off", "deal_value": 20,
+              "start_date": "2026-09-01"},  # a draft: the business isn't verified yet
     )
     assert offer.status_code == 201
 
@@ -123,3 +131,61 @@ def test_refresh_token(client):
     r = client.post(f"{PREFIX}/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert r.status_code == 200
     assert "access_token" in r.json()
+
+
+def test_surprise_deals_every_listed_business_shuffled(client):
+    register(client, "deck@khojlo.app", role="business_owner")
+    token = login(client, "deck@khojlo.app")
+    ids = [client.post(f"{PREFIX}/businesses", headers=auth(token),
+                       json={"name": f"Place {i}"}).json()["id"] for i in range(15)]
+    hidden = ids.pop()
+    client.patch(f"{PREFIX}/businesses/{hidden}", headers=auth(token), json={"is_published": False})
+
+    decks = [[b["id"] for b in client.get(f"{PREFIX}/feed/surprise").json()] for _ in range(4)]
+    assert all(sorted(d) == sorted(ids) for d in decks)  # all of them, more than the old 12
+    assert len({tuple(d) for d in decks}) > 1  # and shuffled
+
+
+def test_feed_seed_rotates_discovery_rows_only(client):
+    register(client, "rotate@khojlo.app", role="business_owner")
+    token = login(client, "rotate@khojlo.app")
+    for i in range(15):
+        client.post(f"{PREFIX}/businesses", headers=auth(token), json={"name": f"Spot {i}"})
+
+    def feed(seed):
+        sections = client.get(f"{PREFIX}/feed", params={"seed": seed}).json()["sections"]
+        return {s["key"]: [b["id"] for b in s["businesses"]] for s in sections}
+
+    # The same seed gives the same feed, so coming back to Home doesn't reshuffle it.
+    assert feed(7) == feed(7)
+    feeds = [feed(seed) for seed in range(12)]
+    # A new seed (a pull-to-refresh) rotates the featured pick and the "For you" row...
+    assert len({tuple(f["featured"]) for f in feeds}) > 1
+    assert len({tuple(f["for_you"]) for f in feeds}) > 1
+    # ...but Trending stays a ranking.
+    assert len({tuple(f["trending"]) for f in feeds}) == 1
+
+
+
+def test_feed_greets_by_name_and_counts_this_weeks_businesses(client):
+    register(client, "sana@khojlo.app", role="business_owner", full_name="Sana Malik")
+    token = login(client, "sana@khojlo.app")
+    for i in range(3):
+        client.post(f"{PREFIX}/businesses", headers=auth(token), json={"name": f"Spot {i}"})
+    signed_in = client.get(f"{PREFIX}/feed", headers=auth(token)).json()
+    assert signed_in["greeting"].endswith(", Sana")
+    assert signed_in["headline"] == "3 hidden gems\nopened this week"
+    assert client.get(f"{PREFIX}/feed").json()["greeting"].endswith(", explorer")
+
+
+def test_analytics_counts_real_views_per_day(client):
+    register(client, "views@khojlo.app", role="business_owner")
+    owner = auth(login(client, "views@khojlo.app"))
+    bid = client.post(f"{PREFIX}/businesses", headers=owner, json={"name": "Counted"}).json()["id"]
+    for _ in range(3):
+        client.get(f"{PREFIX}/businesses/{bid}")  # three visitors
+    client.get(f"{PREFIX}/businesses/{bid}", params={"track": False})  # owner's editor: not a view
+    a = client.get(f"{PREFIX}/businesses/{bid}/analytics", headers=owner).json()
+    assert [p["value"] for p in a["weekly_views"]][-1] == 3  # today is the last bar
+    assert sum(p["value"] for p in a["weekly_views"][:-1]) == 0  # nothing invented
+    assert (a["views_this_week"], a["views_last_week"], a["profile_views"]) == (3, 0, 3)

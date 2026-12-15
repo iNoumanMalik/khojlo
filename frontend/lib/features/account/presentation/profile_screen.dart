@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +9,9 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/presentation/email_verification_sheet.dart';
+import '../../reviews/reviews_providers.dart';
 import '../account_providers.dart';
+import 'delete_account_sheet.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -18,6 +20,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
     final saved = ref.watch(savedListsProvider);
+    final reviewCount = ref.watch(myReviewsProvider).valueOrNull?.length;
     if (user == null) {
       return const Scaffold(
         backgroundColor: AppColors.cream,
@@ -36,6 +39,7 @@ class ProfileScreen extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: [
           Stack(
+            alignment: Alignment.topCenter,
             children: [
               const SizedBox(
                   height: 250, child: MeshBackground()),
@@ -50,14 +54,21 @@ class ProfileScreen extends ConsumerWidget {
                 top: 52,
                 right: 20,
                 child: GlassIconButton(
-                    icon: Icons.settings_outlined, onTap: () {}),
+                    icon: Icons.edit_outlined,
+                    onTap: () => context.push('/edit-profile')),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 96, 24, 0),
                 child: Column(
                   children: [
-                    KhojloAvatar(
-                        initials: user.initials, tone: user.avatarTone, size: 88),
+                    GestureDetector(
+                      onTap: () => context.push('/edit-profile'),
+                      child: KhojloAvatar(
+                          initials: user.initials,
+                          tone: user.avatarTone,
+                          size: 88,
+                          photo: user.avatar),
+                    ),
                     const SizedBox(height: 14),
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -81,7 +92,11 @@ class ProfileScreen extends ConsumerWidget {
                       runSpacing: 8,
                       children: [
                         KhojloBadge(
-                            label: user.isOwner ? 'Business owner' : 'Explorer',
+                            label: user.isAdmin
+                                ? 'Admin'
+                                : user.isOwner
+                                    ? 'Business owner'
+                                    : 'Explorer',
                             tone: BadgeTone.gold),
                         if (!user.isVerified)
                           _UnverifiedBadge(
@@ -106,8 +121,11 @@ class ProfileScreen extends ConsumerWidget {
                         label: 'Interests',
                         value: '${user.interests.length}')),
                 const SizedBox(width: 10),
-                const Expanded(
-                    child: StatCard(label: 'Visited', value: '0')),
+                Expanded(
+                    child: GestureDetector(
+                        onTap: () => context.push('/my-reviews'),
+                        child: StatCard(
+                            label: 'Reviews', value: '${reviewCount ?? '–'}'))),
               ],
             ),
           ),
@@ -124,11 +142,35 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.storefront_outlined,
                     label: 'My business',
                     onTap: () => context.go('/business')),
-                _Row(icon: Icons.reviews_outlined, label: 'My reviews'),
                 _Row(
-                    icon: Icons.emoji_events_outlined,
-                    label: 'Achievements'),
-                _Row(icon: Icons.settings_outlined, label: 'Settings'),
+                    icon: Icons.reviews_outlined,
+                    label: 'My reviews',
+                    onTap: () => context.push('/my-reviews')),
+                _Row(
+                    icon: Icons.notifications_none_rounded,
+                    label: 'Notification settings',
+                    onTap: () => context.push('/notification-settings')),
+                _Row(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'Your feed',
+                    onTap: () => context.push('/feed-settings')),
+                _Row(
+                    icon: Icons.manage_accounts_outlined,
+                    label: 'Edit profile',
+                    onTap: () => context.push('/edit-profile')),
+                _Row(
+                    icon: Icons.gavel_rounded,
+                    label: 'Community Guidelines',
+                    onTap: () => context.push('/guidelines')),
+                _Row(
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'Privacy policy',
+                    onTap: () => context.push('/privacy')),
+                if (user.isAdmin)
+                  _Row(
+                      icon: Icons.admin_panel_settings_outlined,
+                      label: 'Admin panel',
+                      onTap: () => context.push('/admin')),
               ],
             ),
           ),
@@ -143,6 +185,22 @@ class ProfileScreen extends ConsumerWidget {
                 await ref.read(authControllerProvider.notifier).logout();
                 if (context.mounted) context.go('/onboarding');
               },
+            ),
+          ),
+          const SizedBox(height: 14),
+          Center(
+            child: GestureDetector(
+              onTap: () async {
+                if (await showDeleteAccountSheet(context) && context.mounted) {
+                  context.go('/onboarding');
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text('Delete account',
+                    style: AppType.sans(
+                        size: 13, weight: FontWeight.w600, color: AppColors.inkA(0.45))),
+              ),
             ),
           ),
           const SizedBox(height: 60),

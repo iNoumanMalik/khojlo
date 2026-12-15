@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+// Flutter 3.44+ no longer exports this from material.dart; keep the explicit import.
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter/cupertino.dart';
 
 import 'app_colors.dart';
 

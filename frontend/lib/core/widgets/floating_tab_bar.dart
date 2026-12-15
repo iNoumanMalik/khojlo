@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -17,10 +17,14 @@ class FloatingTabBar extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.badges = const {},
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+
+  /// Unread counts shown on tabs, by index (e.g. messages on Chat).
+  final Map<int, int> badges;
 
   static const items = <TabItem>[
     TabItem('Home', Icons.circle_outlined),
@@ -32,12 +36,13 @@ class FloatingTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+    // Clear of the system gesture bar (the home swipe-up handle) on any phone.
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return RepaintBoundary(
+      child: Padding(
+      padding: EdgeInsets.fromLTRB(14, 0, 14, inset + 10),
       child: GlassSurface(
         radius: 26,
-        opacity: 0.6,
-        blur: 20,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
@@ -45,6 +50,7 @@ class FloatingTabBar extends StatelessWidget {
               Expanded(child: _tab(i)),
           ],
         ),
+      ),
       ),
     );
   }
@@ -58,11 +64,35 @@ class FloatingTabBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedScale(
-            scale: selected ? 1.15 : 1.0,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutBack,
-            child: Icon(items[i].icon, size: 20, color: color),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedScale(
+                scale: selected ? 1.15 : 1.0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutBack,
+                child: Icon(items[i].icon, size: 20, color: color),
+              ),
+              if ((badges[i] ?? 0) > 0)
+                Positioned(
+                  top: -6,
+                  right: -10,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 16),
+                    height: 16,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.plum,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: Text(badges[i]! > 99 ? '99+' : '${badges[i]}',
+                        style: AppType.sans(
+                            size: 9, weight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(

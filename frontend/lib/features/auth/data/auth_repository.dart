@@ -8,6 +8,7 @@ import '../../../core/models/user.dart';
 import '../../../core/network/google_auth_config.dart';
 import '../../../core/providers.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../legal/privacy_policy.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(
@@ -80,6 +81,8 @@ class AuthRepository {
       'password': password,
       'role': roleToString(role),
       'interests': interests,
+      // The sign-up form's consent checkbox must be ticked to get here.
+      'privacy_policy_version': kPrivacyPolicyVersion,
     });
     return login(email: email, password: password);
   }
@@ -102,17 +105,49 @@ class AuthRepository {
     return AppUser.fromJson(res.data as Map<String, dynamic>);
   }
 
-  Future<AppUser> updateProfile({String? fullName, String? avatarTone}) async {
+  /// Saves the edit-profile form. `phone` / `avatarKey` null clear them.
+  Future<AppUser> saveProfile({
+    required String fullName,
+    required String avatarTone,
+    required String? phone,
+    required String? avatarKey,
+  }) async {
     final res = await _dio.patch('/users/me', data: {
-      if (fullName != null) 'full_name': fullName,
-      if (avatarTone != null) 'avatar_tone': avatarTone,
+      'full_name': fullName,
+      'avatar_tone': avatarTone,
+      'phone': phone,
+      'avatar': avatarKey,
     });
+    return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  /// Module 10: the "Personalised feed" switch.
+  Future<AppUser> setPersonalizedFeed(bool on) async {
+    final res = await _dio.patch('/users/me', data: {'personalized_feed': on});
     return AppUser.fromJson(res.data as Map<String, dynamic>);
   }
 
   Future<AppUser> setInterests(List<String> interests) async {
     final res = await _dio.put('/users/me/interests', data: {'interests': interests});
     return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  /// A customer who wants to list a business becomes a business owner (UC-10).
+  /// Safe to repeat; owners and admins come back unchanged.
+  Future<AppUser> becomeOwner() async {
+    final res = await _dio.post('/users/me/become-owner');
+    return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<AppUser> acceptPrivacyPolicy() async {
+    final res = await _dio.post('/users/me/privacy-consent',
+        data: {'policy_version': kPrivacyPolicyVersion});
+    return AppUser.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  /// Permanently deletes the account. [password] is required unless it's Google-only.
+  Future<void> deleteAccount({String? password}) async {
+    await _dio.delete('/users/me', data: {'password': password});
   }
 
   Future<void> logout() => _tokens.clear();

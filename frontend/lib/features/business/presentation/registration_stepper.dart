@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +11,8 @@ import '../../../core/widgets/widgets.dart';
 import '../../discovery/discovery_providers.dart';
 import '../business_providers.dart';
 import '../data/business_repository.dart';
+import 'widgets/business_form_fields.dart';
+import 'widgets/photo_manager.dart';
 
 class RegistrationStepper extends ConsumerStatefulWidget {
   const RegistrationStepper({super.key});
@@ -25,27 +28,48 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
   bool _publishing = false;
   bool _done = false;
   String? _error;
+  Category? _category;
+  bool _photosUploading = false;
+
+  /// Once the owner picks a colour, choosing a category stops overriding it.
+  bool _tonePicked = false;
 
   final _name = TextEditingController();
   final _tagline = TextEditingController();
   final _description = TextEditingController();
   final _address = TextEditingController();
   final _serviceName = TextEditingController();
+  final _serviceAmount = TextEditingController();
+  final _priceMin = TextEditingController();
+  final _priceMax = TextEditingController();
+  final _custom = TextEditingController();
+  final _phone = TextEditingController();
 
-  static const _steps = ['Name', 'Category', 'Location', 'About', 'Services', 'Review'];
-  static const _tones = ['gold', 'emerald', 'plum', 'coral', 'ink'];
+  static const _steps = [
+    'Name', 'Category', 'Location', 'Photos', 'About', 'Hours', 'Services', 'Review',
+  ];
 
   @override
   void dispose() {
-    for (final c in [_name, _tagline, _description, _address, _serviceName]) {
+    for (final c in [
+      _name, _tagline, _description, _address, _serviceName, _serviceAmount,
+      _priceMin, _priceMax, _custom, _phone,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  String? get _priceError => PriceRangeFields.validate(
+      PriceRangeFields.parse(_priceMin), PriceRangeFields.parse(_priceMax));
+
   bool get _canAdvance => switch (_step) {
         0 => _name.text.trim().isNotEmpty,
-        1 => _draft.categoryId != null,
+        1 => _draft.categoryId != null &&
+            CategoryPicker.customError(_category, _custom.text) == null,
+        2 => PhoneField.validate(_phone.text) == null,
+        3 => !_photosUploading,
+        4 => _priceError == null,
         _ => true,
       };
 
@@ -66,11 +90,16 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
       ..name = _name.text.trim()
       ..tagline = _tagline.text.trim()
       ..description = _description.text.trim()
-      ..address = _address.text.trim();
+      ..address = _address.text.trim()
+      ..phone = PhoneField.value(_phone)
+      ..customCategory = (_category?.isOther ?? false) ? _custom.text.trim() : null
+      ..priceMin = PriceRangeFields.parse(_priceMin)
+      ..priceMax = PriceRangeFields.parse(_priceMax);
     try {
       await ref.read(businessRepositoryProvider).create(_draft);
       ref.invalidate(myBusinessesProvider);
       ref.invalidate(feedProvider);
+      ref.invalidate(categoriesProvider);
       if (mounted) setState(() => _done = true);
     } catch (e) {
       if (mounted) {
@@ -166,8 +195,10 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
       0 => _nameStep(),
       1 => _categoryStep(),
       2 => _locationStep(),
-      3 => _aboutStep(),
-      4 => _servicesStep(),
+      3 => _photosStep(),
+      4 => _aboutStep(),
+      5 => _hoursStep(),
+      6 => _servicesStep(),
       _ => _reviewStep(),
     };
   }
@@ -199,65 +230,35 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
               onChanged: (_) => setState(() {})),
           const SizedBox(height: 24),
           Text('PICK A COLOR', style: AppType.label()),
+          const SizedBox(height: 4),
+          Text('Your cards use it until you add photos.',
+              style: AppType.sans(size: 12.5, color: AppColors.inkA(0.5))),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final t in _tones) ...[
-                GestureDetector(
-                  onTap: () => setState(() => _draft.tone = t),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    margin: const EdgeInsets.only(right: 12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: AppColors.gradientFor(t),
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _draft.tone == t
-                            ? AppColors.ink
-                            : Colors.transparent,
-                        width: 2.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          TonePicker(
+            value: _draft.tone,
+            onChanged: (t) => setState(() {
+              _draft.tone = t;
+              _tonePicked = true;
+            }),
           ),
         ],
       );
 
   Widget _categoryStep() {
-    final cats = ref.watch(categoriesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _heading('CATEGORY', 'What kind of\nbusiness is it?',
-            'We’ll show you in the right discovery sections.'),
-        cats.when(
-          loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.emerald)),
-          error: (_, __) => Text('Couldn’t load categories',
-              style: AppType.sans(color: AppColors.inkA(0.6))),
-          data: (list) => Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final c in list)
-                KhojloChip(
-                  label: c.name,
-                  active: _draft.categoryId == c.id,
-                  onTap: () => setState(() {
-                    _draft.categoryId = c.id;
-                    _draft.tone = c.tone;
-                  }),
-                ),
-            ],
-          ),
+            'We’ll show you in the right discovery sections. Nothing fits? Pick “Other” and describe it.'),
+        CategoryPicker(
+          selectedId: _draft.categoryId,
+          customController: _custom,
+          onCustomChanged: () => setState(() {}),
+          onSelected: (c) => setState(() {
+            _category = c;
+            _draft.categoryId = c.id;
+            if (!_tonePicked) _draft.tone = c.tone;
+          }),
         ),
       ],
     );
@@ -266,12 +267,41 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
   Widget _locationStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _heading('LOCATION', 'Where can\npeople find you?',
-              'An address helps us place you on the map and nearby feeds.'),
+          _heading('LOCATION & CONTACT', 'Where can\npeople find you?',
+              'An address helps us place you on the map and nearby feeds. A phone number lets people call you from your page.'),
           AppField(
               label: 'Address',
               controller: _address,
               hint: 'Street, area, city'),
+          const SizedBox(height: 16),
+          PhoneField(controller: _phone, onChanged: () => setState(() {})),
+          const SizedBox(height: 16),
+          LocationPinField(
+            address: _address,
+            latitude: _draft.latitude,
+            longitude: _draft.longitude,
+            onChanged: (lat, lng) => setState(() {
+              _draft.latitude = lat;
+              _draft.longitude = lng;
+            }),
+          ),
+        ],
+      );
+
+  Widget _photosStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _heading('PHOTOS', 'Show people\nwhat it’s like.',
+              'A cover for your cards and up to ${maxBusinessPhotos - 1} more for your page. No photos yet? Your colour stands in, and you can add them later.'),
+          PhotoManager(
+            initial: _draft.photos,
+            tone: _draft.tone,
+            onChanged: (photos, uploading) => setState(() {
+              _draft.photos = photos;
+              _photosUploading = uploading;
+            }),
+          ),
+          const SizedBox(height: 12),
         ],
       );
 
@@ -293,73 +323,124 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
           const SizedBox(height: 16),
           Text('PRICE LEVEL', style: AppType.label()),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final p in const ['\$', '\$\$', '\$\$\$']) ...[
-                GestureDetector(
-                  onTap: () => setState(() => _draft.priceLevel = p),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                      color: _draft.priceLevel == p
-                          ? AppColors.emerald
-                          : AppColors.whiteA(0.6),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.inkA(0.08)),
-                    ),
-                    child: Text(p,
-                        style: AppType.mono(
-                            size: 14,
-                            color: _draft.priceLevel == p
-                                ? Colors.white
-                                : AppColors.ink)),
-                  ),
-                ),
-              ],
-            ],
+          PriceTierSelector(
+            value: _draft.priceLevel,
+            onChanged: (p) => setState(() => _draft.priceLevel = p),
           ),
+          const SizedBox(height: 20),
+          Text('TYPICAL PRICES · OPTIONAL', style: AppType.label()),
+          const SizedBox(height: 4),
+          Text('What does a visit usually cost? Shoppers can filter and compare by this.',
+              style: AppType.sans(size: 12.5, color: AppColors.inkA(0.5))),
+          const SizedBox(height: 12),
+          PriceRangeFields(
+            minController: _priceMin,
+            maxController: _priceMax,
+            onChanged: () => setState(() {}),
+            error: _priceError,
+          ),
+          const SizedBox(height: 24),
+          OpeningFields(
+            openedOn: _draft.openedOn,
+            isBranch: _draft.isBranch,
+            onOpenedOn: (d) => setState(() => _draft.openedOn = d),
+            onBranch: (v) => setState(() => _draft.isBranch = v),
+          ),
+          const SizedBox(height: 12),
         ],
       );
+
+  Widget _hoursStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _heading('OPENING HOURS', 'When are\nyou open?',
+              'Shoppers can filter for places that are open right now.'),
+          Row(
+            children: [
+              Expanded(
+                child: Text('List my opening hours',
+                    style: AppType.sans(size: 14, weight: FontWeight.w600)),
+              ),
+              KhojloToggle(
+                value: _draft.includeHours,
+                onChanged: (v) => setState(() => _draft.includeHours = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_draft.includeHours)
+            HoursEditor(
+              hours: _draft.hours,
+              onChanged: (h) => setState(() => _draft.hours = h),
+            )
+          else
+            Text('No problem. You can add them later from your dashboard.',
+                style: AppType.sans(size: 13, color: AppColors.inkA(0.55))),
+        ],
+      );
+
+  void _addService() {
+    final name = _serviceName.text.trim();
+    if (name.isEmpty) return;
+    setState(() {
+      _draft.services.add((name: name, amount: int.tryParse(_serviceAmount.text.trim())));
+      _serviceName.clear();
+      _serviceAmount.clear();
+    });
+  }
 
   Widget _servicesStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _heading('SERVICES', 'What do you\noffer?',
-              'Optional — add a few signature services or items.'),
+              'Optional — add a few signature services or items with their price.'),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
+                flex: 3,
                 child: AppField(
                     label: 'Service', controller: _serviceName, hint: 'e.g. Pour over'),
               ),
               const SizedBox(width: 10),
-              GlassIconButton(
-                icon: Icons.add_rounded,
-                onTap: () {
-                  final n = _serviceName.text.trim();
-                  if (n.isNotEmpty) {
-                    setState(() {
-                      _draft.services.add((name: n, price: _draft.priceLevel));
-                      _serviceName.clear();
-                    });
-                  }
-                },
+              Expanded(
+                flex: 2,
+                child: AppField(
+                  label: 'Price',
+                  controller: _serviceAmount,
+                  hint: '650',
+                  prefixText: 'Rs ',
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(7),
+                  ],
+                ),
               ),
+              const SizedBox(width: 10),
+              GlassIconButton(icon: Icons.add_rounded, onTap: _addService),
             ],
           ),
           const SizedBox(height: 16),
-          for (final s in _draft.services)
+          for (var i = 0; i < _draft.services.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  Icon(Icons.check_circle,
-                      size: 18, color: AppColors.emerald),
+                  const Icon(Icons.check_circle, size: 18, color: AppColors.emerald),
                   const SizedBox(width: 8),
-                  Text(s.name, style: AppType.sans(size: 14)),
+                  Expanded(
+                    child: Text(_draft.services[i].name, style: AppType.sans(size: 14)),
+                  ),
+                  if (_draft.services[i].amount != null)
+                    Text(formatRupees(_draft.services[i].amount!),
+                        style: AppType.mono(size: 12, color: AppColors.inkA(0.6))),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Remove',
+                    icon: Icon(Icons.close_rounded, size: 16, color: AppColors.inkA(0.45)),
+                    onPressed: () => setState(() => _draft.services.removeAt(i)),
+                  ),
                 ],
               ),
             ),
@@ -395,7 +476,8 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ImageTile(height: 130, tone: _draft.tone, radius: 16),
+          ImageTile(
+              height: 150, tone: _draft.tone, radius: 16, photo: _draft.photos.firstOrNull),
           const SizedBox(height: 12),
           Text(preview.name, style: AppType.serif(size: 20)),
           if (preview.tagline.isNotEmpty) ...[
@@ -405,10 +487,46 @@ class _RegistrationStepperState extends ConsumerState<RegistrationStepper> {
           ],
           const SizedBox(height: 10),
           Text(
-            '${preview.priceLevel}'
-            '${_draft.services.isNotEmpty ? ' · ${_draft.services.length} services' : ''}'
-            '${preview.address.isNotEmpty ? ' · ${preview.address}' : ''}',
+            [
+              if (_category != null)
+                _category!.isOther && _custom.text.trim().isNotEmpty
+                    ? _custom.text.trim()
+                    : _category!.name,
+              preview.priceLevel,
+              priceRangeLabel(PriceRangeFields.parse(_priceMin),
+                  PriceRangeFields.parse(_priceMax)),
+              if (_draft.services.isNotEmpty)
+                '${_draft.services.length} service${_draft.services.length == 1 ? '' : 's'}',
+              if (preview.address.isNotEmpty) preview.address,
+            ].where((part) => part.isNotEmpty).join(' · '),
             style: AppType.mono(size: 11, color: AppColors.inkA(0.53)),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              KhojloBadge(
+                label: _draft.includeHours ? 'Opening hours set' : 'No opening hours',
+                tone: _draft.includeHours ? BadgeTone.emerald : BadgeTone.ink,
+              ),
+              KhojloBadge(
+                label: _draft.latitude != null ? 'Location pinned' : 'No map pin',
+                tone: _draft.latitude != null ? BadgeTone.emerald : BadgeTone.ink,
+              ),
+              KhojloBadge(
+                label: switch (_draft.photos.length) {
+                  0 => 'No photos yet',
+                  1 => '1 photo',
+                  final n => '$n photos',
+                },
+                tone: _draft.photos.isEmpty ? BadgeTone.ink : BadgeTone.emerald,
+              ),
+              KhojloBadge(
+                label: PhoneField.value(_phone) != null ? 'Phone added' : 'No phone',
+                tone: PhoneField.value(_phone) != null ? BadgeTone.emerald : BadgeTone.ink,
+              ),
+            ],
           ),
         ],
       ),

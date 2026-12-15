@@ -1,3 +1,4 @@
+import html as _html
 import logging
 import smtplib
 from email.mime.multipart import MIMEMultipart
@@ -14,8 +15,30 @@ _EMERALD = "#1D6D5A"
 _MUTED = "#8A8478"
 
 
+# Demo and test addresses have no mailbox: sending to them only produces bounces, which
+# can hurt the sender's reputation (and get a Gmail account flagged).
+_DUMMY_DOMAINS = ("khojlo.app", "example.com", "example.org", "example.net")
+_DUMMY_SUFFIXES = (".test", ".invalid", ".example", ".localhost")
+
+
+def is_dummy_address(address: str) -> bool:
+    """True for the seeded demo accounts (@khojlo.app) and reserved test domains."""
+    domain = address.rsplit("@", 1)[-1].strip().lower()
+    return domain in _DUMMY_DOMAINS or domain.endswith(_DUMMY_SUFFIXES)
+
+
+def _log_code(to: str, kind: str, code: str) -> None:
+    """Development only: a dummy address can't receive its code, so show it in the log."""
+    if is_dummy_address(to) and not settings.is_production:
+        logger.info("%s code for %s: %s", kind, to, code)
+
+
 def send_email(*, to: str, subject: str, html: str) -> None:
-    """Sends an HTML email over SMTP. No-ops (with a log warning) if SMTP isn't configured."""
+    """Sends an HTML email over SMTP. Skips (and logs) dummy addresses, and does nothing
+    (with a log warning) if SMTP isn't configured."""
+    if is_dummy_address(to):
+        logger.info("Skipped email to dummy address %s (%s)", to, subject)
+        return
     if not settings.email_enabled:
         logger.warning("SMTP not configured — skipping email to %s (%s)", to, subject)
         return
@@ -89,6 +112,7 @@ def _otp_block(code: str, minutes: int) -> str:
 
 
 def send_verify_email_otp(to: str, code: str) -> None:
+    _log_code(to, "Verify-email", code)
     html = _shell(
         eyebrow="Verify your email",
         heading="Confirm it's you",
@@ -98,9 +122,24 @@ def send_verify_email_otp(to: str, code: str) -> None:
 
 
 def send_password_reset_otp(to: str, code: str) -> None:
+    _log_code(to, "Password-reset", code)
     html = _shell(
         eyebrow="Reset your password",
         heading="Here's your reset code",
         body_html=_otp_block(code, settings.OTP_EXPIRE_MINUTES),
     )
     send_email(to=to, subject="Your Khojlo password reset code", html=html)
+
+
+def send_account_notice(*, to: str, subject: str, heading: str, body: str) -> None:
+    """Module 8: tell someone about a decision on their account (suspension, ban, lift)."""
+    html = _shell(
+        eyebrow="Your account",
+        heading=_html.escape(heading),
+        body_html=f"""\
+<p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:{_INK};">{_html.escape(body)}</p>
+<p style="margin:0;font-size:12.5px;color:{_MUTED};">
+  Khojlo’s Community Guidelines are in the app, under Profile → Community Guidelines.
+</p>""",
+    )
+    send_email(to=to, subject=subject, html=html)

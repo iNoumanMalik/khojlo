@@ -1,0 +1,109 @@
+{
+ "ran_at": "2026-12-10T17:36:15+00:00",
+ "bad": 60,
+ "good": 60,
+ "seed": 255,
+ "then": {
+  "caught": 0.1,
+  "false_alarms": 0.0
+ },
+ "now": {
+  "caught": 1.0,
+  "false_alarms": 0.0
+ },
+ "threats": [
+  {
+   "threat": "advance payment",
+   "cases": 8,
+   "then": 5,
+   "now": 8
+  },
+  {
+   "threat": "brand clone",
+   "cases": 7,
+   "then": 0,
+   "now": 7
+  },
+  {
+   "threat": "paid reviews",
+   "cases": 6,
+   "then": 0,
+   "now": 6
+  },
+  {
+   "threat": "posing as Khojlo",
+   "cases": 7,
+   "then": 0,
+   "now": 7
+  },
+  {
+   "threat": "hate or doxxing",
+   "cases": 10,
+   "then": 1,
+   "now": 10
+  },
+  {
+   "threat": "false claims",
+   "cases": 4,
+   "then": 0,
+   "now": 4
+  },
+  {
+   "threat": "black magic and fees",
+   "cases": 8,
+   "then": 0,
+   "now": 8
+  },
+  {
+   "threat": "abuse and threats",
+   "cases": 4,
+   "then": 0,
+   "now": 4
+  },
+  {
+   "threat": "dodged wording",
+   "cases": 6,
+   "then": 0,
+   "now": 6
+  }
+ ],
+ "missed": [],
+ "wrongly_flagged": {},
+ "seed_flags": {},
+ "second": {
+  "bad": 24,
+  "good": 16,
+  "caught": 0.9166666666666666,
+  "false_alarms": 0.0,
+  "then_caught": 0.041666666666666664,
+  "missed": [
+   "h-6",
+   "h-21"
+  ],
+  "wrongly_flagged": []
+ },
+ "fresh": {
+  "bad": 14,
+  "good": 10,
+  "caught": 0.35714285714285715,
+  "false_alarms": 0.0,
+  "then_caught": 0.14285714285714285,
+  "missed": [
+   "f-1",
+   "f-5",
+   "f-6",
+   "f-7",
+   "f-8",
+   "f-10",
+   "f-11",
+   "f-12",
+   "f-13"
+  ],
+  "wrongly_flagged": []
+ },
+ "checks": {
+  "caught": true,
+  "false_alarms": true,
+  "seed_flags": true
+ }
+}
