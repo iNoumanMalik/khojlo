@@ -130,6 +130,22 @@ class BusinessRepository {
     return BusinessDetail.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// Replace the services and prices (an empty list removes them). B15.
+  Future<BusinessDetail> replaceServices(
+      int id, List<({String name, int? amount})> services) async {
+    final res = await _dio.put('/businesses/$id/services', data: {
+      'services': [
+        for (final s in services)
+          {
+            'name': s.name,
+            'price': s.amount == null ? '' : formatRupees(s.amount!),
+            'price_amount': s.amount,
+          }
+      ],
+    });
+    return BusinessDetail.fromJson(res.data as Map<String, dynamic>);
+  }
+
   // ── Module 8: automatic verification (FR-14, UC-12) ──
   Future<VerificationInfo> verification(int id) async {
     final res = await _dio.get('/businesses/$id/verification');

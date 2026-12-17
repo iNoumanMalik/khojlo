@@ -212,6 +212,13 @@ class PhotosReplace(BaseModel):
     _photos = field_validator("photos")(check_photo_keys)
 
 
+class ServicesReplace(BaseModel):
+    """The full list of services and prices (B15: owners can change them after
+    registering). An empty list clears them."""
+
+    services: list[ServiceIn] = Field(default_factory=list, max_length=50)
+
+
 class HoursReplace(BaseModel):
     """Full replacement of a business's weekly opening hours."""
 

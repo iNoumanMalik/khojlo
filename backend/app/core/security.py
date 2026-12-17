@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -50,34 +52,50 @@ def verify_google_id_token(token: str) -> dict[str, Any] | None:
     return claims
 
 
-def _create_token(subject: str | int, token_type: str, expires: timedelta) -> str:
+def _create_token(subject: str | int, token_type: str, expires: timedelta,
+                  stamp: str = "") -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(subject),
         "type": token_type,
+        "pw": stamp,
         "iat": now,
         "exp": now + expires,
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def create_access_token(subject: str | int) -> str:
+def password_stamp(hashed_password: str | None) -> str:
+    """A short fingerprint of the account's password hash, carried in every token (B05).
+    A new password changes it, so tokens issued before the change stop working: old
+    devices are signed out, and a reset token works only once."""
+    # Keyed with SECRET_KEY: tokens are readable, so the fingerprint shouldn't be bare.
+    return hmac.new(settings.SECRET_KEY.encode(), (hashed_password or "").encode(),
+                    hashlib.sha256).hexdigest()[:16]
+
+
+def stamp_matches(payload: dict[str, Any], hashed_password: str | None) -> bool:
+    return hmac.compare_digest(str(payload.get("pw", "")), password_stamp(hashed_password))
+
+
+def create_access_token(subject: str | int, stamp: str = "") -> str:
     return _create_token(
-        subject, ACCESS_TOKEN, timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        subject, ACCESS_TOKEN, timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES), stamp
     )
 
 
-def create_refresh_token(subject: str | int) -> str:
+def create_refresh_token(subject: str | int, stamp: str = "") -> str:
     return _create_token(
-        subject, REFRESH_TOKEN, timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+        subject, REFRESH_TOKEN, timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS), stamp
     )
 
 
-def create_password_reset_token(subject: str | int) -> str:
+def create_password_reset_token(subject: str | int, stamp: str = "") -> str:
     return _create_token(
         subject,
         PASSWORD_RESET_TOKEN,
         timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
+        stamp,
     )
 
 

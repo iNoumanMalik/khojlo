@@ -129,12 +129,17 @@ def set_interests(
 
 # ─────────────── saved lists ───────────────
 def _serialize_list(sl: SavedList) -> SavedListOut:
+    # B06: a suspended or held listing stays saved (it may come back), but isn't shown:
+    # its page would only say "Business not found".
+    shown = [item.business for item in sl.items
+             if item.business is not None and item.business.suspended_at is None
+             and item.business.held_at is None]
     return SavedListOut(
         id=sl.id,
         name=sl.name,
         tone=sl.tone,
-        count=len(sl.items),
-        businesses=[to_card(item.business) for item in sl.items if item.business],
+        count=len(shown),
+        businesses=[to_card(b) for b in shown],
     )
 
 

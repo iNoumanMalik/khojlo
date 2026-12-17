@@ -103,6 +103,15 @@ VULGAR = _words(
     # Urdu script: short words, spelled out (longer ones are in VULGAR_SKELETONS)
     r"چوتی\w{1,2}", r"حرامی", r"حرام\s?زاد\w{1,2}", r"رنڈی", r"گانڈو", r"گشتی", r"کتیا", r"کتی",
 )
+# B12: calling someone names, in Roman Urdu and English. Milder than VULGAR, so its own
+# rule: it goes to the admin queue and hides nothing. A complaint about the food or the
+# service ("bakwas khana", "rude staff") is an honest review, so those words aren't here.
+NAME_CALLING = _words(
+    r"be?wa?[kq]oo?f\w*", r"bevkoo?f\w*", r"ull?u\s+k[ae]\s+patt?h?[ae]", r"kam[ei]{1,2}n[ae]y?",
+    r"jaa?hil\s+(?:log|insaan|aadmi|banda|owner|staff)", r"gh?atiya\s+(?:insaan|log|aadmi|banda)",
+    r"idiots?", r"morons?", r"imbeciles?",
+    r"بےوقوف", r"الو\s+کا\s+پٹھا", r"کمینہ", r"کمینے",
+)
 # The same insults however they're spelled, as consonants (text_normalize.skeleton). Only
 # words of 3+ consonants that no honest word shares: "harami" isn't here, because "haram"
 # has the same consonants. tests/test_trust_rules.py checks the list for collisions.
@@ -304,7 +313,7 @@ HOLD_RULES = ("brand_lookalike", "removed_before", *HIDE_RULES)
 # Only about "New": they don't cost a business its badge or its reach.
 HINT_RULES = ("not_new", "date_changed")
 TEXT_RULES = (*REVIEW_ONLY_RULES, *HIDE_RULES, "advance_payment", "prize_scam",
-              "vulgar_language", "adult_services", "prohibited_items", "black_magic",
+              "vulgar_language", "name_calling", "adult_services", "prohibited_items", "black_magic",
               "false_cure", "visa_job_fee", "counterfeit", "paid_reviews", "posing_as_khojlo",
               "threats")
 
@@ -378,6 +387,8 @@ def scan_text(text: str, *, review: bool = False, reply: bool = False,
             v.find(OWNER_BRIBE))
     add("vulgar_language", FlagLabel.offensive, "Offensive language",
         v.find(VULGAR) or v.skeleton(VULGAR_SKELETONS), quote=True)
+    add("name_calling", FlagLabel.offensive, "Calls someone names",
+        v.find(NAME_CALLING), quote=True)
     add("adult_services", FlagLabel.adult, "Mentions adult or sexual services",
         v.find(ADULT), quote=True)
     add("prohibited_items", FlagLabel.prohibited, "Mentions prohibited items",

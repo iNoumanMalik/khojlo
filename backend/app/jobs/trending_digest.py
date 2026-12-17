@@ -19,12 +19,11 @@ from __future__ import annotations
 import sys
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import SessionLocal
 from app.models.business import BusinessProfile
-from app.models.engagement import BusinessView
 from app.models.notification import Notification, NotificationKind
 from app.models.user import User
 from app.models.business import Category
@@ -34,6 +33,7 @@ from app.services.recs.feed import listed_businesses
 from app.services.recs.profile import load_profile
 from app.services.recs.reasons import reason
 from app.services.recs.scorer import Context, load_context, score_all, trust_factor
+from app.services.business_service import view_points
 from app.services.review_service import ranking_score
 
 WINDOW = timedelta(days=7)
@@ -68,11 +68,7 @@ def trending_picks(db: Session, now: datetime | None = None) -> list[tuple[User,
 def _picks(db: Session, now: datetime | None = None
            ) -> list[tuple[User, BusinessProfile, str | None]]:
     now = now or datetime.now(timezone.utc)
-    views = dict(db.execute(
-        select(BusinessView.business_id, func.count(BusinessView.id))
-        .where(BusinessView.created_at >= now - WINDOW)
-        .group_by(BusinessView.business_id)
-    ).all())
+    views = view_points(db, now - WINDOW)  # B02: honest views only
     businesses = db.scalars(
         select(BusinessProfile).options(selectinload(BusinessProfile.category))
         .where(BusinessProfile.is_published.is_(True), BusinessProfile.category_id.is_not(None))

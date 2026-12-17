@@ -117,7 +117,7 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                             (v) => _update(_draft.copyWith(openNow: v))),
                         _toggle('Has an offer', 'Running a discount or deal', _draft.hasOffer,
                             (v) => _update(_draft.copyWith(hasOffer: v))),
-                        _toggle('Verified only', 'Checked by the Khojlo team',
+                        _toggle('Verified only', 'Passed Khojlo’s verification checks',
                             _draft.verifiedOnly,
                             (v) => _update(_draft.copyWith(verifiedOnly: v))),
                         const Hairline(margin: EdgeInsets.symmetric(vertical: 10)),

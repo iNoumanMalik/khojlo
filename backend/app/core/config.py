@@ -21,6 +21,14 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = "postgresql+psycopg2://khojlo:khojlo@localhost:5432/khojlo"
+    # B14: database connections the API may hold at once (kept open + extra under load).
+    # 10 + 30 matches the server's 40 worker threads, so a burst queues briefly instead of
+    # every request waiting 30 s and failing. A hosted database caps its connections
+    # (Supabase's pooler: see its dashboard): keep the total under that cap.
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 30
+    # Seconds a request waits for a free connection before it fails.
+    DB_POOL_TIMEOUT: int = 10
     # Log a warning at startup when the database is missing migrations (`alembic upgrade head`).
     SCHEMA_CHECK_ON_STARTUP: bool = True
 

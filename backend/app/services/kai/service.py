@@ -28,6 +28,11 @@ TAG = re.compile(r"\[\[(\d+)\]\]")
 BAD_TEXT = re.compile(
     r"https?://|www\.|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\w)\+?\d[\d\s().-]{8,}\d(?!\w)", re.I
 )
+# B08: "Rs 1200 - 2500" is a price range, not a phone number. Each side of the dash is
+# at most six digits (or written with thousands commas); a phone number has more.
+_PRICE = r"(?:(?:Rs\.?|PKR)\s*)?(?:\d{1,3}(?:,\d{3})+|\d{1,6})"
+# Nothing digit-like may touch either end, or "0321-555 1234" would lose its middle.
+PRICE_RANGE = re.compile(rf"(?<![\w+])(?<!\d\s){_PRICE}\s*[-–—]\s*{_PRICE}(?!\d|\s\d)", re.I)
 
 FALLBACK = ("I couldn't put together a reliable answer to that. "
             "Here's what I found, or try asking in a different way.")
@@ -138,7 +143,7 @@ def _ungrounded(text: str, allowed: set[int]) -> str | None:
     """Why this reply can't be shown, or None when it is fine."""
     if not text.strip():
         return "Your reply was empty."
-    if BAD_TEXT.search(text):
+    if BAD_TEXT.search(PRICE_RANGE.sub(" ", text)):
         return "Do not include links, email addresses or phone numbers."
     bad = [int(i) for i in TAG.findall(text) if int(i) not in allowed]
     if bad:
