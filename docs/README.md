@@ -2,10 +2,12 @@
 
 | Folder | Contents |
 |---|---|
-| [requirements/](requirements/) | The formal documents: Feasibility Report, SRS and SDD (PDFs as submitted), the editable SRS (v1.5) and the documentation review. |
+| [requirements/](requirements/) | The formal documents: Feasibility Report, SRS and SDD (PDFs as submitted), the editable SRS (v1.7) and the documentation review. |
 | [design/](design/) | The visual design: the Claude Design bundle, the HTML mockup, and the design notes. |
 | [brand/](brand/) | The logo and its files: the K-window mark, logos, app icons, favicons and banners, and which file the app uses where. Start with [brand/README.md](brand/README.md). |
 | [development_roadmap/](development_roadmap/) | The implementation plan for the 30%, 60% and 100% evaluations, and one plan / implementation record per module. |
+| [demo_guide.md](demo_guide.md) | How to show each feature on the seeded demo data, with the demo accounts. |
+| [launch_plan.md](launch_plan.md) | What's next: hosting, the app stores, the rest of trust and safety, growth and earning money. |
 | [team_setup.md](team_setup.md) | What to share privately with a teammate after they clone the project (`.env` values, key files). |
 
 ## Which document wins
