@@ -23,18 +23,19 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, literal_column, select, union_all
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import ttl_cache
 from app.core.config import settings
 from app.models.business import BusinessProfile
-from app.models.engagement import BusinessView, SavedBusiness
+from app.models.engagement import SavedBusiness
 from app.services.business_service import (
     campaign_ref,
     has_active_offer,
     haversine_km,
     is_new_business,
+    view_points,
 )
 from app.services.hours import is_open_now
 from app.services.recs import daypart
@@ -114,15 +115,12 @@ def percentiles(values: Mapping[int, float], ids: Iterable[int]) -> dict[int, fl
 
 
 def _recent_points(db: Session, since: datetime) -> dict[int, float]:
-    """A point per view and three per save since then. One query, for a remote database."""
-    points: dict[int, float] = {}
-    for business_id, count, worth in db.execute(union_all(
-        select(BusinessView.business_id, func.count(BusinessView.id), literal_column("1"))
-        .where(BusinessView.created_at >= since).group_by(BusinessView.business_id),
-        select(SavedBusiness.business_id, func.count(SavedBusiness.id), literal_column("3"))
-        .where(SavedBusiness.created_at >= since).group_by(SavedBusiness.business_id),
-    )):
-        points[business_id] = points.get(business_id, 0.0) + float(worth * count)
+    """A point per honest view (`view_points`, B02) and three per save since then."""
+    points: dict[int, float] = {i: float(n) for i, n in view_points(db, since).items()}
+    for business_id, count in db.execute(
+            select(SavedBusiness.business_id, func.count(SavedBusiness.id))
+            .where(SavedBusiness.created_at >= since).group_by(SavedBusiness.business_id)):
+        points[business_id] = points.get(business_id, 0.0) + 3.0 * count
     return points
 
 

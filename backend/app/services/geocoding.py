@@ -215,20 +215,32 @@ class OsmGeocoder(Geocoder):
         cached = self._cache.get(key)
         if cached is not None:
             return cached or None
-        with self._throttle:
-            wait = self._last_nominatim + NOMINATIM_MIN_INTERVAL - time.monotonic()
-            if wait > 0:
-                time.sleep(wait)
-            try:
-                data = self._get(f"{self._nominatim}/reverse", {
-                    "format": "jsonv2", "lat": latitude, "lon": longitude, "zoom": 18,
-                    "addressdetails": 1, "accept-language": self._language,
-                })
-            finally:
-                self._last_nominatim = time.monotonic()
-        place = parse_nominatim(data) if isinstance(data, dict) and "error" not in data else None
+        try:
+            with self._throttle:
+                wait = self._last_nominatim + NOMINATIM_MIN_INTERVAL - time.monotonic()
+                if wait > 0:
+                    time.sleep(wait)
+                try:
+                    data = self._get(f"{self._nominatim}/reverse", {
+                        "format": "jsonv2", "lat": latitude, "lon": longitude, "zoom": 18,
+                        "addressdetails": 1, "accept-language": self._language,
+                    })
+                finally:
+                    self._last_nominatim = time.monotonic()
+            place = (parse_nominatim(data)
+                     if isinstance(data, dict) and "error" not in data else None)
+        except GeocodingError:
+            # B13: the free Nominatim server is sometimes slow or busy. Ask Photon instead
+            # (also free, same OpenStreetMap data); only if both fail does the owner type it.
+            place = self._photon_reverse(latitude, longitude)
         self._cache.put(key, place or False)
         return place
+
+    def _photon_reverse(self, latitude: float, longitude: float) -> Place | None:
+        data = self._get(f"{self._photon}/reverse",
+                         {"lat": latitude, "lon": longitude, "lang": self._language})
+        features = data.get("features", []) if isinstance(data, dict) else []
+        return parse_photon(features[0]) if features else None
 
     def search(self, query: str, near: tuple[float, float] | None = None) -> list[Place]:
         normalized = " ".join(query.lower().split())

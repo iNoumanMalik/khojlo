@@ -2,7 +2,7 @@ import math
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, lazyload, noload, selectinload
 
 from app.core.config import settings
@@ -168,6 +168,29 @@ def to_card(
         is_suspended=b.suspended_at is not None,
         is_held=b.held_at is not None,
     )
+
+
+# B02: in Trending, a signed-in person counts once a day per place, the owner never, and
+# signed-out visits at most this many a day per place (one program could open it 80 times).
+ANON_VIEWS_PER_DAY = 10
+
+
+def view_points(db: Session, since: datetime) -> dict[int, int]:
+    """Honest views per business since then, for Trending (the owner's chart counts every
+    view). One grouped query, for a remote database."""
+    day = func.date(BusinessView.created_at)
+    rows = db.execute(
+        select(BusinessView.business_id, BusinessView.viewer_id, day, func.count(BusinessView.id))
+        .join(BusinessProfile, BusinessProfile.id == BusinessView.business_id)
+        .where(BusinessView.created_at >= since,
+               or_(BusinessView.viewer_id.is_(None),
+                   BusinessView.viewer_id != BusinessProfile.owner_id))
+        .group_by(BusinessView.business_id, BusinessView.viewer_id, day))
+    points: dict[int, int] = {}
+    for business_id, viewer_id, _, count in rows:
+        worth = 1 if viewer_id is not None else min(count, ANON_VIEWS_PER_DAY)
+        points[business_id] = points.get(business_id, 0) + worth
+    return points
 
 
 def record_view(db: Session, business: BusinessProfile, viewer_id: int | None) -> None:

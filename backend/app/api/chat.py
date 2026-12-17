@@ -28,7 +28,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user
 from app.core.database import get_db, session_scope
-from app.core.security import ACCESS_TOKEN, decode_token
+from app.core.security import ACCESS_TOKEN, decode_token, stamp_matches
 from app.models.business import BusinessProfile
 from app.models.chat import Conversation, ConversationReport, Message
 from app.models.notification import NotificationKind
@@ -405,8 +405,10 @@ def _authenticate(token: object) -> int | None:
     user_id = int(payload["sub"])
     with session_scope() as db:
         user = db.get(User, user_id)
+        if user is None or not stamp_matches(payload, user.hashed_password):  # B05
+            return None
         # Module 8: suspended and banned accounts get no live connection either.
-        return user_id if user is not None and account_block(user) is None else None
+        return user_id if account_block(user) is None else None
 
 
 def _typing_target(user_id: int, conversation_id: object) -> tuple[int, Side] | None:

@@ -74,7 +74,7 @@ class _InterestsScreenState extends ConsumerState<InterestsScreen> {
                   Text('What are you\ninto?', style: AppType.serif(size: 34, height: 1.1)),
                   const SizedBox(height: 10),
                   Text(
-                    'We’ll tune your feed and let Kai make sharper suggestions. Pick a few.',
+                    'We’ll tune your Home feed to what you like. Pick a few.',
                     style: AppType.sans(
                         size: 13.5, height: 1.5, color: AppColors.inkA(0.53)),
                   ),

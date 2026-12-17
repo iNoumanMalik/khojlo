@@ -13,8 +13,10 @@ Each strategy narrows candidates twice:
 from __future__ import annotations
 
 import math
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime
 
 from sqlalchemy import Select, and_, exists, func, or_
@@ -45,14 +47,22 @@ class FoldedText:
     description: str
 
     def contains(self, token: str) -> bool:
+        """The token starts a word (B09): "vet" finds "vet" and "veterinary", not "duvet";
+        "caf" still finds "cafe" while someone is typing."""
+        word = _word_start(token)
         return (
-            token in self.name
-            or token in self.category
-            or token in self.tagline
-            or token in self.address
-            or token in self.description
-            or any(token in s for s in self.services)
+            word.search(self.name) is not None
+            or word.search(self.category) is not None
+            or word.search(self.tagline) is not None
+            or word.search(self.address) is not None
+            or word.search(self.description) is not None
+            or any(word.search(s) is not None for s in self.services)
         )
+
+
+@lru_cache(maxsize=256)
+def _word_start(token: str) -> re.Pattern:
+    return re.compile(r"(?<!\w)" + re.escape(token))  # \w: Urdu letters too
 
 
 class SearchContext:

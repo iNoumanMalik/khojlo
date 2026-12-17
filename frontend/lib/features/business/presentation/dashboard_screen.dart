@@ -162,6 +162,7 @@ class DashboardScreen extends ConsumerWidget {
             ('Offers & promotions', Icons.local_offer_outlined),
             ('Photos', Icons.photo_library_outlined),
             ('Operating hours', Icons.schedule_outlined),
+            ('Services & prices', Icons.sell_outlined),
           ])
             _ManageRow(
               label: item.$1,
@@ -174,6 +175,7 @@ class DashboardScreen extends ConsumerWidget {
                 'Offers & promotions' => () => context.push('/offers/${business.id}'),
                 'Photos' => () => context.push('/edit-photos/${business.id}'),
                 'Operating hours' => () => context.push('/edit-hours/${business.id}'),
+                'Services & prices' => () => context.push('/edit-services/${business.id}'),
                 _ => null,
               },
             ),

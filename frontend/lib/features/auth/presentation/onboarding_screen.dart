@@ -34,7 +34,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'Prices, services and value, side by side — so you always choose well.',
         [AppColors.emerald, Color(0xFF1B5346), AppColors.ink]),
     _Slide('03 / 03', 'Save the gems.\nGet there\nfirst.',
-        'Build collections, follow openings and let Kai plan your next outing.',
+        'Save the places you love, hear when they post an offer, and ask Kai what’s nearby.',
         [Color(0xFF6B4A1E), AppColors.gold, AppColors.ink]),
   ];
 

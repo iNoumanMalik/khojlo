@@ -23,6 +23,7 @@ import '../../features/business/presentation/business_tab_screen.dart';
 import '../../features/business/presentation/edit_business_screen.dart';
 import '../../features/business/presentation/edit_hours_screen.dart';
 import '../../features/business/presentation/edit_photos_screen.dart';
+import '../../features/business/presentation/edit_services_screen.dart';
 import '../../features/business/presentation/registration_stepper.dart';
 import '../../features/business/presentation/verification_screen.dart';
 import '../../features/chat/presentation/conversation_screen.dart';
@@ -190,6 +191,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, s) =>
             EditHoursScreen(businessId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/edit-services/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, s) =>
+            EditServicesScreen(businessId: int.parse(s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/edit-photos/:id',

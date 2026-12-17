@@ -14,6 +14,8 @@ from app.core.security import (
     create_access_token,
     create_password_reset_token,
     create_refresh_token,
+    password_stamp,
+    stamp_matches,
     decode_token,
     hash_password,
     verify_google_id_token,
@@ -46,8 +48,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def _tokens_for(user: User) -> TokenPair:
     ensure_active(user)  # Module 8: no new sessions for suspended or banned accounts
     return TokenPair(
-        access_token=create_access_token(user.id),
-        refresh_token=create_refresh_token(user.id),
+        access_token=create_access_token(user.id, password_stamp(user.hashed_password)),
+        refresh_token=create_refresh_token(user.id, password_stamp(user.hashed_password)),
     )
 
 
@@ -206,7 +208,7 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)) -> TokenPair
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
     user = db.get(User, int(data["sub"]))
-    if user is None:
+    if user is None or not stamp_matches(data, user.hashed_password):  # B05
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
@@ -268,7 +270,15 @@ def forgot_password(
     # registered emails.
     if user is None or user.hashed_password is None:
         return generic
-    cooldown = otp_service.create_and_send(db, user, OtpPurpose.reset_password, background_tasks)
+    try:
+        cooldown = otp_service.create_and_send(db, user, OtpPurpose.reset_password,
+                                               background_tasks)
+    except HTTPException as exc:
+        # B07: "please wait" or "too many today" would tell a stranger this email has an
+        # account. Answer exactly as for an unknown email; no new code is sent.
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            return generic
+        raise
     return OtpSentResponse(
         expires_in_minutes=settings.OTP_EXPIRE_MINUTES, resend_cooldown_seconds=cooldown
     )
@@ -283,7 +293,7 @@ def verify_reset_otp(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect code.")
     otp_service.verify_code(db, user, OtpPurpose.reset_password, payload.code)
     return ResetTokenResponse(
-        reset_token=create_password_reset_token(user.id),
+        reset_token=create_password_reset_token(user.id, password_stamp(user.hashed_password)),
         expires_in_minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
     )
 
@@ -296,7 +306,8 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired reset token"
         )
     user = db.get(User, int(data["sub"]))
-    if user is None:
+    # B05: once the password changes, this reset token (and every sign-in) is spent.
+    if user is None or not stamp_matches(data, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired reset token"
         )

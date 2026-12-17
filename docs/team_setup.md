@@ -26,6 +26,7 @@ Tell them to copy the template first (`cp backend/.env.example backend/.env`), t
 | Setting | Share? | Notes |
 |---|---|---|
 | `DATABASE_URL` | **Yes**, if they use the shared Supabase database | The Supabase connection URL. Any `%` in the password must be written as `%25`. Leave the default to use a local database instead. |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT` | No | How many database connections the API may hold (10 kept open, 30 more under load) and how long a request waits for one (10 s). Lower the first two if a hosted database refuses connections (Supabase's pooler has a cap). |
 | `SECRET_KEY` | Optional | Signs login tokens. Each person's backend can have its own; generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The template's placeholder only logs a warning in development, but the server refuses to start with it (or a key under 32 characters) when `ENVIRONMENT=production`. |
 | `ENVIRONMENT` | No | Leave as `development` locally. `production` is for a deployment: it enforces the `SECRET_KEY` rule and hides `/docs`. |
 | `GOOGLE_WEB_CLIENT_ID` | Yes | Needed for "Continue with Google". Not secret, but it has to be the right one. |

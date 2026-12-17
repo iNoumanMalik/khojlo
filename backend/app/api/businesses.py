@@ -23,6 +23,7 @@ from app.schemas.business import (
     BusinessDetail,
     BusinessUpdate,
     HoursReplace,
+    ServicesReplace,
     PhotosReplace,
 )
 from app.schemas.moderation import (
@@ -286,6 +287,26 @@ def replace_hours(
     return _detail(db, b, owner)
 
 
+@router.put("/{business_id}/services", response_model=BusinessDetail)
+def replace_services(
+    business_id: int,
+    payload: ServicesReplace,
+    background_tasks: BackgroundTasks,
+    owner: User = Depends(get_current_owner),
+    db: Session = Depends(get_db),
+) -> BusinessDetail:
+    """Replace the services and prices (B15). Their names are checked like the rest of the
+    listing's text (Module 8)."""
+    b = _get_owned(db, business_id, owner)
+    b.services = [Service(**s.model_dump()) for s in payload.services]
+    db.flush()
+    jobs = _moderate(db, b)
+    db.commit()
+    db.refresh(b)
+    _run(background_tasks, jobs)
+    return _detail(db, b, owner)
+
+
 @router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_business(
     business_id: int,
@@ -373,7 +394,7 @@ def business_detail(
     if b is None or ((b.suspended_at or b.held_at) is not None and not is_owner):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
     out = _detail(db, b, viewer)
-    if track:
+    if track and not is_owner:  # B02: an owner opening their own page isn't a view
         # Counted after the response is sent; this response already includes the view.
         out.view_count += 1
         background_tasks.add_task(record_view_later, b.id, viewer.id if viewer else None)
@@ -388,7 +409,8 @@ def save_business(
     db: Session = Depends(get_db),
 ) -> BusinessDetail:
     b = db.get(BusinessProfile, business_id)
-    if b is None:
+    # B04: like its page, a suspended or held listing is gone for everyone but its owner.
+    if b is None or ((b.suspended_at or b.held_at) is not None and b.owner_id != user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
 
     if payload.list_id is not None:

@@ -187,6 +187,12 @@ def send_problem(conversation: Conversation, side: Side) -> str | None:
     """Why the viewer can't send in this conversation (Module 8), or None."""
     if conversation.closed_at is not None:
         return "Khojlo’s moderators closed this conversation after a report."
+    b = conversation.business
+    if b is not None and b.suspended_at is not None:
+        # B03: suspending a listing also stops new messages with it, both ways.
+        return (f"{b.name} isn’t on Khojlo right now, so you can’t send messages."
+                if side == "customer" else
+                f"{b.name} is suspended, so you can’t send messages about it.")
     if conversation.blocked_by == side:
         return "You blocked this conversation. Unblock it to send messages."
     if conversation.blocked_by is not None:
