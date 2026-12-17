@@ -11,12 +11,13 @@ endpoint to run in the background after it commits, like `notification_service.n
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.models.business import BusinessProfile, Offer
 from app.models.campaign import Campaign
@@ -84,16 +85,40 @@ def account_status(user: User, now: datetime | None = None
 
 
 def account_block(user: User, now: datetime | None = None) -> str | None:
-    """Why this account can't use Khojlo right now, or None if it can."""
+    """Why this account can't use Khojlo right now, or None if it can. It ends with the
+    moderator's note, if they wrote one, so the person knows what it was about."""
     status = account_status(user, now)
+    if status == "active":
+        return None
+    label = reason_label(user.suspension_reason).lower()
     if status == "banned":
-        return ("This account has been banned for breaking Khojlo’s Community Guidelines "
-                f"({reason_label(user.suspension_reason).lower()}).")
-    if status == "suspended":
+        text = ("This account has been banned for breaking Khojlo’s Community Guidelines "
+                f"({label}).")
+    else:
         until = to_local(aware(user.suspended_until))
-        return (f"Your account is suspended until {until:%d %b %Y, %H:%M} for breaking "
-                f"Khojlo’s Community Guidelines ({reason_label(user.suspension_reason).lower()}).")
-    return None
+        text = (f"Your account is suspended until {until:%d %b %Y, %H:%M} for breaking "
+                f"Khojlo’s Community Guidelines ({label}).")
+    note = _block_note(user, ActionKind.ban_user if status == "banned"
+                       else ActionKind.suspend_user)
+    return f"{text}\n\nNote from Khojlo’s moderators: {note}" if note else text
+
+
+def _block_note(user: User, action: ActionKind) -> str:
+    """The moderator's own words on the latest suspension or ban (without the length and
+    hidden-review counts the log adds)."""
+    db = object_session(user)
+    if db is None:
+        return ""
+    entry = db.scalar(select(ModerationAction).where(
+        ModerationAction.subject_user_id == user.id, ModerationAction.action == action)
+        .order_by(ModerationAction.created_at.desc(), ModerationAction.id.desc()).limit(1))
+    if entry is None:
+        return ""
+    note = entry.note or ""
+    if action == ActionKind.suspend_user:
+        note = re.sub(r"^\d+ days?\.\s*", "", note)
+    note = re.sub(r"\s*Hid \d+ reviews?\.$", "", note)
+    return note.strip()
 
 
 # ─────────────── audit log and notices ───────────────
@@ -119,10 +144,32 @@ def log_action(
 
 
 def notice(db: Session, user: User | None, kind: NotificationKind, title: str, body: str,
-           route: str = GUIDELINES_ROUTE, *, now: datetime | None = None) -> Job | None:
+           route: str = GUIDELINES_ROUTE, *, details: dict | None = None,
+           now: datetime | None = None) -> Job | None:
+    """A notification about a decision. With `details` (see `case()`), tapping it opens the
+    notice screen with the whole case instead of `route`."""
     if user is None:
         return None
-    return ns.notify(db, [user], kind, title=title, body=body, route=route, now=now)
+    if details is not None and route == GUIDELINES_ROUTE:
+        details = {"link": "", **details}  # the notice screen always links the guidelines
+    return ns.notify(db, [user], kind, title=title, body=body, route=route, details=details,
+                     now=now)
+
+
+def _short(text: str | None, limit: int = 280) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def case(action: str, *, what: str = "", excerpt: str | None = "",
+         reason: ModerationReason | str | None = None, note: str = "", outcome: str = "",
+         next_steps: str = "", link_label: str = "") -> dict:
+    """The case behind a notice, shown on the app's notice screen. `note` is the
+    moderator's own words, so the person sees why, not only a guideline name."""
+    fields = {"action": action, "what": what, "excerpt": _short(excerpt),
+              "reason": reason_label(reason) if reason else "", "note": _short(note, 1000),
+              "outcome": outcome, "next_steps": next_steps, "link_label": link_label}
+    return {k: v for k, v in fields.items() if v}
 
 
 def _email(user: User, subject: str, heading: str, body: str) -> Job:
@@ -135,14 +182,25 @@ def _jobs(*jobs: Job | None) -> list[Job]:
 
 
 def tell_reporters(db: Session, reporters: Iterable[User], *, upheld: bool, what: str,
+                   subject: str = "", excerpt: str = "",
                    now: datetime | None = None) -> list[Job]:
-    """Close the loop with the people who reported something (plan item 5)."""
+    """Close the loop with the people who reported something (plan item 5). The
+    moderator's note was written for the account involved, so reporters don't see it."""
     body = (f"We reviewed the {what} you reported and took action. Thanks for helping keep "
             "Khojlo safe." if upheld else
             f"We reviewed the {what} you reported. It doesn’t break our Community "
             "Guidelines, so it stays up. Thanks for letting us know.")
+    details = case(
+        "report_outcome", what=subject or f"The {what} you reported", excerpt=excerpt,
+        outcome=("Our moderators agreed it breaks the Community Guidelines and took action."
+                 if upheld else
+                 "Our moderators checked it and found it doesn’t break the Community "
+                 "Guidelines, so it stays up."),
+        next_steps=("Thanks for helping keep Khojlo safe." if upheld else
+                    "If it gets worse, you can report it again."))
     return _jobs(*(notice(db, u, NotificationKind.account, "Thanks for your report", body,
-                          now=now) for u in {u.id: u for u in reporters}.values()))
+                          details=details, now=now)
+                   for u in {u.id: u for u in reporters}.values()))
 
 
 # ─────────────── content ───────────────
@@ -161,7 +219,12 @@ def hide_review(db: Session, admin: User, review: Review, reason: ModerationReas
     return _jobs(notice(
         db, review.author, NotificationKind.account, "Your review was removed",
         f"Your review of {review.business.name} was removed: {reason_label(reason).lower()}. "
-        "Tap to read the Community Guidelines.", now=now))
+        "Tap to see why.",
+        details=case("review_removed", what=f"Your review of {review.business.name}",
+                     excerpt=review.comment, reason=reason, note=note,
+                     outcome="It no longer shows on Khojlo and doesn’t count in the rating.",
+                     next_steps="Please keep future reviews within the Community Guidelines."),
+        now=now))
 
 
 def remove_reply(db: Session, admin: User, review: Review, reason: ModerationReason,
@@ -169,6 +232,7 @@ def remove_reply(db: Session, admin: User, review: Review, reason: ModerationRea
     """Take down an owner's reply. They can write another."""
     if not review.owner_reply:
         return []
+    removed_text = review.owner_reply
     review.owner_reply, review.owner_reply_at, review.reply_held_at = None, None, None
     b = review.business
     log_action(db, admin=admin, action=ActionKind.remove_reply, target_type="reply",
@@ -177,7 +241,13 @@ def remove_reply(db: Session, admin: User, review: Review, reason: ModerationRea
     return _jobs(notice(
         db, b.owner, NotificationKind.account, "Your reply was removed",
         f"Your reply to a review of {b.name} was removed: {reason_label(reason).lower()}. "
-        "Tap to read the Community Guidelines.", now=now))
+        "Tap to see why.",
+        details=case("reply_removed", what=f"Your reply to a review of {b.name}",
+                     excerpt=removed_text, reason=reason, note=note,
+                     outcome="The reply no longer shows under the review.",
+                     next_steps="You can write a new reply that follows the Community "
+                                "Guidelines."),
+        now=now))
 
 
 def close_conversation(db: Session, admin: User, conversation: Conversation,
@@ -193,11 +263,16 @@ def close_conversation(db: Session, admin: User, conversation: Conversation,
     body = (f"Khojlo’s moderators closed the conversation about {conversation.business.name} "
             f"after a report ({reason_label(reason).lower()}). You can still read it.")
     route = f"/conversations/{conversation.id}"
+    details = case("conversation_closed",
+                   what=f"Your conversation about {conversation.business.name}",
+                   reason=reason, note=note,
+                   outcome="Nobody can send new messages in it. You can still read it.",
+                   link_label="Open the conversation")
     return _jobs(
         notice(db, conversation.customer, NotificationKind.account, "A conversation was closed",
-               body, route, now=now),
+               body, route, details=details, now=now),
         notice(db, conversation.business.owner, NotificationKind.account,
-               "A conversation was closed", body, route, now=now),
+               "A conversation was closed", body, route, details=details, now=now),
     )
 
 
@@ -212,7 +287,14 @@ def deactivate_offer(db: Session, admin: User, offer: Offer, reason: ModerationR
         db, b.owner, NotificationKind.account, "An offer was switched off",
         f"Khojlo’s moderators switched off “{offer.title}” at {b.name}: "
         f"{reason_label(reason).lower()}. Edit it before switching it on again.",
-        f"/offers/{b.id}", now=now))
+        f"/offers/{b.id}",
+        details=case("offer_switched_off", what=f"Your offer at {b.name}",
+                     excerpt=offer.title, reason=reason, note=note,
+                     outcome="Customers no longer see it.",
+                     next_steps="Edit it so it follows the Community Guidelines, then switch "
+                                "it on again.",
+                     link_label="Open your offers"),
+        now=now))
 
 
 def unpublish_campaign(db: Session, admin: User, campaign: Campaign, reason: ModerationReason,
@@ -226,7 +308,14 @@ def unpublish_campaign(db: Session, admin: User, campaign: Campaign, reason: Mod
         db, b.owner, NotificationKind.account, "A campaign was unpublished",
         f"Khojlo’s moderators unpublished “{campaign.name}” at {b.name}: "
         f"{reason_label(reason).lower()}. Edit it before publishing it again.",
-        f"/offers/{b.id}", now=now))
+        f"/offers/{b.id}",
+        details=case("campaign_unpublished", what=f"Your campaign at {b.name}",
+                     excerpt=campaign.name, reason=reason, note=note,
+                     outcome="Customers no longer see it.",
+                     next_steps="Edit it so it follows the Community Guidelines, then "
+                                "publish it again.",
+                     link_label="Open your offers"),
+        now=now))
 
 
 def suspend_business(db: Session, admin: User | None, b: BusinessProfile,
@@ -247,7 +336,12 @@ def suspend_business(db: Session, admin: User | None, b: BusinessProfile,
     return _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} has been suspended",
         f"Khojlo’s moderators took {b.name} off Khojlo: {reason_label(reason).lower()}. "
-        "It stays hidden until they reinstate it.", "/business", now=now))
+        "It stays hidden until they reinstate it.", "/business",
+        details=case("business_suspended", what=b.name, reason=reason, note=note,
+                     outcome="Customers can’t find it, and you can’t publish it again.",
+                     next_steps="It stays hidden until Khojlo’s moderators reinstate it.",
+                     link_label="Open your business"),
+        now=now))
 
 
 def _check_siblings(db: Session, b: BusinessProfile, now: datetime) -> None:
@@ -306,7 +400,11 @@ def reinstate_business(db: Session, admin: User, b: BusinessProfile, note: str =
     return jobs + _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} is back on Khojlo",
         f"Khojlo’s moderators reinstated {b.name}. Customers can find it again.",
-        "/business", now=now))
+        "/business",
+        details=case("business_reinstated", what=b.name, note=note,
+                     outcome="It’s back on Khojlo, and customers can find it again.",
+                     link_label="Open your business"),
+        now=now))
 
 
 def set_new(db: Session, admin: User, b: BusinessProfile, *, allowed: bool, note: str = "",
@@ -323,11 +421,21 @@ def set_new(db: Session, admin: User, b: BusinessProfile, *, allowed: bool, note
     if allowed:
         return _jobs(notice(
             db, b.owner, NotificationKind.account, f"{b.name} can show “New” again",
-            "Khojlo’s team looked again and gave it back.", ns.business_route(b), now=now))
+            "Khojlo’s team looked again and gave it back.", ns.business_route(b),
+            details=case("new_restored", what=b.name, note=note,
+                         outcome="It can show “New” again while it meets the rules.",
+                         link_label="Open your listing"),
+            now=now))
     return _jobs(notice(
         db, b.owner, NotificationKind.account, f"{b.name} no longer shows “New”",
         "“New” is for businesses that opened in the last 30 days. Your listing stays on "
-        "Khojlo, and nothing else about it changes.", ns.business_route(b), now=now))
+        "Khojlo, and nothing else about it changes.", ns.business_route(b),
+        details=case("new_removed", what=b.name, note=note,
+                     outcome="It no longer shows “New”. It stays on Khojlo, and nothing else "
+                             "about it changes.",
+                     next_steps="“New” is for businesses that opened in the last 30 days.",
+                     link_label="Open your listing"),
+        now=now))
 
 
 # ─────────────── accounts ───────────────
@@ -357,8 +465,13 @@ def act_on_user(
                    target_id=user.id, subject_user_id=user.id, reason=reason, note=note, now=now)
         return _jobs(notice(
             db, user, NotificationKind.account, "A warning from Khojlo",
-            f"{label}. Please read the Community Guidelines: breaking them again can get "
-            "your account suspended.", now=now))
+            f"{label}. Tap to see why. Breaking the Community Guidelines again can get "
+            "your account suspended.",
+            details=case("warning", what="Your Khojlo account", reason=reason, note=note,
+                         outcome="Nothing has changed on your account. This is a warning.",
+                         next_steps="Please read the Community Guidelines. Breaking them "
+                                    "again can get your account suspended."),
+            now=now))
     if action == "suspend":
         user.suspended_until = now + timedelta(days=days)
         user.suspension_reason = reason.value
@@ -369,8 +482,14 @@ def act_on_user(
         until = to_local(user.suspended_until)
         body = (f"Your Khojlo account is suspended until {until:%d %b %Y} for breaking the "
                 f"Community Guidelines ({label.lower()}).")
+        db.flush()  # the block message reads the note just logged
         return _jobs(
+            ns.block_job(user.id, account_block(user, now) or body),
             notice(db, user, NotificationKind.account, "Your account is suspended", body,
+                   details=case("account_suspended", what="Your Khojlo account",
+                                reason=reason, note=note,
+                                outcome=f"You can’t use Khojlo until {until:%d %b %Y, %H:%M}.",
+                                next_steps="Your account comes back by itself then."),
                    now=now),
             _email(user, "Your Khojlo account is suspended", "Your account is suspended", body),
         )
@@ -395,7 +514,9 @@ def act_on_user(
                    note=(note + extra).strip(), now=now)
         body = (f"Your Khojlo account has been banned for breaking the Community Guidelines "
                 f"({label.lower()}).")
-        return jobs + _jobs(_email(user, "Your Khojlo account has been banned",
+        db.flush()  # the block message reads the note just logged
+        return jobs + _jobs(ns.block_job(user.id, account_block(user, now) or body),
+                            _email(user, "Your Khojlo account has been banned",
                                    "Your account has been banned", body))
     if action == "lift":
         if account_status(user, now) == "active":
@@ -407,7 +528,12 @@ def act_on_user(
         body = "Your Khojlo account is active again. Welcome back."
         return _jobs(
             notice(db, user, NotificationKind.account, "Your account is active again", body,
-                   "/home", now=now),
+                   "/home",
+                   details=case("account_restored", what="Your Khojlo account", note=note,
+                                outcome="You can use Khojlo again. Welcome back.",
+                                next_steps="Please keep to the Community Guidelines.",
+                                link_label="Go to Home"),
+                   now=now),
             _email(user, "Your Khojlo account is active again", "Welcome back", body),
         )
     raise ModerationError(f"Unknown action “{action}”.")

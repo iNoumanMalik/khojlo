@@ -24,6 +24,60 @@ enum NotificationKind {
       };
 }
 
+/// The case behind a moderation notice (`/notifications/{id}` → `details`): what was
+/// acted on, the words involved, the reason, the moderator's note and what happens now.
+class NoticeDetails {
+  const NoticeDetails({
+    this.action = '',
+    this.what = '',
+    this.excerpt = '',
+    this.reason = '',
+    this.note = '',
+    this.outcome = '',
+    this.nextSteps = '',
+    this.link = '',
+    this.linkLabel = '',
+  });
+
+  final String action;
+  final String what;
+  final String excerpt;
+  final String reason;
+  final String note;
+  final String outcome;
+  final String nextSteps;
+
+  /// A screen to open about it, e.g. "/offers/5"; empty when there's none.
+  final String link;
+  final String linkLabel;
+
+  factory NoticeDetails.fromJson(Map<String, dynamic> j) => NoticeDetails(
+        action: j['action'] as String? ?? '',
+        what: j['what'] as String? ?? '',
+        excerpt: j['excerpt'] as String? ?? '',
+        reason: j['reason'] as String? ?? '',
+        note: j['note'] as String? ?? '',
+        outcome: j['outcome'] as String? ?? '',
+        nextSteps: j['next_steps'] as String? ?? '',
+        link: j['link'] as String? ?? '',
+        linkLabel: j['link_label'] as String? ?? '',
+      );
+}
+
+/// One notification with its case, for the notice screen.
+class NoticeDetail {
+  const NoticeDetail({required this.notification, this.details});
+  final AppNotification notification;
+  final NoticeDetails? details;
+
+  factory NoticeDetail.fromJson(Map<String, dynamic> j) => NoticeDetail(
+        notification: AppNotification.fromJson(j),
+        details: j['details'] is Map<String, dynamic>
+            ? NoticeDetails.fromJson(j['details'] as Map<String, dynamic>)
+            : null,
+      );
+}
+
 class AppNotification {
   const AppNotification({
     required this.id,

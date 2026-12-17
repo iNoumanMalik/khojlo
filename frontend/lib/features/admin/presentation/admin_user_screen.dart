@@ -32,7 +32,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
     if (action == 'lift') {
       final note = await showNoteSheet(context,
           title: 'Lift the suspension or ban',
-          hint: 'Why? (optional)',
+          hint: 'Why? They see this (optional)',
           confirmLabel: 'Lift',
           required: false);
       if (note == null) return;

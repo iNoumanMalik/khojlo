@@ -806,7 +806,7 @@ class _ResolutionSheetState extends State<_ResolutionSheet> {
           maxLines: 3,
           minLines: 1,
           style: AppType.sans(size: 14),
-          decoration: _fieldDecoration('Note for the audit log (optional)'),
+          decoration: _fieldDecoration('Note to the person involved: they see it (optional)'),
         ),
         if (actOn.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -1028,7 +1028,7 @@ class _AccountActionSheetState extends State<_AccountActionSheet> {
           maxLines: 3,
           minLines: 1,
           style: AppType.sans(size: 14),
-          decoration: _fieldDecoration('Note for the audit log (optional)'),
+          decoration: _fieldDecoration('Note to the person involved: they see it (optional)'),
         ),
         const SizedBox(height: 8),
         PrimaryButton(

@@ -870,6 +870,18 @@ def _settle_flags(db: Session, admin: User, target: FlagTarget, target_id: int,
             flag.status, flag.resolved_at, flag.resolved_by_id = FlagStatus.actioned, now, admin.id
 
 
+def _report_subject(db: Session, kind: ReportKind, target_id: int) -> tuple[str, str]:
+    """What a reporter reported, in words they'll recognise, and its text if any."""
+    if kind == "review":
+        review = db.get(Review, target_id)
+        return (f"A review of {review.business.name}", review.comment) if review else ("", "")
+    if kind == "conversation":
+        c = db.get(Conversation, target_id)
+        return (f"A conversation about {c.business.name}", "") if c else ("", "")
+    b = db.get(BusinessProfile, target_id)
+    return (b.name, "") if b else ("", "")
+
+
 def _settle_reports(db: Session, admin: User, kind: ReportKind, target_id: int,
                     now: datetime) -> list:
     """Upholding a flag removed reported content: resolve its open reports as upheld and
@@ -880,7 +892,11 @@ def _settle_reports(db: Session, admin: User, kind: ReportKind, target_id: int,
     for r in pending:
         r.status, r.resolved_at, r.resolved_by_id = status_for[kind], now, admin.id
     reporters = [u for u in (db.get(User, r.reporter_id) for r in pending) if u is not None]
-    return ms.tell_reporters(db, reporters, upheld=True, what=kind, now=now) if reporters else []
+    if not reporters:
+        return []
+    subject, excerpt = _report_subject(db, kind, target_id)
+    return ms.tell_reporters(db, reporters, upheld=True, what=kind, subject=subject,
+                             excerpt=excerpt, now=now)
 
 
 def _account_jobs(db: Session, admin: User, payload: ResolveIn, default: User | None,
@@ -961,7 +977,9 @@ def resolve_report(
         if business is not None:
             jobs += vs.refresh(db, business, now=now)  # a cleared record may now pass
     reporters = [u for u in (db.get(User, r.reporter_id) for r in pending) if u is not None]
-    jobs += ms.tell_reporters(db, reporters, upheld=uphold, what=what, now=now)
+    subject, excerpt = _report_subject(db, kind, target_id)
+    jobs += ms.tell_reporters(db, reporters, upheld=uphold, what=what, subject=subject,
+                              excerpt=excerpt, now=now)
     db.commit()
     _run(background_tasks, jobs)
     return report_detail(db, kind, target_id)

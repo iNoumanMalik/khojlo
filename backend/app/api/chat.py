@@ -50,7 +50,7 @@ from app.services import moderation_rules as rules
 from app.services import notification_service as ns
 from app.services.moderation_service import account_block
 from app.services.media_service import UnknownPhotos, resolve_keys
-from app.services.realtime import manager
+from app.services.realtime import CLOSE_UNAUTHORIZED, manager
 from app.services.review_service import display_name
 
 router = APIRouter(tags=["chat"])
@@ -59,7 +59,6 @@ UNPROCESSABLE = 422
 # A new socket must authenticate within this many seconds.
 AUTH_TIMEOUT = 10
 # WebSocket close code for a missing or invalid access token (the app refreshes and retries).
-CLOSE_UNAUTHORIZED = 4401
 
 
 def _now() -> datetime:

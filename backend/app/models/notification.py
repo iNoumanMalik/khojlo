@@ -7,7 +7,7 @@ are pushed but not listed: the Chat tab is their inbox.
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -63,6 +63,9 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(String(500), default="")
     # The app screen to open, e.g. "/business/5/reviews".
     route: Mapped[str] = mapped_column(String(200), default="")
+    # The case behind a moderation notice (what happened, the reason, the moderator's
+    # note), shown on its own screen at `/notices/{id}`. None for everyday notifications.
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True

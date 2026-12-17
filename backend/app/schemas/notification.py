@@ -27,6 +27,25 @@ class NotificationOut(BaseModel):
     created_at: datetime
 
 
+class NoticeDetails(BaseModel):
+    """The case behind a moderation notice. Every field is optional: older notices and
+    simpler decisions fill only some of them."""
+
+    action: str = ""        # e.g. "warning", "review_removed", "report_outcome"
+    what: str = ""          # what was acted on, e.g. "Your review of Chai Corner"
+    excerpt: str = ""       # the words involved, shortened
+    reason: str = ""        # the Community Guidelines reason, e.g. "Spam or scam"
+    note: str = ""          # the moderator's own words to this person
+    outcome: str = ""       # what happens now
+    next_steps: str = ""    # what the person can do
+    link: str = ""          # a screen to open about it, e.g. "/offers/5"
+    link_label: str = ""
+
+
+class NotificationDetail(NotificationOut):
+    details: NoticeDetails | None = None
+
+
 class NotificationPage(BaseModel):
     items: list[NotificationOut]
     total: int

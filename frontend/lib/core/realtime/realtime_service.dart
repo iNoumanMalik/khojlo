@@ -56,6 +56,10 @@ class RealtimeService implements Realtime {
 
   /// The server closes with this code when the access token is missing or invalid.
   static const unauthorized = 4401;
+
+  /// …and with this one when the account was just suspended or banned (after an
+  /// `account.blocked` event): never reconnect.
+  static const blocked = 4403;
   static const pingEvery = Duration(seconds: 25);
   static const maxBackoff = Duration(seconds: 30);
 
@@ -168,6 +172,10 @@ class RealtimeService implements Realtime {
     _close();
     _setStatus(RealtimeStatus.offline);
     if (!_wanted) return;
+    if (code == blocked) {
+      _wanted = false;
+      return;
+    }
     if (code == unauthorized) {
       // An expired access token: refresh it once and try again.
       if (!_refreshedAfterReject) {
