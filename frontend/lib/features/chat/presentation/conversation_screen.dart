@@ -249,7 +249,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (messages.isEmpty && state.status != ChatLoad.ready) {
       return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
     }
-    if (messages.isEmpty) {
+    if (messages.isEmpty && !state.otherTyping) {
       final name = state.detail!.title;
       return Center(
         child: Padding(
@@ -297,6 +297,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.emerald))),
           ));
     }
+    if (state.otherTyping) items.add(const TypingBubble(key: Key('typing-bubble')));
     final reversed = items.reversed.toList();
     return ListView.builder(
       controller: _scroll,
@@ -685,5 +686,73 @@ class _ChatStartScreenState extends ConsumerState<ChatStartScreen> {
               ],
             ),
     );
+  }
+}
+
+
+/// "…" from the other person while they type: a bubble at the bottom of the chat, so it's
+/// seen where the reply will appear (the header also says "typing…").
+class TypingBubble extends StatefulWidget {
+  const TypingBubble({super.key});
+
+  @override
+  State<TypingBubble> createState() => _TypingBubbleState();
+}
+
+class _TypingBubbleState extends State<TypingBubble> with SingleTickerProviderStateMixin {
+  late final _dots =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+
+  @override
+  void dispose() {
+    _dots.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        label: 'Typing',
+        child: Container(
+          margin: const EdgeInsets.only(top: 6, bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomRight: Radius.circular(18),
+              bottomLeft: Radius.circular(6),
+            ),
+            border: Border.all(color: AppColors.inkA(0.06)),
+          ),
+          child: AnimatedBuilder(
+            animation: _dots,
+            builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Opacity(
+                  opacity: _opacity(i),
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration:
+                        BoxDecoration(color: AppColors.inkA(0.55), shape: BoxShape.circle),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Each dot brightens in turn.
+  double _opacity(int i) {
+    final t = (_dots.value * 3 - i) % 3;
+    return t < 1 ? 0.35 + 0.65 * (1 - (t - 0.5).abs() * 2).clamp(0.0, 1.0) : 0.35;
   }
 }

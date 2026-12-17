@@ -92,6 +92,9 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
     try {
       saving ? await repo.save(b.id) : await repo.unsave(b.id);
       ref.invalidate(savedListsProvider);
+      // This page stays cached for a minute after it closes. Refresh it, or opening the
+      // place again (e.g. from a promotion banner) shows the heart as it was before.
+      ref.invalidate(businessDetailProvider(b.id));
     } catch (e) {
       if (!mounted) return;
       setState(() => _savedOverride = wasSaved);

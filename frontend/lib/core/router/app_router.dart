@@ -35,6 +35,7 @@ import '../../features/maps/presentation/map_screen.dart';
 import '../../features/promotions/presentation/campaign_screen.dart';
 import '../../features/promotions/presentation/promotions_screen.dart';
 import '../../features/notifications/presentation/notification_settings_screen.dart';
+import '../../features/notifications/presentation/notice_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/reviews/presentation/my_reviews_screen.dart';
 import '../../features/reviews/presentation/reviews_screen.dart';
@@ -47,6 +48,22 @@ import '../ui/messenger.dart';
 import 'shell_scaffold.dart';
 
 final _rootKey = rootNavigatorKey;
+
+/// The five dock tabs. They live inside the shell, so they're switched to with `go`:
+/// pushing one on top of another screen breaks the navigator (the red error screen).
+const tabRoutes = {'/home', '/explore', '/map', '/chat', '/business'};
+
+/// Opens a link from a notification, a push or a pop-up: a tab is switched to, any
+/// other screen is pushed on top so Back returns here.
+void openAppRoute(GoRouter router, String route) {
+  if (route.isEmpty) return;
+  final path = Uri.tryParse(route)?.path ?? route;
+  if (tabRoutes.contains(path)) {
+    router.go(route);
+  } else {
+    router.push(route);
+  }
+}
 final _shellKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -291,6 +308,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/guidelines',
           parentNavigatorKey: _rootKey,
           builder: (_, __) => const GuidelinesScreen()),
+      GoRoute(
+          path: '/notices/:id',
+          parentNavigatorKey: _rootKey,
+          builder: (_, s) => NoticeScreen(id: int.parse(s.pathParameters['id']!))),
     ],
   );
 });

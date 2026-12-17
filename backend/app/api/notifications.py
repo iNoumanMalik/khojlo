@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,8 @@ from app.schemas.notification import (
     DeviceIn,
     DeviceUnregisterIn,
     MarkReadIn,
+    NoticeDetails,
+    NotificationDetail,
     NotificationOut,
     NotificationPage,
     NotificationPrefs,
@@ -131,3 +133,22 @@ def set_preferences(
     user.notification_prefs = payload.model_dump()
     db.commit()
     return preferences(user)
+
+
+# Last: the path parameter would otherwise catch /preferences and /unread-count.
+@router.get("/{notification_id}", response_model=NotificationDetail,
+            summary="One notification, with the case behind a moderation notice")
+def get_notification(
+    notification_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> NotificationDetail:
+    """Opening a notice marks it read. Only its recipient can see it."""
+    n = db.get(Notification, notification_id)
+    if n is None or n.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    if n.read_at is None:
+        n.read_at = _now()
+        db.commit()
+    details = NoticeDetails.model_validate(n.details) if n.details else None
+    return NotificationDetail(**_out(n).model_dump(), details=details)

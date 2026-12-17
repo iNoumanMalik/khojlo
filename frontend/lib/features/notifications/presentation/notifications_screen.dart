@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/models/notification.dart';
 import '../../../core/models/review.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
@@ -112,7 +113,7 @@ class NotificationsScreen extends ConsumerWidget {
           notification: n,
           onTap: () {
             controller.opened(n);
-            if (n.route.isNotEmpty) context.push(n.route);
+            openAppRoute(GoRouter.of(context), n.route);
           },
         );
     return [

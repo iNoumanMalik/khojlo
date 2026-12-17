@@ -11,6 +11,29 @@ final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 /// why Khojlo wants location before the system asks).
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Tells someone, over whatever is on screen, that their account was just suspended or
+/// banned and why. Shown once they're back on the sign-in screen.
+Future<void> showAccountBlockedDialog(String message) async {
+  // Let the router move to the sign-in screen first, so the dialog sits on top of it.
+  await Future<void>.delayed(const Duration(milliseconds: 350));
+  final context = rootNavigatorKey.currentContext;
+  if (context == null || !context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: AppColors.cream,
+      icon: const Icon(Icons.block_rounded, color: AppColors.plum, size: 30),
+      title: Text('You’ve been signed out',
+          textAlign: TextAlign.center, style: AppType.sans(size: 18, weight: FontWeight.w700)),
+      content: Text(message,
+          style: AppType.sans(size: 14, height: 1.5, color: AppColors.inkA(0.75))),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
+      ],
+    ),
+  );
+}
+
 /// A floating ink banner with an optional "Open" action.
 void showInAppBanner(String title, String body, {VoidCallback? onOpen}) {
   rootMessengerKey.currentState

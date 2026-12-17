@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../storage/token_storage.dart';
@@ -19,6 +21,12 @@ class ApiClient {
   final TokenStorage _tokens;
   late final Dio dio;
   bool _refreshing = false;
+  final _blocked = StreamController<String>.broadcast();
+
+  /// The server's reason each time it refuses a request because this account was
+  /// suspended or banned (403 with `X-Account-Status: blocked`). The app signs out and
+  /// says why, instead of failing one tap at a time.
+  Stream<String> get blocked => _blocked.stream;
 
   InterceptorsWrapper _authInterceptor() => InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -31,6 +39,11 @@ class ApiClient {
           handler.next(options);
         },
         onError: (err, handler) async {
+          final response = err.response;
+          if (response?.statusCode == 403 &&
+              response?.headers.value('x-account-status') == 'blocked') {
+            _blocked.add(describeApiError(err));
+          }
           final is401 = err.response?.statusCode == 401;
           final alreadyRetried = err.requestOptions.extra['retried'] == true;
           if (is401 && !alreadyRetried && !_refreshing) {

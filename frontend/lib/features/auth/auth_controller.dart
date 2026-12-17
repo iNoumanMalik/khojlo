@@ -77,7 +77,11 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (e) {
       if (await _sessionRejected(e)) {
         await _repo.logout();
-        state = state.copyWith(status: AuthStatus.unauthenticated, loading: false);
+        final code = e is DioException ? e.response?.statusCode : null;
+        state = AuthState(
+            status: AuthStatus.unauthenticated,
+            // A suspended or banned account sees why on the sign-in screen.
+            error: code == 403 ? describeApiError(e) : null);
       } else {
         state = state.copyWith(status: AuthStatus.offline, loading: false);
       }
@@ -240,6 +244,16 @@ class AuthController extends StateNotifier<AuthState> {
 
   static bool _sameItems(List<String> a, List<String> b) =>
       a.length == b.length && a.toSet().containsAll(b);
+
+  /// The server says this account was just suspended or banned: sign out here, keeping
+  /// the reason for the sign-in screen. Returns false if nobody was signed in (a second
+  /// refused request, or a sign-in attempt that was refused).
+  Future<bool> accountBlocked(String message) async {
+    if (!state.isAuthenticated) return false;
+    state = AuthState(status: AuthStatus.unauthenticated, error: message);
+    await _repo.logout();
+    return true;
+  }
 
   Future<void> logout() async {
     try {

@@ -19,6 +19,12 @@ class NotificationsRepository {
     return NotificationPage.fromJson(res.data as Map<String, dynamic>);
   }
 
+  /// One notification and the case behind it. Opening it marks it read.
+  Future<NoticeDetail> notice(int id) async {
+    final res = await _dio.get('/notifications/$id');
+    return NoticeDetail.fromJson(res.data as Map<String, dynamic>);
+  }
+
   Future<int> unreadCount() async {
     final res = await _dio.get('/notifications/unread-count');
     return (res.data as Map<String, dynamic>)['total'] as int;

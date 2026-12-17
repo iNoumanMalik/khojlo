@@ -69,7 +69,7 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
   Future<void> _reinstate() async {
     final note = await showNoteSheet(context,
         title: 'Reinstate this business',
-        hint: 'Why is it back? (optional)',
+        hint: 'Why is it back? The owner sees this (optional)',
         confirmLabel: 'Reinstate',
         required: false);
     if (note == null) return;
@@ -93,7 +93,9 @@ class _AdminBusinessScreenState extends ConsumerState<AdminBusinessScreen> {
   Future<void> _setNew(bool allowed) async {
     final note = await showNoteSheet(context,
         title: allowed ? 'Give “New” back' : 'Take “New” away',
-        hint: allowed ? 'Why? (optional)' : 'How do you know it isn’t new? (optional)',
+        hint: allowed
+            ? 'Why? The owner sees this (optional)'
+            : 'How do you know it isn’t new? The owner sees this (optional)',
         confirmLabel: allowed ? 'Give it back' : 'Take it away',
         required: false);
     if (note == null) return;

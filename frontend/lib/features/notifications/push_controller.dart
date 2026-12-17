@@ -98,7 +98,16 @@ class PushController extends StateNotifier<PushPermission> {
 
   void _open(String route) {
     _ref.read(unreadNotificationsProvider.notifier).refresh();
-    _ref.read(routerProvider).push(route);
+    openAppRoute(_ref.read(routerProvider), route);
+  }
+
+  /// A notification sent live over the socket while the app is open (the server sends
+  /// these instead of a push): the same pop-up as a push that arrives in the foreground.
+  void showLive(Map<String, dynamic> notification) {
+    _ref.read(unreadNotificationsProvider.notifier).refresh();
+    final route = notification['route'] as String? ?? '';
+    showInAppBanner(notification['title'] as String? ?? '', notification['body'] as String? ?? '',
+        onOpen: route.isEmpty ? null : () => _open(route));
   }
 
   void _onForeground(ForegroundPush push) {

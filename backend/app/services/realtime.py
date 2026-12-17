@@ -18,6 +18,11 @@ from fastapi import WebSocket
 log = logging.getLogger("uvicorn.error")
 
 
+# Close codes the app understands (4000-4999 are free for applications).
+CLOSE_UNAUTHORIZED = 4401  # no valid access token: refresh it and try again
+CLOSE_BLOCKED = 4403  # the account was just suspended or banned: don't reconnect
+
+
 class ConnectionManager:
     def __init__(self) -> None:
         self._sockets: dict[int, set[WebSocket]] = defaultdict(set)
@@ -50,6 +55,11 @@ class ConnectionManager:
                 await socket.close(code=code)
             except Exception:  # already closed
                 pass
+
+    async def block(self, user_id: int, message: str) -> None:
+        """Tell an account it was just suspended or banned, then close its sockets."""
+        await self.send(user_id, {"type": "account.blocked", "message": message})
+        await self.disconnect(user_id, CLOSE_BLOCKED)
 
     async def publish(self, events: dict[int, dict[str, Any]]) -> None:
         """Send each user their own event (e.g. `is_mine` differs per participant)."""
